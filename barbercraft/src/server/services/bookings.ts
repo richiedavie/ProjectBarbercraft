@@ -1,7 +1,8 @@
 import { prisma } from "@/lib/prisma";
-import type { Prisma, Shift } from "@prisma/client";
+import type { Prisma } from "@prisma/client";
 import { DomainError } from "../errors";
 import { syncShiftStatus } from "./shifts";
+import { assertBookingTransition } from "../lifecycle";
 
 export type PrismaTransaction = Prisma.TransactionClient;
 
@@ -10,12 +11,28 @@ export interface ApplyShiftParams {
   capsterProfileId: string;
 }
 
+/**
+ * Mendaftar / melamar ke Shift:
+ * - Kunci baris Shift dengan SELECT id FROM "Shift" WHERE id = $1 FOR UPDATE
+ * - Validasi shift masih OPEN dan belum lewat waktu (startAt/endAt)
+ * - Jika capster pernah membatalkan sendiri (cancelledBy === 'CAPSTER'), boleh melamar lagi (kembalikan ke PENDING, kosongkan cancelReason, cancelledAt, cancelledBy)
+ * - Jika sebelumnya REJECTED atau dibatalkan oleh OWNER atau SYSTEM, tolak lamaran ulang
+ * - Cegah overlap dengan shift ACCEPTED lainnya
+ */
 export async function applyShift(
   params: ApplyShiftParams,
   tx?: PrismaTransaction
 ) {
   const execute = async (client: PrismaTransaction) => {
     const { shiftId, capsterProfileId } = params;
+
+    // 1. Kunci baris shift
+    const locked = await client.$queryRaw<{ id: string }[]>`
+      SELECT id FROM "Shift" WHERE id = ${shiftId} FOR UPDATE
+    `;
+    if (!locked || locked.length === 0) {
+      throw new DomainError("NOT_FOUND", "Shift tidak ditemukan.");
+    }
 
     const shift = await client.shift.findUnique({
       where: { id: shiftId },
@@ -35,8 +52,8 @@ export async function applyShift(
     }
 
     const now = new Date();
-    if (new Date(shift.endAt) <= now) {
-      throw new DomainError("SHIFT_ENDED", "Shift ini sudah melewati waktu berakhir.");
+    if (new Date(shift.startAt) <= now || new Date(shift.endAt) <= now) {
+      throw new DomainError("SHIFT_ENDED", "Shift ini sudah melewati batas waktu pendaftaran.");
     }
 
     if (shift.bookings.length >= shift.capsterCount) {
@@ -59,11 +76,38 @@ export async function applyShift(
       if (existingBooking.status === "ACCEPTED") {
         throw new DomainError("ALREADY_PROCESSED", "Lamaran Anda untuk shift ini sudah diterima.");
       }
-      // Jika sebelumnya REJECTED atau CANCELLED, pulihkan ke PENDING
-      return await client.booking.update({
-        where: { id: existingBooking.id },
-        data: { status: "PENDING" },
-      });
+      if (existingBooking.status === "COMPLETED") {
+        throw new DomainError("ALREADY_PROCESSED", "Shift ini sudah selesai dikerjakan.");
+      }
+
+      // Aturan Lamar Ulang:
+      // Capster yang REJECTED atau dibatalkan oleh OWNER atau SYSTEM tidak boleh melamar lagi ke shift yang sama.
+      if (
+        existingBooking.status === "REJECTED" ||
+        existingBooking.cancelledBy === "OWNER" ||
+        existingBooking.cancelledBy === "SYSTEM"
+      ) {
+        throw new DomainError(
+          "FORBIDDEN",
+          "Anda tidak dapat melamar kembali ke shift ini setelah lamaran ditolak atau dibatalkan oleh pemilik/sistem."
+        );
+      }
+
+      // Capster yang membatalkan sendiri (cancelledBy CAPSTER) boleh melamar lagi
+      if (existingBooking.status === "CANCELLED" && existingBooking.cancelledBy === "CAPSTER") {
+        assertBookingTransition("CANCELLED", "PENDING");
+        return await client.booking.update({
+          where: { id: existingBooking.id },
+          data: {
+            status: "PENDING",
+            cancelReason: null,
+            cancelledAt: null,
+            cancelledBy: null,
+          },
+        });
+      }
+
+      throw new DomainError("FORBIDDEN", "Status lamaran saat ini tidak mengizinkan pendaftaran ulang.");
     }
 
     // Validasi tabrakan jadwal dengan shift ACCEPTED lainnya
@@ -82,13 +126,16 @@ export async function applyShift(
       throw new DomainError("INVALID_STATUS", "Anda sudah memiliki shift yang diterima di rentang waktu yang sama.");
     }
 
-    return await client.booking.create({
+    const newBooking = await client.booking.create({
       data: {
         shiftId,
         capsterId: capsterProfileId,
         status: "PENDING",
       },
     });
+
+    await syncShiftStatus(client, shiftId);
+    return newBooking;
   };
 
   if (tx) {
@@ -98,37 +145,183 @@ export async function applyShift(
   }
 }
 
-export interface CancelBookingParams {
+export interface CancelBookingByCapsterParams {
   bookingId: string;
   capsterProfileId: string;
+  reason?: string;
 }
 
-export async function cancelBooking(
-  params: CancelBookingParams,
-  client: PrismaTransaction = prisma
+/**
+ * Pembatalan booking oleh Capster:
+ * - Kunci baris shift dengan SELECT id FROM "Shift" WHERE id = $1 FOR UPDATE
+ * - PENDING: tidak butuh alasan
+ * - ACCEPTED: wajib alasan (5 - 200 karakter)
+ * - startAt shift belum lewat
+ * - Panggil syncShiftStatus di akhir transaksi
+ */
+export async function cancelBookingByCapster(
+  params: CancelBookingByCapsterParams,
+  tx?: PrismaTransaction
 ) {
-  const { bookingId, capsterProfileId } = params;
+  const execute = async (client: PrismaTransaction) => {
+    const { bookingId, capsterProfileId, reason } = params;
 
-  const booking = await client.booking.findUnique({
-    where: { id: bookingId },
-  });
+    const booking = await client.booking.findUnique({
+      where: { id: bookingId },
+      include: { shift: true },
+    });
 
-  if (!booking) {
-    throw new DomainError("NOT_FOUND", "Lamaran tidak ditemukan.");
+    if (!booking) {
+      throw new DomainError("NOT_FOUND", "Lamaran tidak ditemukan.");
+    }
+
+    if (booking.capsterId !== capsterProfileId) {
+      throw new DomainError("FORBIDDEN", "Anda tidak berhak membatalkan lamaran ini.");
+    }
+
+    // 1. Kunci baris shift
+    await client.$queryRaw<{ id: string }[]>`
+      SELECT id FROM "Shift" WHERE id = ${booking.shiftId} FOR UPDATE
+    `;
+
+    // 2. Cek waktu startAt shift
+    const now = new Date();
+    if (new Date(booking.shift.startAt) <= now) {
+      throw new DomainError(
+        "INVALID_STATUS",
+        "Pembatalan ditolak karena waktu shift sudah dimulai atau telah lewat."
+      );
+    }
+
+    // 3. Validasi transisi dan alasan
+    assertBookingTransition(booking.status, "CANCELLED");
+
+    let cancelReason: string | null = null;
+    if (booking.status === "ACCEPTED") {
+      const trimmedReason = reason?.trim() || "";
+      if (trimmedReason.length < 5 || trimmedReason.length > 200) {
+        throw new DomainError(
+          "VALIDATION_ERROR",
+          "Alasan pembatalan shift yang sudah diterima wajib diisi antara 5 hingga 200 karakter."
+        );
+      }
+      cancelReason = trimmedReason;
+    }
+
+    const updated = await client.booking.update({
+      where: { id: bookingId },
+      data: {
+        status: "CANCELLED",
+        cancelReason,
+        cancelledAt: new Date(),
+        cancelledBy: "CAPSTER",
+      },
+    });
+
+    // Sinkronisasi status shift (bisa kembali dari BOOKED ke OPEN)
+    await syncShiftStatus(client, booking.shiftId);
+
+    return updated;
+  };
+
+  if (tx) {
+    return await execute(tx);
+  } else {
+    return await prisma.$transaction(execute);
   }
+}
 
-  if (booking.capsterId !== capsterProfileId) {
-    throw new DomainError("FORBIDDEN", "Anda tidak berhak membatalkan lamaran ini.");
+export interface CancelBookingByOwnerParams {
+  bookingId: string;
+  ownerUserId: string;
+  reason: string;
+}
+
+/**
+ * Pembatalan booking ACCEPTED oleh Owner:
+ * - Kunci baris shift dengan SELECT id FROM "Shift" WHERE id = $1 FOR UPDATE
+ * - Wajib alasan (5 - 200 karakter)
+ * - startAt shift belum lewat
+ * - Panggil syncShiftStatus di akhir transaksi
+ */
+export async function cancelBookingByOwner(
+  params: CancelBookingByOwnerParams,
+  tx?: PrismaTransaction
+) {
+  const execute = async (client: PrismaTransaction) => {
+    const { bookingId, ownerUserId, reason } = params;
+    const trimmedReason = reason?.trim() || "";
+
+    if (trimmedReason.length < 5 || trimmedReason.length > 200) {
+      throw new DomainError(
+        "VALIDATION_ERROR",
+        "Alasan pembatalan capster wajib diisi antara 5 hingga 200 karakter."
+      );
+    }
+
+    const booking = await client.booking.findUnique({
+      where: { id: bookingId },
+      include: {
+        shift: {
+          include: {
+            shop: { select: { userId: true } },
+          },
+        },
+      },
+    });
+
+    if (!booking) {
+      throw new DomainError("NOT_FOUND", "Booking tidak ditemukan.");
+    }
+
+    if (booking.shift.shop.userId !== ownerUserId) {
+      throw new DomainError("NOT_OWNER", "Anda tidak berhak membatalkan booking ini.");
+    }
+
+    // 1. Kunci baris shift
+    await client.$queryRaw<{ id: string }[]>`
+      SELECT id FROM "Shift" WHERE id = ${booking.shiftId} FOR UPDATE
+    `;
+
+    // 2. Cek waktu startAt shift
+    const now = new Date();
+    if (new Date(booking.shift.startAt) <= now) {
+      throw new DomainError(
+        "INVALID_STATUS",
+        "Pembatalan ditolak karena waktu shift sudah dimulai atau telah lewat."
+      );
+    }
+
+    // 3. Status harus ACCEPTED
+    if (booking.status !== "ACCEPTED") {
+      throw new DomainError(
+        "INVALID_STATUS",
+        "Hanya booking berstatus Diterima yang dapat dibatalkan lewat tindakan ini."
+      );
+    }
+
+    assertBookingTransition(booking.status, "CANCELLED");
+
+    const updated = await client.booking.update({
+      where: { id: bookingId },
+      data: {
+        status: "CANCELLED",
+        cancelReason: trimmedReason,
+        cancelledAt: new Date(),
+        cancelledBy: "OWNER",
+      },
+    });
+
+    await syncShiftStatus(client, booking.shiftId);
+
+    return updated;
+  };
+
+  if (tx) {
+    return await execute(tx);
+  } else {
+    return await prisma.$transaction(execute);
   }
-
-  if (booking.status !== "PENDING") {
-    throw new DomainError("INVALID_STATUS", "Hanya lamaran berstatus menunggu konfirmasi yang dapat dibatalkan.");
-  }
-
-  return await client.booking.update({
-    where: { id: bookingId },
-    data: { status: "CANCELLED" },
-  });
 }
 
 export interface ManageApplicantParams {
@@ -147,9 +340,6 @@ export async function acceptApplicant(
       where: { id: bookingId },
       include: {
         shift: true,
-        capster: {
-          include: { user: true },
-        },
       },
     });
 
@@ -157,20 +347,24 @@ export async function acceptApplicant(
       throw new DomainError("NOT_FOUND", "Lamaran tidak ditemukan.");
     }
 
-    if (booking.status !== "PENDING") {
-      throw new DomainError("ALREADY_PROCESSED", "Lamaran sudah diproses sebelumnya.");
-    }
+    assertBookingTransition(booking.status, "ACCEPTED");
 
     // Row-locking pada Shift
-    const lockedShifts = await client.$queryRaw<Shift[]>`
-      SELECT * FROM "Shift" WHERE id = ${booking.shiftId} FOR UPDATE
+    const lockedShifts = await client.$queryRaw<{ id: string }[]>`
+      SELECT id FROM "Shift" WHERE id = ${booking.shiftId} FOR UPDATE
     `;
 
     if (!lockedShifts || lockedShifts.length === 0) {
       throw new DomainError("NOT_FOUND", "Shift tidak ditemukan.");
     }
 
-    const lockedShift = lockedShifts[0];
+    const lockedShift = await client.shift.findUnique({
+      where: { id: booking.shiftId },
+    });
+
+    if (!lockedShift) {
+      throw new DomainError("NOT_FOUND", "Shift tidak ditemukan.");
+    }
 
     if (lockedShift.shopId !== shopId) {
       throw new DomainError("NOT_OWNER", "Anda tidak berhak mengelola lamaran ini.");
@@ -181,7 +375,7 @@ export async function acceptApplicant(
     }
 
     const now = new Date();
-    if (new Date(lockedShift.endAt) <= now) {
+    if (new Date(lockedShift.startAt) <= now || new Date(lockedShift.endAt) <= now) {
       throw new DomainError("SHIFT_ENDED", "Shift sudah lewat dan tidak dapat menerima pelamar lagi.");
     }
 
@@ -256,23 +450,23 @@ export async function rejectApplicant(
       throw new DomainError("NOT_FOUND", "Lamaran tidak ditemukan.");
     }
 
-    if (booking.status === "ACCEPTED") {
-      throw new DomainError("INVALID_STATUS", "Lamaran yang sudah diterima tidak dapat ditolak lewat menu ini.");
-    }
+    assertBookingTransition(booking.status, "REJECTED");
 
-    if (booking.status !== "PENDING") {
-      throw new DomainError("ALREADY_PROCESSED", "Lamaran sudah diproses sebelumnya.");
-    }
-
-    const lockedShifts = await client.$queryRaw<Shift[]>`
-      SELECT * FROM "Shift" WHERE id = ${booking.shiftId} FOR UPDATE
+    const lockedShifts = await client.$queryRaw<{ id: string }[]>`
+      SELECT id FROM "Shift" WHERE id = ${booking.shiftId} FOR UPDATE
     `;
 
     if (!lockedShifts || lockedShifts.length === 0) {
       throw new DomainError("NOT_FOUND", "Shift tidak ditemukan.");
     }
 
-    const lockedShift = lockedShifts[0];
+    const lockedShift = await client.shift.findUnique({
+      where: { id: booking.shiftId },
+    });
+
+    if (!lockedShift) {
+      throw new DomainError("NOT_FOUND", "Shift tidak ditemukan.");
+    }
 
     if (lockedShift.shopId !== shopId) {
       throw new DomainError("NOT_OWNER", "Anda tidak berhak mengelola lamaran ini.");
@@ -285,6 +479,8 @@ export async function rejectApplicant(
       },
       data: {
         status: "REJECTED",
+        cancelledAt: new Date(),
+        cancelledBy: "OWNER",
       },
     });
 
@@ -303,4 +499,3 @@ export async function rejectApplicant(
     return await prisma.$transaction(execute);
   }
 }
-

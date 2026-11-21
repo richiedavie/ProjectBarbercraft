@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { runAction } from "@/server/action-helper";
 import { requireOwner } from "@/server/auth";
-import { acceptApplicant, rejectApplicant } from "@/server/services/bookings";
+import { acceptApplicant, rejectApplicant, cancelBookingByOwner } from "@/server/services/bookings";
 import type { ActionResult } from "@/server/types";
 
 export async function acceptApplicantAction(bookingId: string): Promise<ActionResult> {
@@ -30,6 +30,27 @@ export async function rejectApplicantAction(bookingId: string): Promise<ActionRe
     await rejectApplicant({
       bookingId,
       shopId: profile.id,
+    });
+
+    revalidatePath("/owner");
+    revalidatePath("/owner/pelamar");
+    revalidatePath("/owner/shift");
+    revalidatePath("/capster");
+    revalidatePath("/capster/lamaran");
+  });
+}
+
+export async function cancelBookingOwnerAction(params: {
+  bookingId: string;
+  reason: string;
+}): Promise<ActionResult> {
+  return runAction(async () => {
+    const { user } = await requireOwner();
+
+    await cancelBookingByOwner({
+      bookingId: params.bookingId,
+      ownerUserId: user.id,
+      reason: params.reason,
     });
 
     revalidatePath("/owner");

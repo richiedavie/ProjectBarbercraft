@@ -32,6 +32,12 @@ enum BookingStatus {
   COMPLETED
 }
 
+enum CancelActor {
+  OWNER
+  CAPSTER
+  SYSTEM
+}
+
 enum PayType {
   FLAT
   PERCENTAGE
@@ -179,6 +185,9 @@ model Shift {
   minExperienceYears Int?
   capsterCount       Int           @default(1)
   notes              String?
+  cancelReason       String?
+  cancelledAt        DateTime?
+  cancelledBy        CancelActor?
 
   bookings           Booking[]
   createdAt          DateTime      @default(now())
@@ -197,6 +206,9 @@ model Booking {
   
   status      BookingStatus  @default(PENDING)
   notes       String?
+  cancelReason String?
+  cancelledAt DateTime?
+  cancelledBy CancelActor?
 
   reviews     Review[]
   transaction Transaction?

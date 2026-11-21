@@ -115,6 +115,9 @@ export type ApplicantItem = {
   id: string; // bookingId
   status: "PENDING" | "ACCEPTED" | "REJECTED" | "CANCELLED" | "COMPLETED";
   appliedAt: Date;
+  cancelReason?: string | null;
+  cancelledAt?: Date | null;
+  cancelledBy?: string | null;
   capster: {
     id: string;
     name: string;
@@ -143,6 +146,7 @@ export type ApplicantTabCounts = {
   pending: number;
   accepted: number;
   rejected: number;
+  cancelled: number;
 };
 
 export async function getOwnerApplicantCounts(shopId: string): Promise<ApplicantTabCounts> {
@@ -161,17 +165,19 @@ export async function getOwnerApplicantCounts(shopId: string): Promise<Applicant
       pending: 0,
       accepted: 0,
       rejected: 0,
+      cancelled: 0,
     };
 
     for (const item of grouped) {
       if (item.status === "PENDING") counts.pending = item._count.id;
       if (item.status === "ACCEPTED") counts.accepted = item._count.id;
       if (item.status === "REJECTED") counts.rejected = item._count.id;
+      if (item.status === "CANCELLED") counts.cancelled = item._count.id;
     }
 
     return counts;
   } catch {
-    return { pending: 0, accepted: 0, rejected: 0 };
+    return { pending: 0, accepted: 0, rejected: 0, cancelled: 0 };
   }
 }
 
@@ -261,6 +267,9 @@ export async function getOwnerApplicants(shopId: string): Promise<ApplicantItem[
         id: b.id,
         status: b.status,
         appliedAt: b.createdAt,
+        cancelReason: b.cancelReason,
+        cancelledAt: b.cancelledAt,
+        cancelledBy: b.cancelledBy,
         capster: {
           id: b.capster.id,
           name: b.capster.user.name,

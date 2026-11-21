@@ -56,10 +56,12 @@ export const copy = {
       active: "Aktif",
       filled: "Terisi",
       completed: "Selesai",
+      cancelled: "Dibatalkan",
     },
     emptyActive: "Belum ada shift aktif.",
     emptyFilled: "Belum ada shift terisi.",
     emptyCompleted: "Belum ada shift selesai.",
+    emptyCancelled: "Belum ada shift yang dibatalkan.",
   },
 
   ownerNewShift: {
@@ -90,6 +92,7 @@ export const copy = {
       pending: "Menunggu",
       accepted: "Diterima",
       rejected: "Ditolak",
+      cancelled: "Dibatalkan",
     },
     viewProfile: "Lihat Profil",
     accept: "Terima",
@@ -130,6 +133,7 @@ export const copy = {
       processing: "Diproses",
       accepted: "Diterima",
       completed: "Selesai",
+      cancelled: "Dibatalkan",
     },
     waitingNotice: "Menunggu konfirmasi owner",
     cancelApplication: "Batalkan Lamaran",
@@ -162,6 +166,13 @@ export const copy = {
     addPhotoBtn: "Tambah Foto",
     addCertificateBtn: "Tambah Sertifikat",
     editProfileBtn: "Ubah Profil",
+  },
+  cancelModal: {
+    title: "Batalkan",
+    reasonLabel: "Alasan Pembatalan",
+    reasonPlaceholder: "Tuliskan alasan pembatalan (minimal 5 karakter)...",
+    confirmBtn: "Konfirmasi Pembatalan",
+    cancelBtn: "Batal",
   },
 } as const;
 

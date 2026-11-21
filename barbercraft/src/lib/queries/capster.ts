@@ -61,7 +61,7 @@ export async function getCapsterApplications(capsterId: string): Promise<Capster
     return await prisma.booking.findMany({
       where: {
         capsterId,
-        status: { in: ["PENDING", "ACCEPTED", "COMPLETED"] },
+        status: { in: ["PENDING", "ACCEPTED", "COMPLETED", "CANCELLED"] },
       },
       include: {
         shift: {

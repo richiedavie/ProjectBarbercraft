@@ -1,10 +1,11 @@
 "use client";
 
 import * as React from "react";
-import { Store, MapPin, Calendar, Clock, Map, MessageSquare, AlertCircle, X } from "lucide-react";
+import { Store, MapPin, Calendar, Clock, Map, MessageSquare, AlertCircle, X, Ban } from "lucide-react";
 import { formatDateId, formatRupiah, formatTimeRange } from "@/lib/format";
 import { copy } from "@/lib/copy";
 import { cancelApplicationAction } from "@/app/(capster)/capster/actions";
+import { CancelReasonModal } from "@/components/shared/CancelReasonModal";
 import type { CapsterApplicationItem } from "@/lib/queries/capster";
 
 interface ApplicationCardProps {
@@ -14,17 +15,35 @@ interface ApplicationCardProps {
 export function ApplicationCard({ application }: ApplicationCardProps) {
   const [isPending, startTransition] = React.useTransition();
   const [error, setError] = React.useState<string | null>(null);
+  const [isCancelModalOpen, setIsCancelModalOpen] = React.useState(false);
 
   const { shift, status } = application;
   const shop = shift.shop;
 
-  const handleCancel = () => {
+  const handleCancelPending = () => {
     if (!confirm("Apakah Anda yakin ingin membatalkan lamaran ini?")) return;
     setError(null);
     startTransition(async () => {
-      const res = await cancelApplicationAction(application.id);
+      const res = await cancelApplicationAction({
+        bookingId: application.id,
+      });
       if (!res.ok) {
         setError(res.error || "Gagal membatalkan lamaran.");
+      }
+    });
+  };
+
+  const handleCancelAccepted = (reason: string) => {
+    setError(null);
+    startTransition(async () => {
+      const res = await cancelApplicationAction({
+        bookingId: application.id,
+        reason,
+      });
+      if (!res.ok) {
+        setError(res.error || "Gagal membatalkan shift.");
+      } else {
+        setIsCancelModalOpen(false);
       }
     });
   };
@@ -122,6 +141,20 @@ export function ApplicationCard({ application }: ApplicationCardProps) {
               Selesai Dikerjakan
             </span>
           )}
+
+          {status === "CANCELLED" && (
+            <div>
+              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#5C5C5C] bg-neutral-100 px-2.5 py-1 rounded-[6px] border border-[#E6DFD3]">
+                <Ban className="w-3 h-3" />
+                Dibatalkan
+              </span>
+              {application.cancelReason && (
+                <p className="text-xs text-[#5C5C5C] mt-1 italic">
+                  Alasan: {application.cancelReason}
+                </p>
+              )}
+            </div>
+          )}
         </div>
 
         {/* Action Buttons */}
@@ -129,7 +162,7 @@ export function ApplicationCard({ application }: ApplicationCardProps) {
           {status === "PENDING" && (
             <button
               type="button"
-              onClick={handleCancel}
+              onClick={handleCancelPending}
               disabled={isPending}
               className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-[8px] border border-[#C0392B]/30 text-[#C0392B] hover:bg-red-50 text-xs font-bold transition-all cursor-pointer disabled:opacity-50"
             >
@@ -161,10 +194,28 @@ export function ApplicationCard({ application }: ApplicationCardProps) {
                   <span>WhatsApp Owner</span>
                 </a>
               )}
+
+              <button
+                type="button"
+                onClick={() => setIsCancelModalOpen(true)}
+                disabled={isPending}
+                className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-[8px] border border-[#C0392B]/30 text-[#C0392B] hover:bg-red-50 text-xs font-bold transition-all cursor-pointer disabled:opacity-50"
+              >
+                <Ban className="w-3.5 h-3.5" />
+                <span>Batalkan</span>
+              </button>
             </>
           )}
         </div>
       </div>
+
+      <CancelReasonModal
+        isOpen={isCancelModalOpen}
+        title="Batalkan Shift Diterima"
+        onClose={() => setIsCancelModalOpen(false)}
+        onConfirm={handleCancelAccepted}
+        isPending={isPending}
+      />
     </div>
   );
 }

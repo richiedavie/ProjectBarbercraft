@@ -36,27 +36,42 @@ export function ShiftCard({
           <div className="flex-1">
             <div className="flex items-center justify-between">
               <h3 className="font-bold text-base text-[#1B1B1B]">{shift.title}</h3>
-              {variant === "owner" && (
-                <DeleteShiftButton shiftId={shift.id} />
+              {variant === "owner" && shift.status !== "CANCELLED" && shift.status !== "COMPLETED" && (
+                <DeleteShiftButton
+                  shiftId={shift.id}
+                  hasBookings={Boolean(shift.bookings && shift.bookings.length > 0)}
+                />
               )}
             </div>
             {variant === "owner" && (
               <div className="flex items-center gap-2 mt-1 text-xs text-[#5C5C5C]">
-                <span className="flex items-center gap-1">
-                  <Users className="w-3.5 h-3.5" strokeWidth={1.5} />
-                  <span>
-                    {acceptedCount}/{shift.capsterCount} Capster terisi
+                {shift.status === "CANCELLED" ? (
+                  <span className="font-semibold text-[#C0392B]">
+                    Dibatalkan
                   </span>
-                </span>
-                <span>•</span>
-                <span
-                  className={cn(
-                    "font-semibold",
-                    isFilled ? "text-[#0F5C3A]" : "text-[#F26B21]"
-                  )}
-                >
-                  {isFilled ? "Terisi" : "Terbuka"}
-                </span>
+                ) : shift.status === "COMPLETED" ? (
+                  <span className="font-semibold text-[#5C5C5C]">
+                    Selesai
+                  </span>
+                ) : (
+                  <>
+                    <span className="flex items-center gap-1">
+                      <Users className="w-3.5 h-3.5" strokeWidth={1.5} />
+                      <span>
+                        {acceptedCount}/{shift.capsterCount} Capster terisi
+                      </span>
+                    </span>
+                    <span>•</span>
+                    <span
+                      className={cn(
+                        "font-semibold",
+                        isFilled ? "text-[#0F5C3A]" : "text-[#F26B21]"
+                      )}
+                    >
+                      {isFilled ? "Terisi" : "Terbuka"}
+                    </span>
+                  </>
+                )}
               </div>
             )}
           </div>
@@ -96,6 +111,12 @@ export function ShiftCard({
         {shift.notes && (
           <p className="text-xs text-[#5C5C5C] mt-3 line-clamp-2 italic">
             &quot;{shift.notes}&quot;
+          </p>
+        )}
+
+        {shift.cancelReason && (
+          <p className="text-xs text-[#C0392B] mt-2 italic">
+            Alasan Pembatalan: &quot;{shift.cancelReason}&quot;
           </p>
         )}
       </div>

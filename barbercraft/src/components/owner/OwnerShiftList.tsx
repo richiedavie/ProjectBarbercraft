@@ -14,12 +14,13 @@ interface OwnerShiftListProps {
 }
 
 export function OwnerShiftList({ shifts }: OwnerShiftListProps) {
-  const [activeTab, setActiveTab] = React.useState<"active" | "filled" | "completed">("active");
+  const [activeTab, setActiveTab] = React.useState<"active" | "filled" | "completed" | "cancelled">("active");
 
   // Klasifikasi shift berdasarkan keterisian dan status:
   // 1. Aktif: OPEN dan belum penuh
   // 2. Terisi: OPEN/BOOKED dan jumlah booking ACCEPTED >= capsterCount
-  // 3. Selesai: COMPLETED / CANCELLED
+  // 3. Selesai: COMPLETED
+  // 4. Dibatalkan: CANCELLED
   const activeShifts = shifts.filter((s) => {
     const accepted = s.bookings?.filter((b) => b.status === "ACCEPTED").length ?? 0;
     return s.status === "OPEN" && accepted < s.capsterCount;
@@ -30,12 +31,14 @@ export function OwnerShiftList({ shifts }: OwnerShiftListProps) {
     return (s.status === "OPEN" || s.status === "BOOKED") && accepted >= s.capsterCount;
   });
 
-  const completedShifts = shifts.filter((s) => s.status === "COMPLETED" || s.status === "CANCELLED");
+  const completedShifts = shifts.filter((s) => s.status === "COMPLETED");
+  const cancelledShifts = shifts.filter((s) => s.status === "CANCELLED");
 
   const tabs = [
     { id: "active", label: copy.ownerShift.tabs.active, count: activeShifts.length },
     { id: "filled", label: copy.ownerShift.tabs.filled, count: filledShifts.length },
     { id: "completed", label: copy.ownerShift.tabs.completed, count: completedShifts.length },
+    { id: "cancelled", label: copy.ownerShift.tabs.cancelled, count: cancelledShifts.length },
   ];
 
   let currentList = activeShifts;
@@ -46,6 +49,9 @@ export function OwnerShiftList({ shifts }: OwnerShiftListProps) {
   } else if (activeTab === "completed") {
     currentList = completedShifts;
     emptyText = copy.ownerShift.emptyCompleted;
+  } else if (activeTab === "cancelled") {
+    currentList = cancelledShifts;
+    emptyText = copy.ownerShift.emptyCancelled;
   }
 
   return (

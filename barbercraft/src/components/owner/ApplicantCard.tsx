@@ -1,11 +1,12 @@
 "use client";
 
 import * as React from "react";
-import { Star, Check, MessageSquare, Clock, Calendar, X, AlertCircle } from "lucide-react";
+import { Star, Check, MessageSquare, Clock, Calendar, X, AlertCircle, Ban } from "lucide-react";
 import { SkillChip } from "@/components/shared/Chips";
 import { formatDateId, formatRupiah, formatTimeRange, formatWhatsAppLink, getInitials } from "@/lib/format";
 import { copy } from "@/lib/copy";
-import { acceptApplicantAction, rejectApplicantAction } from "@/app/(owner)/owner/pelamar/actions";
+import { acceptApplicantAction, rejectApplicantAction, cancelBookingOwnerAction } from "@/app/(owner)/owner/pelamar/actions";
+import { CancelReasonModal } from "@/components/shared/CancelReasonModal";
 import type { ApplicantItem } from "@/lib/queries/owner";
 
 interface ApplicantCardProps {
@@ -15,6 +16,7 @@ interface ApplicantCardProps {
 export function ApplicantCard({ applicant }: ApplicantCardProps) {
   const [isPending, startTransition] = React.useTransition();
   const [error, setError] = React.useState<string | null>(null);
+  const [isCancelModalOpen, setIsCancelModalOpen] = React.useState(false);
 
   const { capster, shift, status } = applicant;
 
@@ -38,6 +40,21 @@ export function ApplicantCard({ applicant }: ApplicantCardProps) {
       const res = await rejectApplicantAction(applicant.id);
       if (!res.ok) {
         setError(res.error || "Gagal menolak pelamar.");
+      }
+    });
+  };
+
+  const handleCancelAccepted = (reason: string) => {
+    setError(null);
+    startTransition(async () => {
+      const res = await cancelBookingOwnerAction({
+        bookingId: applicant.id,
+        reason,
+      });
+      if (!res.ok) {
+        setError(res.error || "Gagal membatalkan booking.");
+      } else {
+        setIsCancelModalOpen(false);
       }
     });
   };
@@ -175,7 +192,7 @@ export function ApplicantCard({ applicant }: ApplicantCardProps) {
           )}
 
           {status === "ACCEPTED" && (
-            <div className="flex items-center gap-2.5 w-full sm:w-auto justify-end">
+            <div className="flex items-center gap-2.5 w-full sm:w-auto justify-end flex-wrap">
               <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[8px] bg-[#0F5C3A]/10 text-[#0F5C3A] text-xs font-bold border border-[#0F5C3A]/20">
                 <Check className="w-3.5 h-3.5" />
                 <span>{copy.ownerApplicants.acceptedStatus}</span>
@@ -192,6 +209,16 @@ export function ApplicantCard({ applicant }: ApplicantCardProps) {
                   <span>Hubungi via WhatsApp</span>
                 </a>
               )}
+
+              <button
+                type="button"
+                onClick={() => setIsCancelModalOpen(true)}
+                disabled={isPending}
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-[8px] border border-[#C0392B]/30 text-[#C0392B] hover:bg-red-50 text-xs font-bold transition-all cursor-pointer disabled:opacity-50"
+              >
+                <Ban className="w-3.5 h-3.5" />
+                <span>Batalkan Capster</span>
+              </button>
             </div>
           )}
 
@@ -201,8 +228,30 @@ export function ApplicantCard({ applicant }: ApplicantCardProps) {
               <span>{copy.ownerApplicants.tabs.rejected}</span>
             </div>
           )}
+
+          {status === "CANCELLED" && (
+            <div className="text-right">
+              <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[8px] bg-neutral-100 text-[#5C5C5C] text-xs font-bold border border-[#E6DFD3]">
+                <Ban className="w-3.5 h-3.5" />
+                <span>Dibatalkan</span>
+              </div>
+              {applicant.cancelReason && (
+                <p className="text-xs text-[#5C5C5C] mt-1 italic">
+                  Alasan: {applicant.cancelReason}
+                </p>
+              )}
+            </div>
+          )}
         </div>
       </div>
+
+      <CancelReasonModal
+        isOpen={isCancelModalOpen}
+        title="Batalkan Booking Capster"
+        onClose={() => setIsCancelModalOpen(false)}
+        onConfirm={handleCancelAccepted}
+        isPending={isPending}
+      />
     </div>
   );
 }

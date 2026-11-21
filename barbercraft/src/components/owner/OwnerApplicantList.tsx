@@ -13,16 +13,18 @@ interface OwnerApplicantListProps {
 }
 
 export function OwnerApplicantList({ applicants, counts }: OwnerApplicantListProps) {
-  const [activeTab, setActiveTab] = React.useState<"pending" | "accepted" | "rejected">("pending");
+  const [activeTab, setActiveTab] = React.useState<"pending" | "accepted" | "rejected" | "cancelled">("pending");
 
   const pendingList = applicants.filter((a) => a.status === "PENDING");
   const acceptedList = applicants.filter((a) => a.status === "ACCEPTED");
   const rejectedList = applicants.filter((a) => a.status === "REJECTED");
+  const cancelledList = applicants.filter((a) => a.status === "CANCELLED");
 
   const tabs = [
     { id: "pending", label: copy.ownerApplicants.tabs.pending, count: counts?.pending ?? pendingList.length },
     { id: "accepted", label: copy.ownerApplicants.tabs.accepted, count: counts?.accepted ?? acceptedList.length },
     { id: "rejected", label: copy.ownerApplicants.tabs.rejected, count: counts?.rejected ?? rejectedList.length },
+    { id: "cancelled", label: copy.ownerApplicants.tabs.cancelled, count: counts?.cancelled ?? cancelledList.length },
   ];
 
   let currentList = pendingList;
@@ -30,6 +32,8 @@ export function OwnerApplicantList({ applicants, counts }: OwnerApplicantListPro
     currentList = acceptedList;
   } else if (activeTab === "rejected") {
     currentList = rejectedList;
+  } else if (activeTab === "cancelled") {
+    currentList = cancelledList;
   }
 
   return (
@@ -48,7 +52,7 @@ export function OwnerApplicantList({ applicants, counts }: OwnerApplicantListPro
       <TabRow
         tabs={tabs}
         activeTab={activeTab}
-        onChange={(id) => setActiveTab(id as "pending" | "accepted" | "rejected")}
+        onChange={(id) => setActiveTab(id as "pending" | "accepted" | "rejected" | "cancelled")}
       />
 
       {/* List / Empty State */}
@@ -59,7 +63,9 @@ export function OwnerApplicantList({ applicants, counts }: OwnerApplicantListPro
               ? "Belum ada pelamar yang menunggu keputusan."
               : activeTab === "accepted"
               ? "Belum ada pelamar yang diterima."
-              : "Belum ada pelamar yang ditolak."
+              : activeTab === "rejected"
+              ? "Belum ada pelamar yang ditolak."
+              : "Belum ada pelamar yang dibatalkan."
           }
           actionLabel={copy.ownerApplicants.viewShiftBtn}
           actionHref="/owner/shift"
