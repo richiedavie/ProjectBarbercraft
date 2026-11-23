@@ -9,10 +9,11 @@ import { DomainError } from "./errors";
  */
 export const ALLOWED_BOOKING_TRANSITIONS: Record<BookingStatus, readonly BookingStatus[]> = {
   PENDING: ["ACCEPTED", "REJECTED", "CANCELLED"],
-  ACCEPTED: ["COMPLETED", "CANCELLED"],
+  ACCEPTED: ["COMPLETED", "CANCELLED", "NO_SHOW"],
   REJECTED: [],
   CANCELLED: ["PENDING"], // Lamar ulang oleh capster jika cancelledBy === 'CAPSTER'
   COMPLETED: [],
+  NO_SHOW: [],
 };
 
 /**

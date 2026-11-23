@@ -174,5 +174,27 @@ export const copy = {
     confirmBtn: "Konfirmasi Pembatalan",
     cancelBtn: "Batal",
   },
+  reviews: {
+    noReviews: "Belum ada ulasan",
+    reviewTitle: "Beri Ulasan",
+    ratingLabel: "Rating",
+    commentLabel: "Komentar",
+    commentPlaceholder: "Bagikan pengalaman kerja sama Anda (opsional, minimal 5 karakter jika diisi)...",
+    submitBtn: "Kirim Ulasan",
+    cancelBtn: "Batal",
+    successMsg: "Ulasan berhasil dikirim.",
+    alreadyReviewed: "Anda sudah memberikan ulasan untuk shift ini.",
+    expiredReview: "Batas waktu pemberian ulasan (14 hari) telah berakhir.",
+  },
+  completion: {
+    confirmCompleteBtn: "Konfirmasi Selesai",
+    confirmCompleteTitle: "Konfirmasi Selesai Shift",
+    confirmCompleteDesc: "Apakah Anda yakin capster telah menyelesaikan shift ini dengan baik?",
+    markNoShowBtn: "Tidak Hadir",
+    markNoShowTitle: "Tandai Capster Tidak Hadir",
+    noShowReasonLabel: "Alasan Tidak Hadir",
+    noShowReasonPlaceholder: "Jelaskan mengapa capster ditandai tidak hadir (minimal 5 karakter)...",
+    confirmNoShowBtn: "Konfirmasi Tidak Hadir",
+  },
 } as const;
 

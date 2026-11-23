@@ -344,6 +344,7 @@ async function main() {
     data: {
       bookingId: pastBooking.id,
       reviewerId: owner1.id,
+      revieweeId: capster1.id,
       rating: 5,
       comment: "Kerja sangat rapi, komunikasi baik dengan customer, datang tepat waktu.",
     },

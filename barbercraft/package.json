@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "vitest run",
+    "test": "vitest run --fileParallelism=false",
     "db:seed": "node --experimental-strip-types prisma/seed.ts"
   },
   "dependencies": {

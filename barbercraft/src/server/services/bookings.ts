@@ -499,3 +499,199 @@ export async function rejectApplicant(
     return await prisma.$transaction(execute);
   }
 }
+
+
+export interface CompleteBookingParams {
+  bookingId: string;
+  ownerUserId: string;
+}
+
+/**
+ * Konfirmasi Selesai oleh Owner:
+ * - Kunci baris Shift dengan SELECT id FROM "Shift" WHERE id = $1 FOR UPDATE
+ * - Validasi kepemilikan shop milik ownerUserId
+ * - Validasi waktu: now >= shift.endAt
+ * - Validasi status: ACCEPTED -> COMPLETED
+ * - Isi completedAt dengan waktu saat ini
+ * - Panggil syncShiftStatus di akhir
+ */
+export async function completeBooking(
+  params: CompleteBookingParams,
+  tx?: PrismaTransaction
+) {
+  const execute = async (client: PrismaTransaction) => {
+    const { bookingId, ownerUserId } = params;
+
+    const booking = await client.booking.findUnique({
+      where: { id: bookingId },
+      include: {
+        shift: {
+          include: {
+            shop: { select: { userId: true } },
+          },
+        },
+      },
+    });
+
+    if (!booking) {
+      throw new DomainError("NOT_FOUND", "Booking tidak ditemukan.");
+    }
+
+    if (booking.shift.shop.userId !== ownerUserId) {
+      throw new DomainError("NOT_OWNER", "Anda tidak berhak mengonfirmasi selesai booking ini.");
+    }
+
+    // 1. Kunci baris shift
+    const lockedShifts = await client.$queryRaw<{ id: string }[]>`
+      SELECT id FROM "Shift" WHERE id = ${booking.shiftId} FOR UPDATE
+    `;
+    if (!lockedShifts || lockedShifts.length === 0) {
+      throw new DomainError("NOT_FOUND", "Shift tidak ditemukan.");
+    }
+
+    const lockedShift = await client.shift.findUnique({
+      where: { id: booking.shiftId },
+    });
+    if (!lockedShift) {
+      throw new DomainError("NOT_FOUND", "Shift tidak ditemukan.");
+    }
+
+    // 2. Validasi waktu shift sudah selesai
+    const now = new Date();
+    if (now < new Date(lockedShift.endAt)) {
+      throw new DomainError(
+        "INVALID_STATUS",
+        "Konfirmasi selesai hanya dapat dilakukan setelah waktu shift berakhir."
+      );
+    }
+
+    assertBookingTransition(booking.status, "COMPLETED");
+
+    const updateResult = await client.booking.updateMany({
+      where: {
+        id: bookingId,
+        status: "ACCEPTED",
+      },
+      data: {
+        status: "COMPLETED",
+        completedAt: now,
+      },
+    });
+
+    if (updateResult.count === 0) {
+      throw new DomainError("ALREADY_PROCESSED", "Booking sudah diproses atau statusnya telah berubah.");
+    }
+
+    await syncShiftStatus(client, lockedShift.id);
+
+    return { id: bookingId };
+  };
+
+  if (tx) {
+    return await execute(tx);
+  } else {
+    return await prisma.$transaction(execute);
+  }
+}
+
+export interface MarkBookingNoShowParams {
+  bookingId: string;
+  ownerUserId: string;
+  reason: string;
+}
+
+/**
+ * Tandai Capster Tidak Hadir (NO_SHOW) oleh Owner:
+ * - Hanya oleh owner setelah endAt
+ * - Wajib alasan 5 - 200 karakter
+ * - Diisi noShowReason dan noShowAt
+ * - Kunci baris Shift dengan SELECT ... FOR UPDATE
+ * - Panggil syncShiftStatus di akhir
+ */
+export async function markBookingNoShow(
+  params: MarkBookingNoShowParams,
+  tx?: PrismaTransaction
+) {
+  const execute = async (client: PrismaTransaction) => {
+    const { bookingId, ownerUserId, reason } = params;
+    const trimmedReason = reason?.trim() || "";
+
+    if (trimmedReason.length < 5 || trimmedReason.length > 200) {
+      throw new DomainError(
+        "VALIDATION_ERROR",
+        "Alasan capster tidak hadir wajib diisi antara 5 hingga 200 karakter."
+      );
+    }
+
+    const booking = await client.booking.findUnique({
+      where: { id: bookingId },
+      include: {
+        shift: {
+          include: {
+            shop: { select: { userId: true } },
+          },
+        },
+      },
+    });
+
+    if (!booking) {
+      throw new DomainError("NOT_FOUND", "Booking tidak ditemukan.");
+    }
+
+    if (booking.shift.shop.userId !== ownerUserId) {
+      throw new DomainError("NOT_OWNER", "Anda tidak berhak menandai booking ini.");
+    }
+
+    // 1. Kunci baris shift
+    const lockedShifts = await client.$queryRaw<{ id: string }[]>`
+      SELECT id FROM "Shift" WHERE id = ${booking.shiftId} FOR UPDATE
+    `;
+    if (!lockedShifts || lockedShifts.length === 0) {
+      throw new DomainError("NOT_FOUND", "Shift tidak ditemukan.");
+    }
+
+    const lockedShift = await client.shift.findUnique({
+      where: { id: booking.shiftId },
+    });
+    if (!lockedShift) {
+      throw new DomainError("NOT_FOUND", "Shift tidak ditemukan.");
+    }
+
+    // 2. Validasi waktu shift sudah selesai
+    const now = new Date();
+    if (now < new Date(lockedShift.endAt)) {
+      throw new DomainError(
+        "INVALID_STATUS",
+        "Tindakan tidak hadir hanya dapat dilakukan setelah waktu shift berakhir."
+      );
+    }
+
+    assertBookingTransition(booking.status, "NO_SHOW");
+
+    const updateResult = await client.booking.updateMany({
+      where: {
+        id: bookingId,
+        status: "ACCEPTED",
+      },
+      data: {
+        status: "NO_SHOW",
+        noShowReason: trimmedReason,
+        noShowAt: now,
+      },
+    });
+
+    if (updateResult.count === 0) {
+      throw new DomainError("ALREADY_PROCESSED", "Booking sudah diproses atau statusnya telah berubah.");
+    }
+
+    await syncShiftStatus(client, lockedShift.id);
+
+    return { id: bookingId };
+  };
+
+  if (tx) {
+    return await execute(tx);
+  } else {
+    return await prisma.$transaction(execute);
+  }
+}

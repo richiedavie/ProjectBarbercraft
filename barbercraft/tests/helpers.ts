@@ -1,6 +1,6 @@
 import { testPrisma } from "./setup";
 
-let counter = 1;
+let counter = Date.now();
 
 export async function createTestOwner(custom?: { name?: string; email?: string; shopName?: string }) {
   const c = counter++;
@@ -78,15 +78,20 @@ export async function createTestShift(params: {
 
 export async function createTestBooking(params: {
   shiftId: string;
-  capsterProfileId: string;
-  status?: "PENDING" | "ACCEPTED" | "REJECTED" | "CANCELLED" | "COMPLETED";
+  capsterId?: string;
+  capsterProfileId?: string;
+  status?: "PENDING" | "ACCEPTED" | "REJECTED" | "CANCELLED" | "COMPLETED" | "NO_SHOW";
   cancelledBy?: "OWNER" | "CAPSTER" | "SYSTEM";
   cancelReason?: string;
 }) {
+  const capsterId = params.capsterId || params.capsterProfileId;
+  if (!capsterId) {
+    throw new Error("capsterId or capsterProfileId is required");
+  }
   return await testPrisma.booking.create({
     data: {
       shiftId: params.shiftId,
-      capsterId: params.capsterProfileId,
+      capsterId,
       status: params.status ?? "PENDING",
       cancelledBy: params.cancelledBy,
       cancelReason: params.cancelReason,

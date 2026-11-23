@@ -1,0 +1,200 @@
+import { prisma } from "@/lib/prisma";
+import type { Prisma } from "@prisma/client";
+import { DomainError } from "../errors";
+
+export type PrismaTransaction = Prisma.TransactionClient;
+
+export interface CreateReviewParams {
+  bookingId: string;
+  reviewerUserId: string;
+  rating: number;
+  comment?: string | null;
+}
+
+/**
+ * Service Pembuatan Review Dua Arah:
+ * - Booking harus berstatus COMPLETED
+ * - Reviewer harus pihak terkait: owner shop ATAU capster pemilik booking
+ * - revieweeId diturunkan di server dari booking (owner -> user capster, capster -> user owner)
+ * - Reviewer tidak boleh me-review diri sendiri (Review_not_self_review_check)
+ * - Maksimal 14 hari setelah booking.completedAt (atau booking.updatedAt jika completedAt null)
+ * - Rating wajib integer 1 - 5
+ * - Comment opsional: jika diisi wajib 5 - 500 karakter
+ * - Idempotensi / submit ganda: tangkap P2002 dan ubah jadi DomainError("ALREADY_PROCESSED")
+ */
+export async function createReview(
+  params: CreateReviewParams,
+  tx?: PrismaTransaction
+) {
+  const execute = async (client: PrismaTransaction) => {
+    const { bookingId, reviewerUserId, rating, comment } = params;
+
+    // 1. Validasi rating integer 1 - 5
+    if (!Number.isInteger(rating) || rating < 1 || rating > 5) {
+      throw new DomainError(
+        "VALIDATION_ERROR",
+        "Rating harus berupa angka bulat antara 1 hingga 5."
+      );
+    }
+
+    // 2. Validasi komentar opsional (5 - 500 karakter)
+    let trimmedComment: string | null = null;
+    if (comment !== undefined && comment !== null) {
+      const trimmed = comment.trim();
+      if (trimmed.length > 0) {
+        if (trimmed.length < 5 || trimmed.length > 500) {
+          throw new DomainError(
+            "VALIDATION_ERROR",
+            "Ulasan komentar harus memiliki panjang antara 5 hingga 500 karakter."
+          );
+        }
+        trimmedComment = trimmed;
+      }
+    }
+
+    // 3. Ambil booking beserta relasi Shift, BarberProfile, dan CapsterProfile
+    const booking = await client.booking.findUnique({
+      where: { id: bookingId },
+      include: {
+        shift: {
+          include: {
+            shop: { select: { userId: true } },
+          },
+        },
+        capster: { select: { userId: true } },
+      },
+    });
+
+    if (!booking) {
+      throw new DomainError("NOT_FOUND", "Data booking tidak ditemukan.");
+    }
+
+    if (booking.status !== "COMPLETED") {
+      throw new DomainError(
+        "INVALID_STATUS",
+        "Ulasan hanya dapat diberikan untuk booking yang sudah selesai (COMPLETED)."
+      );
+    }
+
+    // 4. Periksa batas waktu 14 hari dari completedAt
+    const completedTime = booking.completedAt ? new Date(booking.completedAt) : new Date(booking.updatedAt);
+    const fourteenDaysMs = 14 * 24 * 60 * 60 * 1000;
+    if (Date.now() - completedTime.getTime() > fourteenDaysMs) {
+      throw new DomainError(
+        "INVALID_STATUS",
+        "Batas waktu pemberian ulasan (14 hari setelah shift selesai) telah berakhir."
+      );
+    }
+
+    // 5. Tentukan revieweeId di server dan validasi otorisasi
+    const ownerUserId = booking.shift.shop.userId;
+    const capsterUserId = booking.capster.userId;
+
+    let revieweeId: string;
+    if (reviewerUserId === ownerUserId) {
+      revieweeId = capsterUserId;
+    } else if (reviewerUserId === capsterUserId) {
+      revieweeId = ownerUserId;
+    } else {
+      throw new DomainError(
+        "FORBIDDEN",
+        "Anda tidak memiliki hak untuk memberikan ulasan pada booking ini."
+      );
+    }
+
+    // 6. Buat review dengan penanganan P2002
+    try {
+      const review = await client.review.create({
+        data: {
+          bookingId,
+          reviewerId: reviewerUserId,
+          revieweeId,
+          rating,
+          comment: trimmedComment,
+        },
+      });
+
+      return review;
+    } catch (err: unknown) {
+      // Prisma Unique Constraint Violation
+      if (
+        typeof err === "object" &&
+        err !== null &&
+        "code" in err &&
+        (err as { code: string }).code === "P2002"
+      ) {
+        throw new DomainError(
+          "ALREADY_PROCESSED",
+          "Anda sudah memberikan ulasan untuk shift ini."
+        );
+      }
+      throw err;
+    }
+  };
+
+  if (tx) {
+    return await execute(tx);
+  } else {
+    return await prisma.$transaction(execute);
+  }
+}
+
+/**
+ * Mendapatkan rata-rata rating dan jumlah review untuk Capster:
+ * Dihitung dari semua review yang revieweeId-nya adalah userId milik Capster.
+ */
+export async function getCapsterRating(capsterUserId: string) {
+  const aggregate = await prisma.review.aggregate({
+    where: {
+      revieweeId: capsterUserId,
+    },
+    _avg: {
+      rating: true,
+    },
+    _count: {
+      rating: true,
+    },
+  });
+
+  return {
+    averageRating: aggregate._avg.rating !== null ? Number(aggregate._avg.rating.toFixed(1)) : null,
+    totalReviews: aggregate._count.rating,
+  };
+}
+
+/**
+ * Mendapatkan rata-rata rating dan jumlah review untuk Barbershop:
+ * Dihitung dari review yang ditulis oleh Capster untuk shift milik barbershop tersebut.
+ */
+export async function getBarbershopRating(shopId: string) {
+  const shop = await prisma.barberProfile.findUnique({
+    where: { id: shopId },
+    select: { userId: true },
+  });
+
+  if (!shop) {
+    return { averageRating: null, totalReviews: 0 };
+  }
+
+  const aggregate = await prisma.review.aggregate({
+    where: {
+      revieweeId: shop.userId,
+      booking: {
+        shift: {
+          shopId,
+        },
+      },
+    },
+    _avg: {
+      rating: true,
+    },
+    _count: {
+      rating: true,
+    },
+  });
+
+  return {
+    averageRating: aggregate._avg.rating !== null ? Number(aggregate._avg.rating.toFixed(1)) : null,
+    totalReviews: aggregate._count.rating,
+  };
+}

@@ -8,7 +8,18 @@ import { assertShiftTransition } from "../lifecycle";
 export type PrismaTransaction = Prisma.TransactionClient;
 
 /**
- * Sinkronisasi status shift berdasarkan kuota capsterCount dan booking yang ACCEPTED.
+ * Sinkronisasi status shift berdasarkan kuota capsterCount dan booking:
+ * - Jika shift sudah COMPLETED atau CANCELLED, status tidak boleh ditimpa kembali.
+ * - Shift menjadi COMPLETED jika:
+ *   1. Waktu shift sudah selesai (now >= shift.endAt).
+ *   2. Semua booking yang pernah diterima (ACCEPTED, COMPLETED, NO_SHOW) sudah tidak ada yang berstatus ACCEPTED
+ *      (semuanya sudah COMPLETED atau NO_SHOW).
+ *   3. Setidaknya ada satu booking yang COMPLETED atau NO_SHOW (bukan shift kosong tanpa pemenuhan).
+ *   Saat shift menjadi COMPLETED: semua booking PENDING yang tersisa otomatis diubah menjadi REJECTED
+ *   dalam transaksi yang sama.
+ * - Jika belum memenuhi syarat COMPLETED:
+ *   - Jika acceptedCount >= shift.capsterCount -> BOOKED
+ *   - Jika tidak -> OPEN
  */
 export async function syncShiftStatus(
   tx: PrismaTransaction,
@@ -20,6 +31,7 @@ export async function syncShiftStatus(
       id: true,
       status: true,
       capsterCount: true,
+      endAt: true,
     },
   });
 
@@ -32,12 +44,49 @@ export async function syncShiftStatus(
     return shift.status;
   }
 
+  const now = new Date();
+  const isShiftEnded = now >= new Date(shift.endAt);
+
+  // Ambil hitungan booking berdasarkan status
   const acceptedCount = await tx.booking.count({
-    where: {
-      shiftId,
-      status: "ACCEPTED",
-    },
+    where: { shiftId, status: "ACCEPTED" },
   });
+  const completedCount = await tx.booking.count({
+    where: { shiftId, status: "COMPLETED" },
+  });
+  const noShowCount = await tx.booking.count({
+    where: { shiftId, status: "NO_SHOW" },
+  });
+
+  const totalFinishedAccepted = completedCount + noShowCount;
+
+  // Syarat shift COMPLETED:
+  // 1. now >= endAt
+  // 2. Tidak ada booking ACCEPTED yang tersisa (acceptedCount === 0)
+  // 3. Setidaknya satu booking sudah COMPLETED atau NO_SHOW (totalFinishedAccepted > 0)
+  if (isShiftEnded && acceptedCount === 0 && totalFinishedAccepted > 0) {
+    assertShiftTransition(shift.status, "COMPLETED");
+
+    await tx.shift.update({
+      where: { id: shiftId },
+      data: { status: "COMPLETED" },
+    });
+
+    // Otomatis tolak semua booking PENDING yang tersisa dalam transaksi yang sama
+    await tx.booking.updateMany({
+      where: {
+        shiftId,
+        status: "PENDING",
+      },
+      data: {
+        status: "REJECTED",
+        cancelledAt: now,
+        cancelledBy: "SYSTEM",
+      },
+    });
+
+    return "COMPLETED";
+  }
 
   let newStatus: "OPEN" | "BOOKED" = "OPEN";
   if (acceptedCount >= shift.capsterCount) {
@@ -350,4 +399,72 @@ export async function expireUnfilledShifts() {
   }
 
   return { expiredCount: expiredShiftIds.length, expiredShiftIds };
+}
+
+
+/**
+ * Scheduled Cron Job Service: Auto-complete overdue bookings & shifts
+ * - Target: booking berstatus ACCEPTED pada shift yang endAt sudah lewat > 24 jam
+ * - NO_SHOW tidak boleh disentuh
+ * - Proses satu shift per transaksi dengan SELECT ... FOR UPDATE
+ * - Batasi jumlah per run (maksimal 100 shift)
+ * - Idempotent
+ */
+export async function autoCompleteOverdueBookings(limit: number = 100) {
+  const cutoff = new Date(Date.now() - 24 * 60 * 60 * 1000);
+
+  // Cari shift yang memenuhi syarat (status OPEN atau BOOKED, endAt <= cutoff, dan punya booking ACCEPTED)
+  const candidateShifts = await prisma.shift.findMany({
+    where: {
+      status: { in: ["OPEN", "BOOKED"] },
+      endAt: { lte: cutoff },
+      bookings: {
+        some: {
+          status: "ACCEPTED",
+        },
+      },
+    },
+    select: {
+      id: true,
+    },
+    take: limit,
+  });
+
+  let processedCount = 0;
+
+  for (const candidate of candidateShifts) {
+    await prisma.$transaction(async (tx) => {
+      // 1. Kunci baris shift
+      const locked = await tx.$queryRaw<{ id: string }[]>`
+        SELECT id FROM "Shift" WHERE id = ${candidate.id} FOR UPDATE
+      `;
+      if (!locked || locked.length === 0) return;
+
+      const shift = await tx.shift.findUnique({
+        where: { id: candidate.id },
+      });
+      if (!shift || shift.status === "COMPLETED" || shift.status === "CANCELLED") return;
+
+      const now = new Date();
+      if (now < new Date(shift.endAt)) return;
+
+      // 2. Update booking ACCEPTED menjadi COMPLETED (NO_SHOW tidak disentuh)
+      await tx.booking.updateMany({
+        where: {
+          shiftId: shift.id,
+          status: "ACCEPTED",
+        },
+        data: {
+          status: "COMPLETED",
+          completedAt: now,
+        },
+      });
+
+      // 3. Sinkronisasi status shift (akan mengubah shift ke COMPLETED dan menolak PENDING yang tersisa)
+      await syncShiftStatus(tx, shift.id);
+      processedCount++;
+    });
+  }
+
+  return { processedShifts: processedCount };
 }
