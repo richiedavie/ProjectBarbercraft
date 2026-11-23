@@ -6,6 +6,7 @@ import { StatCard } from "@/components/shared/StatCard";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { formatRupiah, formatDateId } from "@/lib/format";
 import { copy } from "@/lib/copy";
+import { ReportModal } from "@/components/shared/ReportModal";
 import type { WalletMetrics, WalletTransactionItem } from "@/lib/queries/capster";
 
 interface CapsterWalletViewProps {
@@ -14,6 +15,16 @@ interface CapsterWalletViewProps {
 }
 
 export function CapsterWalletView({ metrics, transactions }: CapsterWalletViewProps) {
+  const [nowTimestamp] = React.useState(() => Date.now());
+  const [reportModalData, setReportModalData] = React.useState<{
+    isOpen: boolean;
+    transactionId: string;
+    shiftTitle: string;
+  }>({
+    isOpen: false,
+    transactionId: "",
+    shiftTitle: "",
+  });
   return (
     <div className="space-y-6">
       {/* Header */}
@@ -117,15 +128,32 @@ export function CapsterWalletView({ metrics, transactions }: CapsterWalletViewPr
                       {formatRupiah(tx.amount)}
                     </div>
 
-                    <div className="mt-1 flex items-center justify-end text-xs font-semibold">
+                    <div className="mt-1 flex items-center justify-end text-xs font-semibold gap-2">
                       {isPaid ? (
                         <span className="text-[#0F5C3A]">
                           {copy.capsterWallet.statusPaid}
                         </span>
                       ) : (
-                        <span className="text-[#5C5C5C]">
-                          {copy.capsterWallet.statusPending}
-                        </span>
+                        <>
+                          <span className="text-[#5C5C5C]">
+                            {copy.capsterWallet.statusPending}
+                          </span>
+                          {/* Tombol lapor jika pending > 3 hari */}
+                          {nowTimestamp - new Date(tx.createdAt).getTime() >= 3 * 24 * 60 * 60 * 1000 && (
+                            <button
+                              onClick={() =>
+                                setReportModalData({
+                                  isOpen: true,
+                                  transactionId: tx.id,
+                                  shiftTitle: tx.booking?.shift.title ?? "Shift",
+                                })
+                              }
+                              className="text-xs text-red-600 hover:underline font-medium"
+                            >
+                              Laporkan Belum Dibayar
+                            </button>
+                          )}
+                        </>
                       )}
                     </div>
                   </div>
@@ -135,6 +163,16 @@ export function CapsterWalletView({ metrics, transactions }: CapsterWalletViewPr
           </div>
         )}
       </div>
+
+      {/* Modal Laporan Pembayaran Belum Diterima */}
+      <ReportModal
+        isOpen={reportModalData.isOpen}
+        onClose={() => setReportModalData({ isOpen: false, transactionId: "", shiftTitle: "" })}
+        title={`Laporkan Pembayaran Belum Diterima: ${reportModalData.shiftTitle}`}
+        type="PAYMENT_NOT_RECEIVED"
+        transactionId={reportModalData.transactionId}
+        helperText="Ajukan laporan jika owner belum melakukan pembayaran di luar sistem setelah lebih dari 3 hari shift selesai. Admin akan meninjau dan menindaklanjuti akun owner terkait."
+      />
     </div>
   );
 }

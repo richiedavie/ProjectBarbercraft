@@ -14,6 +14,10 @@ export default async function OwnerLayout({
     redirect("/login");
   }
 
+  if (user.suspendedAt) {
+    redirect("/ditangguhkan");
+  }
+
   if (user.role === "UNASSIGNED") {
     redirect("/register/role");
   }

@@ -1,0 +1,333 @@
+import { prisma } from "@/lib/prisma";
+import type { ReportStatus, ReportType, Role, AuditAction } from "@prisma/client";
+
+/**
+ * Mengambil ringkasan statistik untuk Admin Dashboard:
+ */
+export async function getAdminDashboardStats() {
+  const [
+    openReportsCount,
+    totalUsersCount,
+    suspendedUsersCount,
+    hiddenReviewsCount,
+  ] = await Promise.all([
+    prisma.report.count({ where: { status: "OPEN" } }),
+    prisma.user.count(),
+    prisma.user.count({ where: { suspendedAt: { not: null } } }),
+    prisma.review.count({ where: { hiddenAt: { not: null } } }),
+  ]);
+
+  return {
+    openReportsCount,
+    totalUsersCount,
+    suspendedUsersCount,
+    hiddenReviewsCount,
+  };
+}
+
+export interface AdminReportsFilter {
+  status?: ReportStatus;
+  type?: ReportType;
+  page?: number;
+  limit?: number;
+}
+
+/**
+ * Mengambil daftar laporan dengan filter dan pagination:
+ */
+export async function getAdminReports(filter: AdminReportsFilter = {}) {
+  const { status, type, page = 1, limit = 20 } = filter;
+  const skip = (page - 1) * limit;
+
+  const where = {
+    ...(status ? { status } : {}),
+    ...(type ? { type } : {}),
+  };
+
+  const [reports, total] = await Promise.all([
+    prisma.report.findMany({
+      where,
+      include: {
+        reporter: {
+          select: {
+            id: true,
+            name: true,
+            email: true,
+            role: true,
+          },
+        },
+        resolvedBy: {
+          select: {
+            id: true,
+            name: true,
+          },
+        },
+        booking: {
+          include: {
+            shift: {
+              include: {
+                shop: true,
+              },
+            },
+            capster: true,
+          },
+        },
+        transaction: {
+          include: {
+            booking: {
+              include: {
+                shift: true,
+              },
+            },
+          },
+        },
+        review: true,
+      },
+      orderBy: { createdAt: "desc" },
+      skip,
+      take: limit,
+    }),
+    prisma.report.count({ where }),
+  ]);
+
+  return {
+    reports,
+    total,
+    page,
+    totalPages: Math.ceil(total / limit),
+  };
+}
+
+export interface AdminReviewsFilter {
+  onlyHidden?: boolean;
+  page?: number;
+  limit?: number;
+}
+
+/**
+ * Mengambil daftar review untuk moderasi:
+ */
+export async function getAdminReviews(filter: AdminReviewsFilter = {}) {
+  const { onlyHidden, page = 1, limit = 20 } = filter;
+  const skip = (page - 1) * limit;
+
+  const where = onlyHidden ? { hiddenAt: { not: null } } : {};
+
+  const [reviews, total] = await Promise.all([
+    prisma.review.findMany({
+      where,
+      include: {
+        reviewer: {
+          select: { id: true, name: true, email: true, role: true },
+        },
+        reviewee: {
+          select: { id: true, name: true, email: true, role: true },
+        },
+        hiddenBy: {
+          select: { id: true, name: true },
+        },
+        booking: {
+          include: {
+            shift: {
+              include: { shop: true },
+            },
+          },
+        },
+        reports: {
+          where: { status: "OPEN" },
+        },
+      },
+      orderBy: { createdAt: "desc" },
+      skip,
+      take: limit,
+    }),
+    prisma.review.count({ where }),
+  ]);
+
+  return {
+    reviews,
+    total,
+    page,
+    totalPages: Math.ceil(total / limit),
+  };
+}
+
+export interface AdminUsersFilter {
+  role?: Role;
+  suspendedOnly?: boolean;
+  search?: string;
+  page?: number;
+  limit?: number;
+}
+
+/**
+ * Mengambil daftar pengguna beserta status suspend dan jumlah laporan pembayaran belum diterima terhadap owner:
+ */
+export async function getAdminUsers(filter: AdminUsersFilter = {}) {
+  const { role, suspendedOnly, search, page = 1, limit = 20 } = filter;
+  const skip = (page - 1) * limit;
+
+  const where = {
+    ...(role ? { role } : {}),
+    ...(suspendedOnly ? { suspendedAt: { not: null } } : {}),
+    ...(search
+      ? {
+          OR: [
+            { name: { contains: search, mode: "insensitive" as const } },
+            { email: { contains: search, mode: "insensitive" as const } },
+          ],
+        }
+      : {}),
+  };
+
+  const [users, total] = await Promise.all([
+    prisma.user.findMany({
+      where,
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        role: true,
+        avatarUrl: true,
+        suspendedAt: true,
+        suspendedReason: true,
+        createdAt: true,
+        barberProfile: {
+          select: {
+            id: true,
+            shopName: true,
+            city: true,
+          },
+        },
+        capsterProfile: {
+          select: {
+            id: true,
+            user: { select: { name: true } },
+            experienceYears: true,
+          },
+        },
+      },
+      orderBy: { createdAt: "desc" },
+      skip,
+      take: limit,
+    }),
+    prisma.user.count({ where }),
+  ]);
+
+  // Untuk owner, hitung jumlah laporan PAYMENT_NOT_RECEIVED yang masuk
+  const ownerIds = users.filter((u) => u.role === "OWNER").map((u) => u.id);
+  const paymentReportsCounts: Record<string, number> = {};
+
+  if (ownerIds.length > 0) {
+    const counts = await prisma.report.groupBy({
+      by: ["transactionId"],
+      where: {
+        type: "PAYMENT_NOT_RECEIVED",
+        transaction: {
+          booking: {
+            shift: {
+              shop: {
+                userId: { in: ownerIds },
+              },
+            },
+          },
+        },
+      },
+      _count: {
+        id: true,
+      },
+    });
+
+    // Cari mapping transaksi ke owner
+    const trxs = await prisma.transaction.findMany({
+      where: { id: { in: counts.map((c) => c.transactionId!).filter(Boolean) } },
+      select: {
+        id: true,
+        booking: {
+          select: {
+            shift: {
+              select: {
+                shop: {
+                  select: { userId: true },
+                },
+              },
+            },
+          },
+        },
+      },
+    });
+
+    const trxToOwnerMap: Record<string, string> = {};
+    for (const t of trxs) {
+      const oid = t.booking?.shift?.shop?.userId;
+      if (oid) trxToOwnerMap[t.id] = oid;
+    }
+
+    for (const c of counts) {
+      if (c.transactionId && trxToOwnerMap[c.transactionId]) {
+        const oid = trxToOwnerMap[c.transactionId];
+        paymentReportsCounts[oid] = (paymentReportsCounts[oid] || 0) + c._count.id;
+      }
+    }
+  }
+
+  const usersWithReportCounts = users.map((u) => ({
+    ...u,
+    paymentReportsCount: paymentReportsCounts[u.id] || 0,
+  }));
+
+  return {
+    users: usersWithReportCounts,
+    total,
+    page,
+    totalPages: Math.ceil(total / limit),
+  };
+}
+
+export interface AdminAuditLogsFilter {
+  actorId?: string;
+  action?: string;
+  entityType?: string;
+  page?: number;
+  limit?: number;
+}
+
+/**
+ * Mengambil log audit (read-only):
+ */
+export async function getAdminAuditLogs(filter: AdminAuditLogsFilter = {}) {
+  const { actorId, action, entityType, page = 1, limit = 30 } = filter;
+  const skip = (page - 1) * limit;
+
+  const where = {
+    ...(actorId ? { actorId } : {}),
+    ...(action ? { action: action as AuditAction } : {}),
+    ...(entityType ? { entityType } : {}),
+  };
+
+  const [logs, total] = await Promise.all([
+    prisma.auditLog.findMany({
+      where,
+      include: {
+        actor: {
+          select: {
+            id: true,
+            name: true,
+            email: true,
+          },
+        },
+      },
+      orderBy: { createdAt: "desc" },
+      skip,
+      take: limit,
+    }),
+    prisma.auditLog.count({ where }),
+  ]);
+
+  return {
+    logs,
+    total,
+    page,
+    totalPages: Math.ceil(total / limit),
+  };
+}

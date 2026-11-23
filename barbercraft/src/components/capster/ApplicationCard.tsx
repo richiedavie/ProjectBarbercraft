@@ -6,6 +6,7 @@ import { formatDateId, formatRupiah, formatTimeRange } from "@/lib/format";
 import { copy } from "@/lib/copy";
 import { cancelApplicationAction } from "@/app/(capster)/capster/actions";
 import { CancelReasonModal } from "@/components/shared/CancelReasonModal";
+import { ReportModal } from "@/components/shared/ReportModal";
 import type { CapsterApplicationItem } from "@/lib/queries/capster";
 
 interface ApplicationCardProps {
@@ -16,6 +17,7 @@ export function ApplicationCard({ application }: ApplicationCardProps) {
   const [isPending, startTransition] = React.useTransition();
   const [error, setError] = React.useState<string | null>(null);
   const [isCancelModalOpen, setIsCancelModalOpen] = React.useState(false);
+  const [isDisputeModalOpen, setIsDisputeModalOpen] = React.useState(false);
 
   const { shift, status } = application;
   const shop = shift.shop;
@@ -220,6 +222,17 @@ export function ApplicationCard({ application }: ApplicationCardProps) {
               </button>
             </>
           )}
+
+          {status === "NO_SHOW" && (
+            <button
+              type="button"
+              onClick={() => setIsDisputeModalOpen(true)}
+              className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-[8px] bg-red-600 hover:bg-red-700 text-white text-xs font-bold transition-all"
+            >
+              <AlertCircle className="w-3.5 h-3.5" />
+              <span>Sanggah Ketidakhadiran</span>
+            </button>
+          )}
         </div>
       </div>
 
@@ -229,6 +242,15 @@ export function ApplicationCard({ application }: ApplicationCardProps) {
         onClose={() => setIsCancelModalOpen(false)}
         onConfirm={handleCancelAccepted}
         isPending={isPending}
+      />
+
+      <ReportModal
+        isOpen={isDisputeModalOpen}
+        onClose={() => setIsDisputeModalOpen(false)}
+        title={`Sanggah Ketidakhadiran: ${shift.title}`}
+        type="NO_SHOW_DISPUTE"
+        bookingId={application.id}
+        helperText="Ajukan sanggahan jika Anda sebenarnya hadir atau telah ada kesepakatan lain dengan owner. Batas waktu sanggahan adalah 14 hari sejak ketidakhadiran dicatat."
       />
     </div>
   );

@@ -18,6 +18,9 @@ export const NotificationDataSchema = z.object({
   amount: z.number().int().positive().optional(),
   shiftId: z.string().uuid().or(z.string().min(1)),
   bookingId: z.string().uuid().or(z.string().min(1)).optional(),
+  reportId: z.string().uuid().or(z.string().min(1)).optional(),
+  resolutionNote: z.string().optional(),
+  reason: z.string().optional(),
 });
 
 export type NotificationData = z.infer<typeof NotificationDataSchema>;

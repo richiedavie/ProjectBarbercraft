@@ -13,7 +13,7 @@ export const ALLOWED_BOOKING_TRANSITIONS: Record<BookingStatus, readonly Booking
   REJECTED: [],
   CANCELLED: ["PENDING"], // Lamar ulang oleh capster jika cancelledBy === 'CAPSTER'
   COMPLETED: [],
-  NO_SHOW: [],
+  NO_SHOW: ["COMPLETED"], // Pembalikan NO_SHOW ke COMPLETED hanya oleh ADMIN via sengketa
 };
 
 /**

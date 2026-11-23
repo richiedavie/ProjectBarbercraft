@@ -133,6 +133,26 @@ export function renderNotificationContent(
         message: `Anda menerima ulasan ${data.rating ? `${data.rating} bintang` : ""} untuk shift ${data.shiftTitle}.`,
         link: userRole === "OWNER" ? "/owner/barbershop" : "/capster/profil",
       };
+    case "REPORT_RESOLVED":
+      return {
+        title: "Laporan Diselesaikan",
+        message: data.resolutionNote
+          ? `Laporan Anda untuk shift ${data.shiftTitle} telah diselesaikan oleh admin: ${data.resolutionNote}`
+          : `Laporan Anda untuk shift ${data.shiftTitle} telah selesai ditindaklanjuti oleh admin.`,
+        link: userRole === "OWNER" ? "/owner/shift" : "/capster/lamaran",
+      };
+    case "NO_SHOW_REVERSED":
+      return {
+        title: "Status Ketidakhadiran Dibatalkan",
+        message: `Sanggahan ketidakhadiran Anda untuk shift ${data.shiftTitle} diterima admin. Status telah diubah menjadi Selesai.`,
+        link: "/capster/dompet",
+      };
+    case "REVIEW_HIDDEN":
+      return {
+        title: "Ulasan Dimoderasi",
+        message: `Ulasan pada shift ${data.shiftTitle} telah disembunyikan oleh admin karena tidak sesuai pedoman.`,
+        link: userRole === "OWNER" ? "/owner/barbershop" : "/capster/profil",
+      };
     default:
       return {
         title: "Pemberitahuan",

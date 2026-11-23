@@ -152,14 +152,19 @@ export async function createReview(
   }
 }
 
+import { visibleReviewWhere } from "@/lib/queries/review-helpers";
+
+export { visibleReviewWhere };
+
 /**
  * Mendapatkan rata-rata rating dan jumlah review untuk Capster:
- * Dihitung dari semua review yang revieweeId-nya adalah userId milik Capster.
+ * Dihitung dari semua review yang revieweeId-nya adalah userId milik Capster dan tidak disembunyikan.
  */
 export async function getCapsterRating(capsterUserId: string) {
   const aggregate = await prisma.review.aggregate({
     where: {
       revieweeId: capsterUserId,
+      ...visibleReviewWhere,
     },
     _avg: {
       rating: true,
@@ -177,7 +182,7 @@ export async function getCapsterRating(capsterUserId: string) {
 
 /**
  * Mendapatkan rata-rata rating dan jumlah review untuk Barbershop:
- * Dihitung dari review yang ditulis oleh Capster untuk shift milik barbershop tersebut.
+ * Dihitung dari review yang ditulis oleh Capster untuk shift milik barbershop tersebut dan tidak disembunyikan.
  */
 export async function getBarbershopRating(shopId: string) {
   const shop = await prisma.barberProfile.findUnique({
@@ -192,6 +197,7 @@ export async function getBarbershopRating(shopId: string) {
   const aggregate = await prisma.review.aggregate({
     where: {
       revieweeId: shop.userId,
+      ...visibleReviewWhere,
       booking: {
         shift: {
           shopId,

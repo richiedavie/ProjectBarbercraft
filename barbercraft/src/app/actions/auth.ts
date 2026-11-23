@@ -18,7 +18,7 @@ export interface LoginInput {
  */
 export async function loginAction(
   input: LoginInput
-): Promise<ActionResult<{ role: string }>> {
+): Promise<ActionResult<{ role: string; suspendedReason?: string }>> {
   return runAction(async () => {
     const email = input.email.trim().toLowerCase();
     const password = input.password || "";
@@ -39,6 +39,21 @@ export async function loginAction(
 
       if (!res || !res.user) {
         throw new DomainError("UNAUTHORIZED", "Email atau kata sandi tidak valid.");
+      }
+
+      // Periksa apakah akun ditangguhkan
+      const dbUser = await import("@/lib/prisma").then((m) =>
+        m.prisma.user.findUnique({
+          where: { id: res.user.id },
+          select: { role: true, suspendedAt: true, suspendedReason: true },
+        })
+      );
+
+      if (dbUser?.suspendedAt) {
+        return {
+          role: "SUSPENDED",
+          suspendedReason: dbUser.suspendedReason || "Akun Anda telah ditangguhkan.",
+        };
       }
 
       const role = (res.user as { role?: string }).role || "UNASSIGNED";

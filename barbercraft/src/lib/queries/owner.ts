@@ -223,6 +223,7 @@ export async function getOwnerApplicants(shopId: string): Promise<ApplicantItem[
         booking: {
           capsterId: { in: capsterIds },
         },
+        hiddenAt: null,
       },
       select: {
         rating: true,

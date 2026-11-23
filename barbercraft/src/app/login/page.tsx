@@ -22,7 +22,11 @@ export default function LoginPage() {
 
     if (res.ok) {
       const targetRole = res.data.role;
-      router.push(targetRole === "CAPSTER" ? "/capster" : targetRole === "OWNER" ? "/owner" : "/register/role");
+      if (targetRole === "SUSPENDED") {
+        router.push("/ditangguhkan");
+      } else {
+        router.push(targetRole === "CAPSTER" ? "/capster" : targetRole === "OWNER" ? "/owner" : targetRole === "ADMIN" ? "/admin" : "/register/role");
+      }
       router.refresh();
     } else {
       setIsSubmitting(false);

@@ -11,6 +11,8 @@ export type SafeUser = {
   avatarUrl: string | null;
   phone: string | null;
   role: Role;
+  suspendedAt: Date | null;
+  suspendedReason: string | null;
   createdAt: Date;
   updatedAt: Date;
   barberProfile: BarberProfile | null;
@@ -60,6 +62,8 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
         avatarUrl: true,
         phone: true,
         role: true,
+        suspendedAt: true,
+        suspendedReason: true,
         createdAt: true,
         updatedAt: true,
         barberProfile: true,

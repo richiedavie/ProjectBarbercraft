@@ -1,0 +1,145 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { runAction } from "@/server/action-helper";
+import { requireAdmin } from "@/server/auth";
+import {
+  reverseNoShowToCompleted,
+  suspendUser,
+  unsuspendUser,
+  hideReview,
+  unhideReview,
+} from "@/server/services/admin";
+import { updateReportStatus } from "@/server/services/reports";
+import type { ActionResult } from "@/server/types";
+
+/**
+ * Admin Action: Membalikkan status NO_SHOW ke COMPLETED lewat sengketa
+ */
+export async function reverseNoShowAction(params: {
+  reportId: string;
+  resolutionNote: string;
+}): Promise<ActionResult<{ success: boolean }>> {
+  return runAction(async () => {
+    const admin = await requireAdmin();
+
+    await reverseNoShowToCompleted({
+      reportId: params.reportId,
+      adminUserId: admin.id,
+      resolutionNote: params.resolutionNote,
+    });
+
+    revalidatePath("/admin/laporan");
+    revalidatePath("/admin");
+    return { success: true };
+  });
+}
+
+/**
+ * Admin Action: Menyelesaikan atau menolak laporan umum
+ */
+export async function updateReportStatusAction(params: {
+  reportId: string;
+  action: "RESOLVED" | "REJECTED";
+  resolutionNote: string;
+}): Promise<ActionResult<{ success: boolean }>> {
+  return runAction(async () => {
+    const admin = await requireAdmin();
+
+    await updateReportStatus({
+      reportId: params.reportId,
+      adminUserId: admin.id,
+      action: params.action,
+      resolutionNote: params.resolutionNote,
+    });
+
+    revalidatePath("/admin/laporan");
+    revalidatePath("/admin");
+    return { success: true };
+  });
+}
+
+/**
+ * Admin Action: Menangguhkan user (Owner / Capster)
+ */
+export async function suspendUserAction(params: {
+  targetUserId: string;
+  reason: string;
+}): Promise<ActionResult<{ success: boolean }>> {
+  return runAction(async () => {
+    const admin = await requireAdmin();
+
+    await suspendUser({
+      adminUserId: admin.id,
+      targetUserId: params.targetUserId,
+      reason: params.reason,
+    });
+
+    revalidatePath("/admin/pengguna");
+    revalidatePath("/admin");
+    return { success: true };
+  });
+}
+
+/**
+ * Admin Action: Membatalkan penangguhan user
+ */
+export async function unsuspendUserAction(params: {
+  targetUserId: string;
+}): Promise<ActionResult<{ success: boolean }>> {
+  return runAction(async () => {
+    const admin = await requireAdmin();
+
+    await unsuspendUser({
+      adminUserId: admin.id,
+      targetUserId: params.targetUserId,
+    });
+
+    revalidatePath("/admin/pengguna");
+    revalidatePath("/admin");
+    return { success: true };
+  });
+}
+
+/**
+ * Admin Action: Menyembunyikan ulasan (moderasi)
+ */
+export async function hideReviewAction(params: {
+  reviewId: string;
+  reason: string;
+}): Promise<ActionResult<{ success: boolean }>> {
+  return runAction(async () => {
+    const admin = await requireAdmin();
+
+    await hideReview({
+      adminUserId: admin.id,
+      reviewId: params.reviewId,
+      reason: params.reason,
+    });
+
+    revalidatePath("/admin/ulasan");
+    revalidatePath("/admin");
+    return { success: true };
+  });
+}
+
+/**
+ * Admin Action: Mengembalikan ulasan yang disembunyikan
+ */
+export async function unhideReviewAction(params: {
+  reviewId: string;
+}): Promise<ActionResult<{ success: boolean }>> {
+  return runAction(async () => {
+    const admin = await requireAdmin();
+
+    await unhideReview({
+      adminUserId: admin.id,
+      reviewId: params.reviewId,
+    });
+
+    revalidatePath("/admin/ulasan");
+    revalidatePath("/admin");
+    return { success: true };
+  });
+}
+

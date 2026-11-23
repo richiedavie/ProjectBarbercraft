@@ -6,6 +6,9 @@ export async function requireUser() {
   if (!user) {
     throw new DomainError("UNAUTHORIZED");
   }
+  if (user.suspendedAt) {
+    throw new DomainError("FORBIDDEN", "Akun Anda sedang ditangguhkan. Silakan hubungi admin.");
+  }
   return user;
 }
 

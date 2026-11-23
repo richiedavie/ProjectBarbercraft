@@ -39,7 +39,12 @@ export async function applyShift(
     const shift = await client.shift.findUnique({
       where: { id: shiftId },
       include: {
-        shop: { select: { userId: true } },
+        shop: {
+          select: {
+            userId: true,
+            user: { select: { suspendedAt: true } },
+          },
+        },
         bookings: {
           where: { status: "ACCEPTED" },
         },
@@ -48,6 +53,13 @@ export async function applyShift(
 
     if (!shift) {
       throw new DomainError("NOT_FOUND", "Shift tidak ditemukan.");
+    }
+
+    if (shift.shop.user?.suspendedAt) {
+      throw new DomainError(
+        "INVALID_STATUS",
+        "Pemilik barbershop sedang dalam penangguhan. Shift tidak dapat dilamar."
+      );
     }
 
     if (shift.status !== "OPEN") {

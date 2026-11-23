@@ -17,6 +17,11 @@ export async function getCapsterFeedShifts(capsterId?: string): Promise<Availabl
       where: {
         status: "OPEN",
         endAt: { gt: now },
+        shop: {
+          user: {
+            suspendedAt: null,
+          },
+        },
       },
       include: {
         shop: true,
@@ -223,6 +228,7 @@ export async function getCapsterProfileSummary(capsterProfileId: string) {
     const reviews = await prisma.review.findMany({
       where: {
         booking: { capsterId: capsterProfileId },
+        hiddenAt: null,
       },
       select: { rating: true },
     });

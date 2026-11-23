@@ -37,6 +37,23 @@ export const copy = {
     profile: "Profil",
   },
 
+  adminNav: {
+    dashboard: "Dashboard",
+    reports: "Laporan & Sengketa",
+    reviews: "Moderasi Ulasan",
+    users: "Kelola Pengguna",
+    audit: "Log Audit",
+  },
+
+  reports: {
+    title: "Laporan & Sengketa",
+    fileReportBtn: "Ajukan Laporan",
+    disputeNoShowBtn: "Sanggah Ketidakhadiran",
+    reportPaymentBtn: "Laporkan Belum Dibayar",
+    reportReviewBtn: "Laporkan Ulasan",
+    successMsg: "Laporan Anda berhasil dikirim dan sedang menunggu tinjauan admin.",
+  },
+
   ownerSummary: {
     title: "Ringkasan",
     newShiftBtn: "Buat Shift Baru",
