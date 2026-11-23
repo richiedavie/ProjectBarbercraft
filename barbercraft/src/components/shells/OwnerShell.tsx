@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { NavItem, BottomNavItem } from "@/components/shared/NavItem";
 import { AccountMenu } from "@/components/shared/AccountMenu";
+import { NotificationBell } from "@/components/shared/NotificationBell";
 import { logoutAction } from "@/app/actions/auth";
 import { copy } from "@/lib/copy";
 
@@ -133,8 +134,9 @@ export function OwnerShell({
             </span>
           </div>
 
-          {/* User Initial Avatar / Account Menu */}
-          <div className="flex items-center gap-3">
+          {/* User Initial Avatar / Account Menu & Notification Bell */}
+          <div className="flex items-center gap-2 sm:gap-3">
+            <NotificationBell />
             <div className="md:hidden text-right">
               <span className="text-xs text-[#5C5C5C] block">
                 {shopName || "Barbershop"}

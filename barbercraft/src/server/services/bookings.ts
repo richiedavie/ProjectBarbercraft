@@ -3,6 +3,7 @@ import type { Prisma } from "@prisma/client";
 import { DomainError } from "../errors";
 import { syncShiftStatus } from "./shifts";
 import { assertBookingTransition } from "../lifecycle";
+import { createNotification } from "./notifications";
 
 export type PrismaTransaction = Prisma.TransactionClient;
 
@@ -37,6 +38,7 @@ export async function applyShift(
     const shift = await client.shift.findUnique({
       where: { id: shiftId },
       include: {
+        shop: { select: { userId: true } },
         bookings: {
           where: { status: "ACCEPTED" },
         },
@@ -96,7 +98,7 @@ export async function applyShift(
       // Capster yang membatalkan sendiri (cancelledBy CAPSTER) boleh melamar lagi
       if (existingBooking.status === "CANCELLED" && existingBooking.cancelledBy === "CAPSTER") {
         assertBookingTransition("CANCELLED", "PENDING");
-        return await client.booking.update({
+        const updated = await client.booking.update({
           where: { id: existingBooking.id },
           data: {
             status: "PENDING",
@@ -105,6 +107,25 @@ export async function applyShift(
             cancelledBy: null,
           },
         });
+
+        // Ambil nama capster untuk notifikasi owner
+        const capsterUser = await client.capsterProfile.findUnique({
+          where: { id: capsterProfileId },
+          include: { user: { select: { name: true } } },
+        });
+
+        await createNotification(client, {
+          userId: shift.shop.userId,
+          type: "APPLICANT_NEW",
+          data: {
+            shiftTitle: shift.title,
+            actorName: capsterUser?.user.name,
+            shiftId: shift.id,
+            bookingId: existingBooking.id,
+          },
+        });
+
+        return updated;
       }
 
       throw new DomainError("FORBIDDEN", "Status lamaran saat ini tidak mengizinkan pendaftaran ulang.");
@@ -131,6 +152,23 @@ export async function applyShift(
         shiftId,
         capsterId: capsterProfileId,
         status: "PENDING",
+      },
+    });
+
+    // Ambil nama capster untuk notifikasi owner
+    const capsterUser = await client.capsterProfile.findUnique({
+      where: { id: capsterProfileId },
+      include: { user: { select: { name: true } } },
+    });
+
+    await createNotification(client, {
+      userId: shift.shop.userId,
+      type: "APPLICANT_NEW",
+      data: {
+        shiftTitle: shift.title,
+        actorName: capsterUser?.user.name,
+        shiftId: shift.id,
+        bookingId: newBooking.id,
       },
     });
 
@@ -168,7 +206,18 @@ export async function cancelBookingByCapster(
 
     const booking = await client.booking.findUnique({
       where: { id: bookingId },
-      include: { shift: true },
+      include: {
+        shift: {
+          include: {
+            shop: { select: { userId: true } },
+          },
+        },
+        capster: {
+          include: {
+            user: { select: { name: true } },
+          },
+        },
+      },
     });
 
     if (!booking) {
@@ -215,6 +264,18 @@ export async function cancelBookingByCapster(
         cancelReason,
         cancelledAt: new Date(),
         cancelledBy: "CAPSTER",
+      },
+    });
+
+    // Notifikasi untuk Owner bahwa capster membatalkan
+    await createNotification(client, {
+      userId: booking.shift.shop.userId,
+      type: "BOOKING_CANCELLED",
+      data: {
+        shiftTitle: booking.shift.title,
+        actorName: booking.capster.user.name,
+        shiftId: booking.shiftId,
+        bookingId: booking.id,
       },
     });
 
@@ -267,6 +328,7 @@ export async function cancelBookingByOwner(
             shop: { select: { userId: true } },
           },
         },
+        capster: { select: { userId: true } },
       },
     });
 
@@ -312,6 +374,17 @@ export async function cancelBookingByOwner(
       },
     });
 
+    // Notifikasi untuk Capster bahwa booking dibatalkan oleh Owner
+    await createNotification(client, {
+      userId: booking.capster.userId,
+      type: "BOOKING_CANCELLED",
+      data: {
+        shiftTitle: booking.shift.title,
+        shiftId: booking.shiftId,
+        bookingId: booking.id,
+      },
+    });
+
     await syncShiftStatus(client, booking.shiftId);
 
     return updated;
@@ -340,6 +413,7 @@ export async function acceptApplicant(
       where: { id: bookingId },
       include: {
         shift: true,
+        capster: { select: { userId: true } },
       },
     });
 
@@ -420,6 +494,17 @@ export async function acceptApplicant(
       throw new DomainError("ALREADY_PROCESSED", "Lamaran sudah diproses atau statusnya telah berubah.");
     }
 
+    // Notifikasi untuk Capster bahwa lamaran diterima
+    await createNotification(client, {
+      userId: booking.capster.userId,
+      type: "APPLICANT_ACCEPTED",
+      data: {
+        shiftTitle: lockedShift.title,
+        shiftId: lockedShift.id,
+        bookingId,
+      },
+    });
+
     await syncShiftStatus(client, lockedShift.id);
 
     return { id: bookingId };
@@ -443,6 +528,7 @@ export async function rejectApplicant(
       where: { id: bookingId },
       include: {
         shift: true,
+        capster: { select: { userId: true } },
       },
     });
 
@@ -488,6 +574,17 @@ export async function rejectApplicant(
       throw new DomainError("ALREADY_PROCESSED", "Lamaran sudah diproses atau statusnya telah berubah.");
     }
 
+    // Notifikasi untuk Capster bahwa lamaran ditolak
+    await createNotification(client, {
+      userId: booking.capster.userId,
+      type: "APPLICANT_REJECTED",
+      data: {
+        shiftTitle: lockedShift.title,
+        shiftId: lockedShift.id,
+        bookingId,
+      },
+    });
+
     await syncShiftStatus(client, lockedShift.id);
 
     return { id: bookingId };
@@ -530,6 +627,7 @@ export async function completeBooking(
             shop: { select: { userId: true } },
           },
         },
+        capster: { select: { userId: true } },
       },
     });
 
@@ -582,6 +680,17 @@ export async function completeBooking(
       throw new DomainError("ALREADY_PROCESSED", "Booking sudah diproses atau statusnya telah berubah.");
     }
 
+    // Notifikasi untuk Capster bahwa booking COMPLETED
+    await createNotification(client, {
+      userId: booking.capster.userId,
+      type: "SHIFT_COMPLETED",
+      data: {
+        shiftTitle: lockedShift.title,
+        shiftId: lockedShift.id,
+        bookingId,
+      },
+    });
+
     await syncShiftStatus(client, lockedShift.id);
 
     return { id: bookingId };
@@ -631,6 +740,7 @@ export async function markBookingNoShow(
             shop: { select: { userId: true } },
           },
         },
+        capster: { select: { userId: true } },
       },
     });
 
@@ -683,6 +793,17 @@ export async function markBookingNoShow(
     if (updateResult.count === 0) {
       throw new DomainError("ALREADY_PROCESSED", "Booking sudah diproses atau statusnya telah berubah.");
     }
+
+    // Notifikasi untuk Capster bahwa booking ditandai NO_SHOW
+    await createNotification(client, {
+      userId: booking.capster.userId,
+      type: "NO_SHOW",
+      data: {
+        shiftTitle: lockedShift.title,
+        shiftId: lockedShift.id,
+        bookingId,
+      },
+    });
 
     await syncShiftStatus(client, lockedShift.id);
 

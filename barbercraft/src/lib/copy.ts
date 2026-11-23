@@ -196,5 +196,12 @@ export const copy = {
     noShowReasonPlaceholder: "Jelaskan mengapa capster ditandai tidak hadir (minimal 5 karakter)...",
     confirmNoShowBtn: "Konfirmasi Tidak Hadir",
   },
+  notifications: {
+    title: "Notifikasi",
+    markAllRead: "Tandai semua dibaca",
+    empty: "Tidak ada notifikasi",
+    loading: "Memuat notifikasi...",
+    unreadAriaLabel: "Notifikasi belum dibaca",
+  },
 } as const;
 

@@ -49,6 +49,7 @@ export async function clearTestDatabase() {
   }
 
   // Bersihkan tabel dengan urutan aman relasi foreign key
+  await testPrisma.notification.deleteMany();
   await testPrisma.review.deleteMany();
   await testPrisma.transaction.deleteMany();
   await testPrisma.booking.deleteMany();

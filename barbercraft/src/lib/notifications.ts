@@ -1,0 +1,132 @@
+import type { NotificationType } from "@prisma/client";
+import type { NotificationData } from "@/lib/validations/notification";
+
+/**
+ * Format relative time dalam Bahasa Indonesia zona waktu Asia/Jakarta.
+ */
+export function formatRelativeTimeId(dateInput: Date | string): string {
+  const date = typeof dateInput === "string" ? new Date(dateInput) : dateInput;
+  const now = new Date();
+  const diffInSeconds = Math.floor((now.getTime() - date.getTime()) / 1000);
+
+  if (diffInSeconds < 60) {
+    return "Baru saja";
+  }
+  const diffInMinutes = Math.floor(diffInSeconds / 60);
+  if (diffInMinutes < 60) {
+    return `${diffInMinutes} menit lalu`;
+  }
+  const diffInHours = Math.floor(diffInMinutes / 60);
+  if (diffInHours < 24) {
+    return `${diffInHours} jam lalu`;
+  }
+  const diffInDays = Math.floor(diffInHours / 24);
+  if (diffInDays < 30) {
+    return `${diffInDays} hari lalu`;
+  }
+  const diffInMonths = Math.floor(diffInDays / 30);
+  if (diffInMonths < 12) {
+    return `${diffInMonths} bulan lalu`;
+  }
+  const diffInYears = Math.floor(diffInDays / 365);
+  return `${diffInYears} tahun lalu`;
+}
+
+/**
+ * Menghasilkan judul, pesan, dan tautan dari NotificationType + payload data.
+ */
+export function renderNotificationContent(
+  type: NotificationType,
+  data: NotificationData,
+  userRole?: "OWNER" | "CAPSTER"
+): { title: string; message: string; link: string } {
+  switch (type) {
+    case "APPLICANT_NEW":
+      return {
+        title: "Pelamar Baru",
+        message: `${data.actorName || "Capster"} melamar ke shift ${data.shiftTitle}.`,
+        link: "/owner/pelamar",
+      };
+    case "APPLICANT_ACCEPTED":
+      return {
+        title: "Lamaran Diterima",
+        message: `Lamaran Anda untuk shift ${data.shiftTitle} telah diterima.`,
+        link: "/capster/lamaran",
+      };
+    case "APPLICANT_REJECTED":
+      return {
+        title: "Lamaran Ditolak",
+        message: `Lamaran Anda untuk shift ${data.shiftTitle} belum berhasil.`,
+        link: "/capster/lamaran",
+      };
+    case "BOOKING_CANCELLED":
+      if (userRole === "OWNER") {
+        return {
+          title: "Pembatalan Lamaran",
+          message: `${data.actorName || "Capster"} membatalkan lamaran pada shift ${data.shiftTitle}.`,
+          link: "/owner/pelamar",
+        };
+      }
+      return {
+        title: "Booking Dibatalkan",
+        message: `Booking Anda untuk shift ${data.shiftTitle} telah dibatalkan oleh pemilik toko.`,
+        link: "/capster/lamaran",
+      };
+    case "SHIFT_CANCELLED":
+      return {
+        title: "Shift Dibatalkan",
+        message: `Shift ${data.shiftTitle} telah dibatalkan oleh pemilik barbershop.`,
+        link: "/capster/lamaran",
+      };
+    case "SHIFT_BOOKED":
+      return {
+        title: "Kuota Shift Terpenuhi",
+        message: `Shift ${data.shiftTitle} kini telah penuh terisi.`,
+        link: "/owner/shift",
+      };
+    case "SHIFT_COMPLETED":
+      if (userRole === "OWNER") {
+        return {
+          title: "Shift Selesai",
+          message: `Shift ${data.shiftTitle} telah selesai. Silakan beri ulasan capster.`,
+          link: "/owner/shift",
+        };
+      }
+      return {
+        title: "Shift Selesai",
+        message: `Shift ${data.shiftTitle} telah selesai dikonfirmasi. Jangan lupa berikan ulasan.`,
+        link: "/capster/lamaran",
+      };
+    case "SHIFT_EXPIRED":
+      if (userRole === "OWNER") {
+        return {
+          title: "Shift Kedaluwarsa",
+          message: `Shift ${data.shiftTitle} kedaluwarsa karena tidak ada pelamar yang diterima.`,
+          link: "/owner/shift",
+        };
+      }
+      return {
+        title: "Shift Kedaluwarsa",
+        message: `Shift ${data.shiftTitle} yang Anda lamar telah kedaluwarsa.`,
+        link: "/capster/lamaran",
+      };
+    case "NO_SHOW":
+      return {
+        title: "Ketidakhadiran Dicatat",
+        message: `Anda ditandai tidak hadir pada shift ${data.shiftTitle}.`,
+        link: "/capster/lamaran",
+      };
+    case "REVIEW_RECEIVED":
+      return {
+        title: "Ulasan Baru Masuk",
+        message: `Anda menerima ulasan ${data.rating ? `${data.rating} bintang` : ""} untuk shift ${data.shiftTitle}.`,
+        link: userRole === "OWNER" ? "/owner/barbershop" : "/capster/profil",
+      };
+    default:
+      return {
+        title: "Pemberitahuan",
+        message: `Pembaruan pada shift ${data.shiftTitle}.`,
+        link: "/",
+      };
+  }
+}

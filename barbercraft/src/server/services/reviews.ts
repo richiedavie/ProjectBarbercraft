@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import type { Prisma } from "@prisma/client";
 import { DomainError } from "../errors";
+import { createNotification } from "./notifications";
 
 export type PrismaTransaction = Prisma.TransactionClient;
 
@@ -111,6 +112,18 @@ export async function createReview(
           revieweeId,
           rating,
           comment: trimmedComment,
+        },
+      });
+
+      // Notifikasi ke reviewee bahwa ulasan baru telah diterima
+      await createNotification(client, {
+        userId: revieweeId,
+        type: "REVIEW_RECEIVED",
+        data: {
+          shiftTitle: booking.shift.title,
+          rating,
+          shiftId: booking.shiftId,
+          bookingId,
         },
       });
 
