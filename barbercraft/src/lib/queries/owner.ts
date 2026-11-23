@@ -118,6 +118,12 @@ export type ApplicantItem = {
   cancelReason?: string | null;
   cancelledAt?: Date | null;
   cancelledBy?: string | null;
+  transaction?: {
+    id: string;
+    amount: number;
+    status: "PENDING" | "COMPLETED" | "FAILED";
+    paidAt: Date | null;
+  } | null;
   capster: {
     id: string;
     name: string;
@@ -189,6 +195,14 @@ export async function getOwnerApplicants(shopId: string): Promise<ApplicantItem[
       },
       include: {
         shift: true,
+        transaction: {
+          select: {
+            id: true,
+            amount: true,
+            status: true,
+            paidAt: true,
+          },
+        },
         capster: {
           include: {
             user: true,
@@ -270,6 +284,7 @@ export async function getOwnerApplicants(shopId: string): Promise<ApplicantItem[
         cancelReason: b.cancelReason,
         cancelledAt: b.cancelledAt,
         cancelledBy: b.cancelledBy,
+        transaction: b.transaction,
         capster: {
           id: b.capster.id,
           name: b.capster.user.name,

@@ -81,8 +81,8 @@ export async function getCapsterApplications(capsterId: string): Promise<Capster
 
 export type WalletMetrics = {
   weekEarnings: number;
-  withdrawableBalance: number;
-  totalEarnings: number;
+  totalPaid: number;
+  pendingPayment: number;
 };
 
 export type WalletTransactionItem = {
@@ -90,11 +90,11 @@ export type WalletTransactionItem = {
   type: "EARNING" | "WITHDRAWAL";
   amount: number;
   status: "PENDING" | "COMPLETED" | "FAILED";
-  bankName: string | null;
-  accountNumber: string | null;
+  paidAt: Date | null;
   createdAt: Date;
   booking?: {
     id: string;
+    completedAt: Date | null;
     shift: {
       id: string;
       title: string;
@@ -112,7 +112,10 @@ export async function getCapsterWalletData(userId: string): Promise<{
 }> {
   try {
     const transactions = await prisma.transaction.findMany({
-      where: { userId },
+      where: {
+        userId,
+        type: "EARNING", // HANYA menampilkan riwayat pendapatan
+      },
       include: {
         booking: {
           include: {
@@ -129,49 +132,60 @@ export async function getCapsterWalletData(userId: string): Promise<{
       },
     });
 
-    // Hitung tanggal awal minggu ini (Senin 00:00:00 WIB)
+    // Hitung tanggal awal dan akhir minggu ini di zona waktu Asia/Jakarta (Senin 00:00:00 s/d Minggu 23:59:59)
     const now = new Date();
-    const dayOfWeek = now.getDay(); // 0 is Sunday
+    // Offset UTC+7 dalam milidetik
+    const jakartaTime = new Date(now.getTime() + 7 * 60 * 60 * 1000);
+    const dayOfWeek = jakartaTime.getUTCDay(); // 0 is Sunday
     const distanceToMonday = (dayOfWeek + 6) % 7;
-    const startOfWeek = new Date(now);
-    startOfWeek.setDate(now.getDate() - distanceToMonday);
-    startOfWeek.setHours(0, 0, 0, 0);
+
+    const startOfWeekJakarta = new Date(jakartaTime);
+    startOfWeekJakarta.setUTCDate(jakartaTime.getUTCDate() - distanceToMonday);
+    startOfWeekJakarta.setUTCHours(0, 0, 0, 0);
+
+    const endOfWeekJakarta = new Date(startOfWeekJakarta);
+    endOfWeekJakarta.setUTCDate(startOfWeekJakarta.getUTCDate() + 6);
+    endOfWeekJakarta.setUTCHours(23, 59, 59, 999);
+
+    // Konversi batas kembali ke UTC timestamp
+    const startOfWeekUtc = new Date(startOfWeekJakarta.getTime() - 7 * 60 * 60 * 1000);
+    const endOfWeekUtc = new Date(endOfWeekJakarta.getTime() - 7 * 60 * 60 * 1000);
 
     let weekEarnings = 0;
-    let totalEarnings = 0;
-    let totalWithdrawn = 0;
+    let totalPaid = 0;
+    let pendingPayment = 0;
 
     for (const t of transactions) {
-      if (t.type === "EARNING" && t.status === "COMPLETED") {
-        totalEarnings += t.amount;
-        if (new Date(t.createdAt) >= startOfWeek) {
-          weekEarnings += t.amount;
-        }
-      } else if (t.type === "WITHDRAWAL" && (t.status === "COMPLETED" || t.status === "PENDING")) {
-        // Penarikan (baik yang pending diproses maupun completed) mengurangi saldo tersedia
-        totalWithdrawn += t.amount;
+      if (t.status === "COMPLETED") {
+        totalPaid += t.amount;
+      } else if (t.status === "PENDING") {
+        pendingPayment += t.amount;
+      }
+
+      // Hitung pendapatan minggu ini berdasarkan booking.completedAt (atau fallback createdAt)
+      const completionTime = t.booking?.completedAt ? new Date(t.booking.completedAt) : new Date(t.createdAt);
+      if (completionTime >= startOfWeekUtc && completionTime <= endOfWeekUtc) {
+        weekEarnings += t.amount;
       }
     }
-
-    const withdrawableBalance = Math.max(0, totalEarnings - totalWithdrawn);
 
     return {
       metrics: {
         weekEarnings,
-        withdrawableBalance,
-        totalEarnings,
+        totalPaid,
+        pendingPayment,
       },
       transactions: transactions.map((t) => ({
         id: t.id,
         type: t.type,
         amount: t.amount,
         status: t.status,
-        bankName: t.bankName,
-        accountNumber: t.accountNumber,
+        paidAt: t.paidAt,
         createdAt: t.createdAt,
         booking: t.booking
           ? {
               id: t.booking.id,
+              completedAt: t.booking.completedAt,
               shift: {
                 id: t.booking.shift.id,
                 title: t.booking.shift.title,
@@ -185,12 +199,12 @@ export async function getCapsterWalletData(userId: string): Promise<{
       })),
     };
   } catch (err) {
-    console.error("Gagal mengambil data dompet capster:", err);
+    console.error("Gagal mengambil data pendapatan capster:", err);
     return {
       metrics: {
         weekEarnings: 0,
-        withdrawableBalance: 0,
-        totalEarnings: 0,
+        totalPaid: 0,
+        pendingPayment: 0,
       },
       transactions: [],
     };

@@ -5,7 +5,7 @@ import { Star, Check, MessageSquare, Clock, Calendar, X, AlertCircle, Ban } from
 import { SkillChip } from "@/components/shared/Chips";
 import { formatDateId, formatRupiah, formatTimeRange, formatWhatsAppLink, getInitials } from "@/lib/format";
 import { copy } from "@/lib/copy";
-import { acceptApplicantAction, rejectApplicantAction, cancelBookingOwnerAction } from "@/app/(owner)/owner/pelamar/actions";
+import { acceptApplicantAction, rejectApplicantAction, cancelBookingOwnerAction, markEarningPaidAction } from "@/app/(owner)/owner/pelamar/actions";
 import { CancelReasonModal } from "@/components/shared/CancelReasonModal";
 import type { ApplicantItem } from "@/lib/queries/owner";
 
@@ -61,6 +61,19 @@ export function ApplicantCard({ applicant }: ApplicantCardProps) {
         setError(res.error || "Gagal membatalkan booking.");
       } else {
         setIsCancelModalOpen(false);
+      }
+    });
+  };
+
+  const handleMarkPaid = () => {
+    if (!applicant.transaction?.id) return;
+    setError(null);
+    startTransition(async () => {
+      const res = await markEarningPaidAction({
+        transactionId: applicant.transaction!.id,
+      });
+      if (!res.ok) {
+        setError(res.error || "Gagal menandai pembayaran.");
       }
     });
   };
@@ -238,6 +251,31 @@ export function ApplicantCard({ applicant }: ApplicantCardProps) {
                 <p className="text-xs text-[#5C5C5C] mt-1 italic">
                   Alasan: {applicant.cancelReason}
                 </p>
+              )}
+            </div>
+          )}
+
+          {status === "COMPLETED" && (
+            <div className="flex items-center gap-2.5 w-full sm:w-auto justify-end flex-wrap">
+              {applicant.transaction?.status === "COMPLETED" ? (
+                <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[8px] bg-[#0F5C3A]/10 text-[#0F5C3A] text-xs font-bold border border-[#0F5C3A]/20">
+                  <Check className="w-3.5 h-3.5" />
+                  <span>{copy.ownerPayment.statusPaid}</span>
+                </div>
+              ) : applicant.transaction ? (
+                <button
+                  type="button"
+                  onClick={handleMarkPaid}
+                  disabled={isPending}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-[8px] bg-[#0F5C3A] hover:bg-[#0c492e] text-white text-xs font-bold transition-all cursor-pointer disabled:opacity-50"
+                >
+                  <Check className="w-3.5 h-3.5" />
+                  <span>{isPending ? "Memproses..." : copy.ownerPayment.markPaidBtn}</span>
+                </button>
+              ) : (
+                <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[8px] bg-neutral-100 text-[#5C5C5C] text-xs font-bold border border-[#E6DFD3]">
+                  <span>Selesai</span>
+                </div>
               )}
             </div>
           )}

@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { runAction } from "@/server/action-helper";
 import { requireOwner } from "@/server/auth";
 import { acceptApplicant, rejectApplicant, cancelBookingByOwner, completeBooking, markBookingNoShow } from "@/server/services/bookings";
+import { markEarningPaid } from "@/server/services/wallet";
 import type { ActionResult } from "@/server/types";
 
 export async function acceptApplicantAction(bookingId: string): Promise<ActionResult> {
@@ -101,5 +102,23 @@ export async function markBookingNoShowAction(params: {
     revalidatePath("/owner/shift");
     revalidatePath("/capster");
     revalidatePath("/capster/lamaran");
+  });
+}
+
+export async function markEarningPaidAction(params: {
+  transactionId: string;
+}): Promise<ActionResult> {
+  return runAction(async () => {
+    const { user } = await requireOwner();
+
+    await markEarningPaid({
+      transactionId: params.transactionId,
+      ownerUserId: user.id,
+    });
+
+    revalidatePath("/owner");
+    revalidatePath("/owner/pelamar");
+    revalidatePath("/owner/shift");
+    revalidatePath("/capster/dompet");
   });
 }

@@ -4,6 +4,7 @@ import { DomainError } from "../errors";
 import { syncShiftStatus } from "./shifts";
 import { assertBookingTransition } from "../lifecycle";
 import { createNotification } from "./notifications";
+import { recordEarning } from "./wallet";
 
 export type PrismaTransaction = Prisma.TransactionClient;
 
@@ -692,12 +693,21 @@ export async function completeBooking(
       throw new DomainError("ALREADY_PROCESSED", "Booking sudah diproses atau statusnya telah berubah.");
     }
 
+    // Catat Earning untuk Capster (PENDING)
+    await recordEarning(client, {
+      bookingId,
+      shiftId: lockedShift.id,
+      capsterUserId: booking.capster.userId,
+      payAmount: lockedShift.payAmount,
+    });
+
     // Notifikasi untuk Capster bahwa booking COMPLETED
     await createNotification(client, {
       userId: booking.capster.userId,
       type: "SHIFT_COMPLETED",
       data: {
         shiftTitle: lockedShift.title,
+        amount: lockedShift.payAmount,
         shiftId: lockedShift.id,
         bookingId,
       },

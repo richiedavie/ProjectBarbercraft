@@ -357,17 +357,7 @@ async function main() {
       type: "EARNING",
       amount: 250000,
       status: "COMPLETED",
-    },
-  });
-
-  await prisma.transaction.create({
-    data: {
-      userId: capster1.id,
-      type: "WITHDRAWAL",
-      amount: 150000,
-      status: "COMPLETED",
-      bankName: "BCA",
-      accountNumber: "8820192837",
+      paidAt: new Date(),
     },
   });
 

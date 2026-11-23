@@ -1,5 +1,6 @@
 import type { NotificationType } from "@prisma/client";
 import type { NotificationData } from "@/lib/validations/notification";
+import { formatRupiah } from "@/lib/format";
 
 /**
  * Format relative time dalam Bahasa Indonesia zona waktu Asia/Jakarta.
@@ -94,8 +95,18 @@ export function renderNotificationContent(
       }
       return {
         title: "Shift Selesai",
-        message: `Shift ${data.shiftTitle} telah selesai dikonfirmasi. Jangan lupa berikan ulasan.`,
-        link: "/capster/lamaran",
+        message: data.amount
+          ? `Shift ${data.shiftTitle} selesai. Pendapatan ${formatRupiah(data.amount)} menunggu pembayaran dari owner.`
+          : `Shift ${data.shiftTitle} telah selesai dikonfirmasi. Jangan lupa berikan ulasan.`,
+        link: "/capster/dompet",
+      };
+    case "EARNING_PAID":
+      return {
+        title: "Pembayaran Dikonfirmasi",
+        message: data.amount
+          ? `Owner telah menandai pembayaran sebesar ${formatRupiah(data.amount)} untuk shift ${data.shiftTitle} sudah dibayar.`
+          : `Owner telah menandai pembayaran untuk shift ${data.shiftTitle} sudah dibayar.`,
+        link: "/capster/dompet",
       };
     case "SHIFT_EXPIRED":
       if (userRole === "OWNER") {

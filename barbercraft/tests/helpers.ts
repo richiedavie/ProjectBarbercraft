@@ -52,6 +52,7 @@ export async function createTestShift(params: {
   capsterCount?: number;
   startAt?: Date;
   endAt?: Date;
+  payAmount?: number;
   status?: "OPEN" | "BOOKED" | "COMPLETED" | "CANCELLED";
 }) {
   const c = counter++;
@@ -68,7 +69,7 @@ export async function createTestShift(params: {
       endTime: "18.00",
       startAt,
       endAt,
-      payAmount: 250000,
+      payAmount: params.payAmount ?? 250000,
       capsterCount: params.capsterCount ?? 1,
       requiredSkills: ["Classic Cut"],
       status: params.status ?? "OPEN",

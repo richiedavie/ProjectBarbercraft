@@ -15,6 +15,7 @@ export const NotificationDataSchema = z.object({
   shiftTitle: z.string().min(1),
   actorName: z.string().optional(),
   rating: z.number().int().min(1).max(5).optional(),
+  amount: z.number().int().positive().optional(),
   shiftId: z.string().uuid().or(z.string().min(1)),
   bookingId: z.string().uuid().or(z.string().min(1)).optional(),
 });

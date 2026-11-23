@@ -9,6 +9,7 @@ import {
   createManyNotifications,
   cleanupOldNotifications,
 } from "./notifications";
+import { recordEarning } from "./wallet";
 
 export type PrismaTransaction = Prisma.TransactionClient;
 
@@ -432,85 +433,89 @@ export async function expireUnfilledShifts() {
       continue;
     }
 
-    await prisma.$transaction(async (tx) => {
-      // Row lock shift
-      const locked = await tx.$queryRaw<{ id: string }[]>`
-        SELECT id FROM "Shift" WHERE id = ${item.id} FOR UPDATE
-      `;
-      if (!locked || locked.length === 0) return;
+    try {
+      await prisma.$transaction(async (tx) => {
+        // Row lock shift
+        const locked = await tx.$queryRaw<{ id: string }[]>`
+          SELECT id FROM "Shift" WHERE id = ${item.id} FOR UPDATE
+        `;
+        if (!locked || locked.length === 0) return;
 
-      const current = await tx.shift.findUnique({
-        where: { id: item.id },
-        include: {
-          shop: { select: { userId: true } },
-          bookings: {
-            select: {
-              id: true,
-              status: true,
-              capster: { select: { userId: true } },
+        const current = await tx.shift.findUnique({
+          where: { id: item.id },
+          include: {
+            shop: { select: { userId: true } },
+            bookings: {
+              select: {
+                id: true,
+                status: true,
+                capster: { select: { userId: true } },
+              },
             },
           },
-        },
-      });
+        });
 
-      if (!current || current.status !== "OPEN") return;
-      if (current.bookings.some((b) => b.status === "ACCEPTED")) return;
+        if (!current || current.status !== "OPEN") return;
+        if (current.bookings.some((b) => b.status === "ACCEPTED")) return;
 
-      const nowUtc = new Date();
+        const nowUtc = new Date();
 
-      const pendingBookings = current.bookings.filter((b) => b.status === "PENDING");
+        const pendingBookings = current.bookings.filter((b) => b.status === "PENDING");
 
-      // Tolak booking PENDING
-      await tx.booking.updateMany({
-        where: {
-          shiftId: item.id,
-          status: "PENDING",
-        },
-        data: {
-          status: "REJECTED",
-          cancelReason: "Kedaluwarsa",
-          cancelledAt: nowUtc,
-          cancelledBy: "SYSTEM",
-        },
-      });
+        // Tolak booking PENDING
+        await tx.booking.updateMany({
+          where: {
+            shiftId: item.id,
+            status: "PENDING",
+          },
+          data: {
+            status: "REJECTED",
+            cancelReason: "Kedaluwarsa",
+            cancelledAt: nowUtc,
+            cancelledBy: "SYSTEM",
+          },
+        });
 
-      // Batalkan shift
-      await tx.shift.update({
-        where: { id: item.id },
-        data: {
-          status: "CANCELLED",
-          cancelReason: "Kedaluwarsa",
-          cancelledAt: nowUtc,
-          cancelledBy: "SYSTEM",
-        },
-      });
+        // Batalkan shift
+        await tx.shift.update({
+          where: { id: item.id },
+          data: {
+            status: "CANCELLED",
+            cancelReason: "Kedaluwarsa",
+            cancelledAt: nowUtc,
+            cancelledBy: "SYSTEM",
+          },
+        });
 
-      // Notifikasi ke Owner bahwa shift kedaluwarsa
-      await createNotification(tx, {
-        userId: current.shop.userId,
-        type: "SHIFT_EXPIRED",
-        data: {
-          shiftTitle: current.title,
-          shiftId: current.id,
-        },
-      });
-
-      // Notifikasi ke pelamar PENDING yang ditolak karena kedaluwarsa
-      if (pendingBookings.length > 0) {
-        const notifs = pendingBookings.map((b) => ({
-          userId: b.capster.userId,
-          type: "SHIFT_EXPIRED" as const,
+        // Notifikasi ke Owner bahwa shift kedaluwarsa
+        await createNotification(tx, {
+          userId: current.shop.userId,
+          type: "SHIFT_EXPIRED",
           data: {
             shiftTitle: current.title,
             shiftId: current.id,
-            bookingId: b.id,
           },
-        }));
-        await createManyNotifications(tx, notifs);
-      }
+        });
 
-      expiredShiftIds.push(item.id);
-    });
+        // Notifikasi ke pelamar PENDING yang ditolak karena kedaluwarsa
+        if (pendingBookings.length > 0) {
+          const notifs = pendingBookings.map((b) => ({
+            userId: b.capster.userId,
+            type: "SHIFT_EXPIRED" as const,
+            data: {
+              shiftTitle: current.title,
+              shiftId: current.id,
+              bookingId: b.id,
+            },
+          }));
+          await createManyNotifications(tx, notifs);
+        }
+
+        expiredShiftIds.push(item.id);
+      });
+    } catch (err) {
+      console.error(`[expireUnfilledShifts] Gagal memproses shift ${item.id}:`, err);
+    }
   }
 
   // Bersihkan notifikasi > 90 hari saat cron expire berjalan
@@ -551,62 +556,73 @@ export async function autoCompleteOverdueBookings(limit: number = 100) {
   let processedCount = 0;
 
   for (const candidate of candidateShifts) {
-    await prisma.$transaction(async (tx) => {
-      // 1. Kunci baris shift
-      const locked = await tx.$queryRaw<{ id: string }[]>`
-        SELECT id FROM "Shift" WHERE id = ${candidate.id} FOR UPDATE
-      `;
-      if (!locked || locked.length === 0) return;
+    try {
+      await prisma.$transaction(async (tx) => {
+        // 1. Kunci baris shift
+        const locked = await tx.$queryRaw<{ id: string }[]>`
+          SELECT id FROM "Shift" WHERE id = ${candidate.id} FOR UPDATE
+        `;
+        if (!locked || locked.length === 0) return;
 
-      const shift = await tx.shift.findUnique({
-        where: { id: candidate.id },
-      });
-      if (!shift || shift.status === "COMPLETED" || shift.status === "CANCELLED") return;
+        const shift = await tx.shift.findUnique({
+          where: { id: candidate.id },
+        });
+        if (!shift || shift.status === "COMPLETED" || shift.status === "CANCELLED") return;
 
-      const now = new Date();
-      if (now < new Date(shift.endAt)) return;
+        const now = new Date();
+        if (now < new Date(shift.endAt)) return;
 
-      // Ambil booking ACCEPTED sebelum update untuk notifikasi capster
-      const acceptedBookings = await tx.booking.findMany({
-        where: {
-          shiftId: shift.id,
-          status: "ACCEPTED",
-        },
-        include: {
-          capster: { select: { userId: true } },
-        },
-      });
-
-      // 2. Update booking ACCEPTED menjadi COMPLETED (NO_SHOW tidak disentuh)
-      await tx.booking.updateMany({
-        where: {
-          shiftId: shift.id,
-          status: "ACCEPTED",
-        },
-        data: {
-          status: "COMPLETED",
-          completedAt: now,
-        },
-      });
-
-      // Kirim notifikasi SHIFT_COMPLETED ke capster
-      if (acceptedBookings.length > 0) {
-        const notifs = acceptedBookings.map((b) => ({
-          userId: b.capster.userId,
-          type: "SHIFT_COMPLETED" as const,
-          data: {
-            shiftTitle: shift.title,
+        // Ambil booking ACCEPTED sebelum update untuk notifikasi capster & pencatatan earning
+        const acceptedBookings = await tx.booking.findMany({
+          where: {
             shiftId: shift.id,
-            bookingId: b.id,
+            status: "ACCEPTED",
           },
-        }));
-        await createManyNotifications(tx, notifs);
-      }
+          include: {
+            capster: { select: { userId: true } },
+          },
+        });
 
-      // 3. Sinkronisasi status shift (akan mengubah shift ke COMPLETED dan menolak PENDING yang tersisa)
-      await syncShiftStatus(tx, shift.id);
-      processedCount++;
-    });
+        // 2. Update booking ACCEPTED menjadi COMPLETED (NO_SHOW tidak disentuh)
+        await tx.booking.updateMany({
+          where: {
+            shiftId: shift.id,
+            status: "ACCEPTED",
+          },
+          data: {
+            status: "COMPLETED",
+            completedAt: now,
+          },
+        });
+
+        // Catat Earning untuk setiap booking yang selesai & kirim notifikasi
+        for (const b of acceptedBookings) {
+          await recordEarning(tx, {
+            bookingId: b.id,
+            shiftId: shift.id,
+            capsterUserId: b.capster.userId,
+            payAmount: shift.payAmount,
+          });
+
+          await createNotification(tx, {
+            userId: b.capster.userId,
+            type: "SHIFT_COMPLETED",
+            data: {
+              shiftTitle: shift.title,
+              amount: shift.payAmount,
+              shiftId: shift.id,
+              bookingId: b.id,
+            },
+          });
+        }
+
+        // 3. Sinkronisasi status shift (akan mengubah shift ke COMPLETED dan menolak PENDING yang tersisa)
+        await syncShiftStatus(tx, shift.id);
+        processedCount++;
+      });
+    } catch (err) {
+      console.error(`[autoCompleteOverdueBookings] Gagal memproses shift ${candidate.id}:`, err);
+    }
   }
 
   return { processedShifts: processedCount };

@@ -33,7 +33,7 @@ export const copy = {
   capsterNav: {
     shift: "Shift",
     applications: "Lamaran",
-    wallet: "Dompet",
+    wallet: "Pendapatan",
     profile: "Profil",
   },
 
@@ -144,18 +144,20 @@ export const copy = {
   },
 
   capsterWallet: {
-    title: "Dompet",
-    weekEarnings: "Penghasilan minggu ini",
-    withdrawableBalance: "Saldo dapat ditarik",
-    withdrawBtn: "Tarik Dana",
-    historyTitle: "Riwayat shift dibayar",
-    withdrawModalTitle: "Tarik Dana",
-    fields: {
-      amount: "Jumlah",
-      destination: "Tujuan",
-      accountNumber: "Nomor rekening/e-wallet",
-    },
-    confirmWithdrawBtn: "Konfirmasi Penarikan",
+    title: "Pendapatan",
+    banner: "BarberCraft mencatat pendapatan; pembayaran dilakukan langsung oleh owner di luar aplikasi.",
+    weekEarnings: "Penghasilan Minggu Ini",
+    totalPaid: "Total Sudah Dibayar",
+    pendingPayment: "Menunggu Pembayaran",
+    historyTitle: "Riwayat Pendapatan Shift",
+    statusPending: "Menunggu Pembayaran",
+    statusPaid: "Sudah Dibayar",
+    emptyHeading: "Belum ada riwayat pendapatan shift.",
+  },
+  ownerPayment: {
+    markPaidBtn: "Tandai Sudah Dibayar",
+    statusPending: "Menunggu Pembayaran",
+    statusPaid: "Sudah Dibayar",
   },
 
   capsterProfile: {
