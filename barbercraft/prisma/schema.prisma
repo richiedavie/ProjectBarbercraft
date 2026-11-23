@@ -55,6 +55,19 @@ enum TransactionStatus {
   FAILED
 }
 
+enum NotificationType {
+  APPLICANT_NEW
+  APPLICANT_ACCEPTED
+  APPLICANT_REJECTED
+  BOOKING_CANCELLED
+  SHIFT_CANCELLED
+  SHIFT_COMPLETED
+  SHIFT_BOOKED
+  SHIFT_EXPIRED
+  NO_SHOW
+  REVIEW_RECEIVED
+}
+
 // --------------------------------------
 // MODELS / TABEL
 // --------------------------------------
@@ -78,6 +91,7 @@ model User {
   givenReviews   Review[]        @relation("ReviewerUser")
   receivedReviews Review[]       @relation("RevieweeUser")
   transactions   Transaction[]
+  notifications  Notification[]
 }
 
 model Session {
@@ -260,4 +274,19 @@ model Transaction {
   accountNumber String?
 
   createdAt     DateTime          @default(now())
+}
+
+model Notification {
+  id        String           @id @default(uuid())
+  userId    String
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  type      NotificationType
+  data      Json
+  readAt    DateTime?
+  createdAt DateTime         @default(now())
+
+  @@index([userId, readAt])
+  @@index([userId, createdAt])
+  @@index([createdAt])
 }
