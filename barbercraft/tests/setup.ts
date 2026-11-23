@@ -48,16 +48,15 @@ export async function clearTestDatabase() {
     await verifyActualDatabase();
   }
 
-  // Bersihkan tabel dengan urutan aman relasi foreign key
-  await testPrisma.notification.deleteMany();
-  await testPrisma.review.deleteMany();
-  await testPrisma.transaction.deleteMany();
-  await testPrisma.booking.deleteMany();
-  await testPrisma.shift.deleteMany();
-  await testPrisma.barberProfile.deleteMany();
-  await testPrisma.capsterProfile.deleteMany();
-  await testPrisma.session.deleteMany();
-  await testPrisma.account.deleteMany();
-  await testPrisma.user.deleteMany();
+  // Gunakan interactive transaction dengan SET LOCAL session_replication_role = 'replica'
+  // agar TRUNCATE ... CASCADE aman melewati trigger append-only AuditLog dan foreign key constraint
+  // tanpa mempengaruhi koneksi pool lain di luar transaksi.
+  await testPrisma.$transaction(async (tx) => {
+    await tx.$executeRawUnsafe(`SET LOCAL session_replication_role = 'replica';`);
+    await tx.$executeRawUnsafe(`
+      TRUNCATE TABLE "AuditLog", "Report", "Notification", "Review", "Transaction",
+      "Booking", "Shift", "BarberProfile", "CapsterProfile", "Session", "Account", "User" CASCADE;
+    `);
+  });
 }
 
