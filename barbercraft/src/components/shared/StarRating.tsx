@@ -79,3 +79,4 @@ export function StarRatingInput({
     </div>
   );
 }
+

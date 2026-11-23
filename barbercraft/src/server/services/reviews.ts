@@ -198,3 +198,4 @@ export async function getBarbershopRating(shopId: string) {
     totalReviews: aggregate._count.rating,
   };
 }
+

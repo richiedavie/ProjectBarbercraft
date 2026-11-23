@@ -477,3 +477,4 @@ describe("Phase 10 Automated Tests", () => {
     expect(barbershopStats.totalReviews).toBe(1);
   });
 });
+
