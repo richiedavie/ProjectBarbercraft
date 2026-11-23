@@ -23,13 +23,17 @@ export async function acceptApplicantAction(bookingId: string): Promise<ActionRe
   });
 }
 
-export async function rejectApplicantAction(bookingId: string): Promise<ActionResult> {
+export async function rejectApplicantAction(params: {
+  bookingId: string;
+  reason: string;
+}): Promise<ActionResult> {
   return runAction(async () => {
     const { profile } = await requireOwner();
 
     await rejectApplicant({
-      bookingId,
+      bookingId: params.bookingId,
       shopId: profile.id,
+      reason: params.reason,
     });
 
     revalidatePath("/owner");

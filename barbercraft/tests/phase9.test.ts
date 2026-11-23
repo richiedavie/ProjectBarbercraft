@@ -262,7 +262,11 @@ describe("Phase 9 Automated Tests", () => {
     const b2 = await createTestBooking({ shiftId: shift.id, capsterProfileId: capster2.id, status: "ACCEPTED" });
 
     // Tolak b1
-    await rejectApplicant({ bookingId: b1.id, shopId: shop.id });
+    await rejectApplicant({
+      bookingId: b1.id,
+      shopId: shop.id,
+      reason: "Pengalaman belum memenuhi standar gerai.",
+    });
 
     // Batalkan b2 oleh owner
     await cancelBookingByOwner({
@@ -472,7 +476,13 @@ describe("Phase 9 Automated Tests", () => {
 
     // Shop B mencoba accept & reject booking milik Shop A
     await expect(acceptApplicant({ bookingId: bookingA.id, shopId: shopB.id })).rejects.toThrow(DomainError);
-    await expect(rejectApplicant({ bookingId: bookingA.id, shopId: shopB.id })).rejects.toThrow(DomainError);
+    await expect(
+      rejectApplicant({
+        bookingId: bookingA.id,
+        shopId: shopB.id,
+        reason: "Alasan penolakan dari owner lain",
+      })
+    ).rejects.toThrow(DomainError);
 
     // Owner B mencoba membatalkan shift milik Shop A
     await expect(

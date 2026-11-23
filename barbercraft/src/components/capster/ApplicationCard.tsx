@@ -142,6 +142,20 @@ export function ApplicationCard({ application }: ApplicationCardProps) {
             </span>
           )}
 
+          {status === "REJECTED" && (
+            <div>
+              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#5C5C5C] bg-neutral-100 px-2.5 py-1 rounded-[6px] border border-[#E6DFD3]">
+                <Ban className="w-3 h-3" />
+                Ditolak
+              </span>
+              {application.cancelReason && (
+                <p className="text-xs text-[#5C5C5C] mt-1 italic">
+                  Alasan: {application.cancelReason}
+                </p>
+              )}
+            </div>
+          )}
+
           {status === "CANCELLED" && (
             <div>
               <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#5C5C5C] bg-neutral-100 px-2.5 py-1 rounded-[6px] border border-[#E6DFD3]">

@@ -126,7 +126,11 @@ describe("Phase 11 Automated Tests: In-App Notifications", () => {
     expect(c1Notifs.some((n) => n.type === "APPLICANT_ACCEPTED")).toBe(true);
 
     // Reject b2 -> notifikasi ke capster2
-    await rejectApplicant({ bookingId: b2.id, shopId: owner.profile.id });
+    await rejectApplicant({
+      bookingId: b2.id,
+      shopId: owner.profile.id,
+      reason: "Keahlian belum sesuai kebutuhan shift.",
+    });
     const c2Notifs = await getUserNotifications(capster2.user.id);
     expect(c2Notifs.some((n) => n.type === "APPLICANT_REJECTED")).toBe(true);
 

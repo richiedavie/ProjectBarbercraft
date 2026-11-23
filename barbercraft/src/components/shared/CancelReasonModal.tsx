@@ -7,6 +7,9 @@ import { copy } from "@/lib/copy";
 interface CancelReasonModalProps {
   isOpen: boolean;
   title?: string;
+  reasonLabel?: string;
+  reasonPlaceholder?: string;
+  confirmLabel?: string;
   onClose: () => void;
   onConfirm: (reason: string) => Promise<void> | void;
   isPending?: boolean;
@@ -15,6 +18,9 @@ interface CancelReasonModalProps {
 export function CancelReasonModal({
   isOpen,
   title = copy.cancelModal.title,
+  reasonLabel = copy.cancelModal.reasonLabel,
+  reasonPlaceholder = copy.cancelModal.reasonPlaceholder,
+  confirmLabel = copy.cancelModal.confirmBtn,
   onClose,
   onConfirm,
   isPending = false,
@@ -24,6 +30,9 @@ export function CancelReasonModal({
   return (
     <CancelReasonModalContent
       title={title}
+      reasonLabel={reasonLabel}
+      reasonPlaceholder={reasonPlaceholder}
+      confirmLabel={confirmLabel}
       onClose={onClose}
       onConfirm={onConfirm}
       isPending={isPending}
@@ -33,11 +42,17 @@ export function CancelReasonModal({
 
 function CancelReasonModalContent({
   title,
+  reasonLabel,
+  reasonPlaceholder,
+  confirmLabel,
   onClose,
   onConfirm,
   isPending,
 }: {
   title: string;
+  reasonLabel: string;
+  reasonPlaceholder: string;
+  confirmLabel: string;
   onClose: () => void;
   onConfirm: (reason: string) => Promise<void> | void;
   isPending: boolean;
@@ -49,7 +64,7 @@ function CancelReasonModalContent({
     e.preventDefault();
     const trimmed = reason.trim();
     if (trimmed.length < 5 || trimmed.length > 200) {
-      setValidationError("Alasan pembatalan harus antara 5 hingga 200 karakter.");
+      setValidationError("Alasan harus antara 5 hingga 200 karakter.");
       return;
     }
     setValidationError(null);
@@ -67,7 +82,7 @@ function CancelReasonModalContent({
               htmlFor="cancel-reason"
               className="block text-xs font-semibold text-[#5C5C5C] mb-1.5"
             >
-              {copy.cancelModal.reasonLabel}
+              {reasonLabel}
             </label>
             <textarea
               id="cancel-reason"
@@ -77,7 +92,7 @@ function CancelReasonModalContent({
                 setReason(e.target.value);
                 if (validationError) setValidationError(null);
               }}
-              placeholder={copy.cancelModal.reasonPlaceholder}
+              placeholder={reasonPlaceholder}
               className="w-full text-sm p-3 rounded-[8px] border border-[#E6DFD3] focus:border-[#F26B21] focus:outline-none resize-none"
               disabled={isPending}
               maxLength={200}
@@ -109,7 +124,7 @@ function CancelReasonModalContent({
               disabled={isPending}
               className="px-4 py-2 text-xs font-bold text-white bg-[#C0392B] hover:bg-[#A93226] rounded-[8px] transition-colors cursor-pointer disabled:opacity-50"
             >
-              {isPending ? "Memproses..." : copy.cancelModal.confirmBtn}
+              {isPending ? "Memproses..." : confirmLabel}
             </button>
           </div>
         </form>

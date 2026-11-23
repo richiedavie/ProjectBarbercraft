@@ -174,6 +174,13 @@ export const copy = {
     confirmBtn: "Konfirmasi Pembatalan",
     cancelBtn: "Batal",
   },
+  rejectModal: {
+    title: "Tolak Lamaran Capster",
+    reasonLabel: "Alasan Penolakan",
+    reasonPlaceholder: "Tuliskan alasan penolakan untuk capster (minimal 5 karakter)...",
+    confirmBtn: "Konfirmasi Penolakan",
+    cancelBtn: "Batal",
+  },
   reviews: {
     noReviews: "Belum ada ulasan",
     reviewTitle: "Beri Ulasan",

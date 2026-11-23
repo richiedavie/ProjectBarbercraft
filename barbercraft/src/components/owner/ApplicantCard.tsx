@@ -17,6 +17,7 @@ export function ApplicantCard({ applicant }: ApplicantCardProps) {
   const [isPending, startTransition] = React.useTransition();
   const [error, setError] = React.useState<string | null>(null);
   const [isCancelModalOpen, setIsCancelModalOpen] = React.useState(false);
+  const [isRejectModalOpen, setIsRejectModalOpen] = React.useState(false);
 
   const { capster, shift, status } = applicant;
 
@@ -34,12 +35,17 @@ export function ApplicantCard({ applicant }: ApplicantCardProps) {
     });
   };
 
-  const handleReject = () => {
+  const handleReject = (reason: string) => {
     setError(null);
     startTransition(async () => {
-      const res = await rejectApplicantAction(applicant.id);
+      const res = await rejectApplicantAction({
+        bookingId: applicant.id,
+        reason,
+      });
       if (!res.ok) {
         setError(res.error || "Gagal menolak pelamar.");
+      } else {
+        setIsRejectModalOpen(false);
       }
     });
   };
@@ -161,7 +167,7 @@ export function ApplicantCard({ applicant }: ApplicantCardProps) {
             <>
               <button
                 type="button"
-                onClick={handleReject}
+                onClick={() => setIsRejectModalOpen(true)}
                 disabled={isPending}
                 className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-4 py-2 border border-[#E6DFD3] hover:border-[#C0392B] hover:text-[#C0392B] text-xs font-bold rounded-[8px] text-[#5C5C5C] bg-white transition-all cursor-pointer disabled:opacity-50"
               >
@@ -223,9 +229,16 @@ export function ApplicantCard({ applicant }: ApplicantCardProps) {
           )}
 
           {status === "REJECTED" && (
-            <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[8px] bg-neutral-100 text-[#5C5C5C] text-xs font-bold border border-[#E6DFD3]">
-              <X className="w-3.5 h-3.5" />
-              <span>{copy.ownerApplicants.tabs.rejected}</span>
+            <div className="text-right">
+              <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[8px] bg-neutral-100 text-[#5C5C5C] text-xs font-bold border border-[#E6DFD3]">
+                <X className="w-3.5 h-3.5" />
+                <span>{copy.ownerApplicants.tabs.rejected}</span>
+              </div>
+              {applicant.cancelReason && (
+                <p className="text-xs text-[#5C5C5C] mt-1 italic">
+                  Alasan: {applicant.cancelReason}
+                </p>
+              )}
             </div>
           )}
 
@@ -250,6 +263,17 @@ export function ApplicantCard({ applicant }: ApplicantCardProps) {
         title="Batalkan Booking Capster"
         onClose={() => setIsCancelModalOpen(false)}
         onConfirm={handleCancelAccepted}
+        isPending={isPending}
+      />
+
+      <CancelReasonModal
+        isOpen={isRejectModalOpen}
+        title={copy.rejectModal.title}
+        reasonLabel={copy.rejectModal.reasonLabel}
+        reasonPlaceholder={copy.rejectModal.reasonPlaceholder}
+        confirmLabel={copy.rejectModal.confirmBtn}
+        onClose={() => setIsRejectModalOpen(false)}
+        onConfirm={handleReject}
         isPending={isPending}
       />
     </div>

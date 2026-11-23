@@ -517,12 +517,23 @@ export async function acceptApplicant(
   }
 }
 
+export interface RejectApplicantParams {
+  bookingId: string;
+  shopId: string;
+  reason: string;
+}
+
 export async function rejectApplicant(
-  params: ManageApplicantParams,
+  params: RejectApplicantParams,
   tx?: PrismaTransaction
 ) {
   const execute = async (client: PrismaTransaction) => {
-    const { bookingId, shopId } = params;
+    const { bookingId, shopId, reason } = params;
+
+    const trimmedReason = reason?.trim();
+    if (!trimmedReason || trimmedReason.length < 5) {
+      throw new DomainError("VALIDATION_ERROR", "Alasan penolakan wajib diisi (minimal 5 karakter).");
+    }
 
     const booking = await client.booking.findUnique({
       where: { id: bookingId },
@@ -565,6 +576,7 @@ export async function rejectApplicant(
       },
       data: {
         status: "REJECTED",
+        cancelReason: trimmedReason,
         cancelledAt: new Date(),
         cancelledBy: "OWNER",
       },
