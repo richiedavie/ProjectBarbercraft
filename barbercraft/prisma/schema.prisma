@@ -66,6 +66,7 @@ enum NotificationType {
   SHIFT_EXPIRED
   NO_SHOW
   REVIEW_RECEIVED
+  EARNING_PAID
 }
 
 // --------------------------------------
@@ -272,8 +273,12 @@ model Transaction {
   status        TransactionStatus @default(PENDING)
   bankName      String?
   accountNumber String?
+  paidAt        DateTime?
 
   createdAt     DateTime          @default(now())
+
+  @@index([userId, createdAt])
+  @@index([userId, status])
 }
 
 model Notification {

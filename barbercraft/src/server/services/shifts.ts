@@ -162,6 +162,15 @@ export async function createShift(
   client: PrismaTransaction = prisma
 ) {
   const { shopId, data } = params;
+
+  if (
+    typeof data.payAmount !== "number" ||
+    !Number.isInteger(data.payAmount) ||
+    data.payAmount <= 0
+  ) {
+    throw new DomainError("VALIDATION_ERROR", "Tarif per shift harus berupa bilangan bulat positif.");
+  }
+
   const shiftDate = new Date(data.date);
   const startAt = parseWibTimeToUtc(shiftDate, data.startTime);
   const endAt = parseWibTimeToUtc(shiftDate, data.endTime);
