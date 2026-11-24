@@ -2,6 +2,89 @@ import { prisma } from "@/lib/prisma";
 import { DomainError } from "../errors";
 import { assertBookingTransition } from "../lifecycle";
 import { createNotification } from "./notifications";
+import {
+  checkCapsterAvailabilityForDate,
+  type CapsterUnavailableReason,
+} from "@/lib/availability";
+
+export interface InvitableShiftWithAvailability {
+  id: string;
+  title: string;
+  date: string;
+  startAt: string;
+  endAt: string;
+  payAmount: number;
+  isAvailableOnDate: boolean;
+  unavailableReason: CapsterUnavailableReason;
+  wibDate: string;
+  wibDayOfWeek: number;
+}
+
+export async function getInvitableShiftsWithAvailability(params: {
+  barberProfileId: string;
+  capsterProfileId: string;
+  now?: Date;
+}): Promise<InvitableShiftWithAvailability[]> {
+  const now = params.now ?? new Date();
+
+  const [capster, rawShifts] = await Promise.all([
+    prisma.capsterProfile.findUnique({
+      where: { id: params.capsterProfileId },
+      select: {
+        id: true,
+        availableDays: true,
+        blackoutDates: true,
+      },
+    }),
+    prisma.shift.findMany({
+      where: {
+        shopId: params.barberProfileId,
+        status: "OPEN",
+        startAt: { gt: now },
+      },
+      orderBy: { startAt: "asc" },
+      select: {
+        id: true,
+        title: true,
+        date: true,
+        startAt: true,
+        endAt: true,
+        payAmount: true,
+        capsterCount: true,
+        bookings: {
+          where: { status: { in: ["INVITED", "PENDING", "ACCEPTED"] } },
+          select: { capsterId: true, status: true },
+        },
+      },
+    }),
+  ]);
+
+  if (!capster) {
+    throw new DomainError("NOT_FOUND", "Profil capster tidak ditemukan.");
+  }
+
+  return rawShifts
+    .filter((s) => {
+      const acceptedCount = s.bookings.filter((b) => b.status === "ACCEPTED").length;
+      const alreadyActive = s.bookings.some((b) => b.capsterId === capster.id);
+      return acceptedCount < s.capsterCount && !alreadyActive;
+    })
+    .map((s) => {
+      const evaluation = checkCapsterAvailabilityForDate(capster, s.startAt);
+      return {
+        id: s.id,
+        title: s.title,
+        date: s.date.toISOString(),
+        startAt: s.startAt.toISOString(),
+        endAt: s.endAt.toISOString(),
+        payAmount: s.payAmount,
+        isAvailableOnDate: evaluation.isAvailableOnDate,
+        unavailableReason: evaluation.reason,
+        wibDate: evaluation.wibDate,
+        wibDayOfWeek: evaluation.wibDayOfWeek,
+      };
+    });
+}
 
 export async function inviteCapsterToShift(params: {
   ownerUserId: string;

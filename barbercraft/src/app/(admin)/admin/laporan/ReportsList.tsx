@@ -3,6 +3,8 @@
 import React, { useState } from "react";
 import { reverseNoShowAction, updateReportStatusAction } from "../actions";
 import { formatRelativeTimeId } from "@/lib/notifications";
+import { formatDateTimeWib } from "@/lib/format";
+import { copy } from "@/lib/copy";
 
 interface ReportItem {
   id: string;
@@ -18,6 +20,8 @@ interface ReportItem {
   };
   booking?: {
     id: string;
+    checkedInAt?: Date | string | null;
+    checkInMethod?: "GEO" | "PIN" | "ADMIN_OVERRIDE" | null;
     shift: {
       title: string;
       shop: { shopName: string };
@@ -28,9 +32,18 @@ interface ReportItem {
     id: string;
     amount: number;
     booking?: {
-      shift: { title: string };
+      id?: string;
+      checkedInAt?: Date | string | null;
+      checkInMethod?: "GEO" | "PIN" | "ADMIN_OVERRIDE" | null;
+      shift: { title: string; shop?: { shopName: string } };
     } | null;
   } | null;
+}
+
+function getCheckInMethodLabel(method?: "GEO" | "PIN" | "ADMIN_OVERRIDE" | null) {
+  if (method === "GEO") return copy.checkIn.methodGeo;
+  if (method === "PIN") return copy.checkIn.methodPin;
+  return copy.checkIn.methodAdminOverride;
 }
 
 export function AdminReportsList({ reports }: { reports: ReportItem[] }) {
@@ -135,13 +148,41 @@ export function AdminReportsList({ reports }: { reports: ReportItem[] }) {
                     <div className="font-medium text-neutral-900">{r.reporter.name}</div>
                     <div className="text-xs text-neutral-500">{r.reporter.role}</div>
                   </td>
-                  <td className="px-4 py-3 max-w-xs truncate text-neutral-700">
-                    {r.message}
+                  <td className="px-4 py-3 max-w-sm text-neutral-700 space-y-1">
+                    <div className="truncate">{r.message}</div>
                     {r.booking && (
-                      <div className="text-xs text-neutral-500 mt-0.5">
+                      <div className="text-xs text-neutral-500">
                         Shift: {r.booking.shift.title} ({r.booking.shift.shop.shopName})
                       </div>
                     )}
+                    {!r.booking && r.transaction?.booking && (
+                      <div className="text-xs text-neutral-500">
+                        Shift: {r.transaction.booking.shift.title}
+                        {r.transaction.booking.shift.shop?.shopName
+                          ? ` (${r.transaction.booking.shift.shop.shopName})`
+                          : ""}
+                      </div>
+                    )}
+                    {(r.type === "NO_SHOW_DISPUTE" || r.type === "PAYMENT_NOT_RECEIVED") &&
+                      (r.booking || r.transaction?.booking) && (() => {
+                        const b = r.booking ?? r.transaction?.booking;
+                        return b?.checkedInAt ? (
+                          <div>
+                            <span className="inline-block px-2 py-0.5 rounded border border-[#0F5C3A] text-[#0F5C3A] bg-[#FFF9F0] text-[11px] font-bold">
+                              {copy.checkIn.adminCheckedInLabel(
+                                formatDateTimeWib(b.checkedInAt),
+                                getCheckInMethodLabel(b.checkInMethod)
+                              )}
+                            </span>
+                          </div>
+                        ) : (
+                          <div>
+                            <span className="inline-block px-2 py-0.5 rounded border border-[#E6DFD3] text-[#5C5C5C] bg-[#FFF9F0] text-[11px] font-semibold">
+                              {copy.checkIn.adminNotCheckedIn}
+                            </span>
+                          </div>
+                        );
+                      })()}
                   </td>
                   <td className="px-4 py-3 whitespace-nowrap text-xs text-neutral-500">
                     {formatRelativeTimeId(r.createdAt)}
@@ -197,6 +238,27 @@ export function AdminReportsList({ reports }: { reports: ReportItem[] }) {
                 Persetujuan akan membalikkan status booking menjadi Selesai (COMPLETED), mencatat hak pendapatan capster, dan memberi notifikasi ke kedua pihak.
               </p>
             )}
+
+            {(selectedReport.type === "NO_SHOW_DISPUTE" ||
+              selectedReport.type === "PAYMENT_NOT_RECEIVED") &&
+              (selectedReport.booking || selectedReport.transaction?.booking) && (() => {
+                const b = selectedReport.booking ?? selectedReport.transaction?.booking;
+                return (
+                  <div className="p-3 rounded border border-[#E6DFD3] bg-[#FFF9F0] text-xs space-y-1">
+                    <div className="font-bold text-[#1B1B1B]">
+                      {copy.checkIn.adminEvidenceTitle}
+                    </div>
+                    <div className={b?.checkedInAt ? "font-semibold text-[#0F5C3A]" : "text-[#5C5C5C]"}>
+                      {b?.checkedInAt
+                        ? copy.checkIn.adminCheckedInLabel(
+                            formatDateTimeWib(b.checkedInAt),
+                            getCheckInMethodLabel(b.checkInMethod)
+                          )
+                        : copy.checkIn.adminNotCheckedIn}
+                    </div>
+                  </div>
+                );
+              })()}
 
             <form onSubmit={handleSubmit} className="space-y-4">
               <div>

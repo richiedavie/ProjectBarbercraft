@@ -69,14 +69,22 @@ export async function getAdminReports(filter: AdminReportsFilter = {}) {
                 shop: true,
               },
             },
-            capster: true,
+            capster: {
+              include: {
+                user: { select: { id: true, name: true } },
+              },
+            },
           },
         },
         transaction: {
           include: {
             booking: {
               include: {
-                shift: true,
+                shift: {
+                  include: {
+                    shop: true,
+                  },
+                },
               },
             },
           },

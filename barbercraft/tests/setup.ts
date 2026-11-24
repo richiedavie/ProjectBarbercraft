@@ -55,7 +55,7 @@ export async function clearTestDatabase() {
     await tx.$executeRawUnsafe(`SET LOCAL session_replication_role = 'replica';`);
     await tx.$executeRawUnsafe(`
       TRUNCATE TABLE "AuditLog", "Report", "Notification", "Review", "Transaction",
-      "Booking", "Shift", "BarberProfile", "CapsterProfile", "Session", "Account", "User" CASCADE;
+      "Media", "ShiftTemplate", "Booking", "Shift", "BarberProfile", "CapsterProfile", "Session", "Account", "User" CASCADE;
     `);
   });
 }

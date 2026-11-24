@@ -1,6 +1,7 @@
 import { getCurrentUser } from "@/lib/auth";
 import { CapsterProfileForm } from "@/components/forms/CapsterProfileForm";
 import { VisibilityToggleCard } from "@/components/capster/VisibilityToggleCard";
+import { AvailabilityScheduleCard } from "@/components/capster/AvailabilityScheduleCard";
 import { MediaUploader } from "@/components/shared/MediaUploader";
 import { ReceivedReviewsSection } from "@/components/shared/ReceivedReviewsSection";
 import { getCapsterProfileSummary } from "@/lib/queries/capster";
@@ -56,9 +57,15 @@ export default async function CapsterProfilePage() {
         </div>
       </div>
 
-      {/* Toggle Visibilitas Direktori */}
+      {/* Toggle Visibilitas Direktori & Jadwal Ketersediaan */}
       {user?.capsterProfile && (
-        <VisibilityToggleCard initialVisible={user.capsterProfile.isProfileVisible} />
+        <>
+          <VisibilityToggleCard initialVisible={user.capsterProfile.isProfileVisible} />
+          <AvailabilityScheduleCard
+            initialAvailableDays={user.capsterProfile.availableDays ?? [0, 1, 2, 3, 4, 5, 6]}
+            initialBlackoutDates={user.capsterProfile.blackoutDates ?? []}
+          />
+        </>
       )}
 
       {/* Media: Avatar, Portofolio, dan Sertifikat */}

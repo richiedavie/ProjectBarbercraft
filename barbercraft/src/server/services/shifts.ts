@@ -1,8 +1,15 @@
+import crypto from "crypto";
 import { prisma } from "@/lib/prisma";
 import type { Prisma } from "@prisma/client";
 import { DomainError } from "../errors";
-import { parseWibTimeToUtc } from "@/lib/format";
-import type { CreateShiftInput } from "@/lib/validations/shift";
+import { getWibDateString, parseWibTimeToUtc } from "@/lib/format";
+import {
+  createBulkShiftsSchema,
+  createShiftTemplateSchema,
+  type CreateBulkShiftsInput,
+  type CreateShiftInput,
+  type CreateShiftTemplateInput,
+} from "@/lib/validations/shift";
 import { assertShiftTransition } from "../lifecycle";
 import {
   createNotification,
@@ -12,6 +19,12 @@ import {
 import { recordEarning } from "./wallet";
 
 export type PrismaTransaction = Prisma.TransactionClient;
+
+export const MAX_SHIFT_TEMPLATES_PER_SHOP = 10;
+
+export function generateCheckInPin(): string {
+  return crypto.randomInt(1000, 10000).toString();
+}
 
 /**
  * Sinkronisasi status shift berdasarkan kuota capsterCount dan booking:
@@ -172,9 +185,13 @@ export async function createShift(
     throw new DomainError("VALIDATION_ERROR", "Tarif per shift harus berupa bilangan bulat positif.");
   }
 
-  const shiftDate = new Date(data.date);
-  const startAt = parseWibTimeToUtc(shiftDate, data.startTime);
-  const endAt = parseWibTimeToUtc(shiftDate, data.endTime);
+  const shiftDate = parseWibTimeToUtc(data.date, "00:00");
+  const startAt = parseWibTimeToUtc(data.date, data.startTime);
+  const endAt = parseWibTimeToUtc(data.date, data.endTime);
+
+  if (endAt <= startAt) {
+    throw new DomainError("VALIDATION_ERROR", "Jam selesai shift harus lebih akhir dari jam mulai.");
+  }
 
   return await client.shift.create({
     data: {
@@ -186,6 +203,7 @@ export async function createShift(
       startAt,
       endAt,
       payAmount: data.payAmount,
+      checkInPin: generateCheckInPin(),
       capsterCount: data.capsterCount,
       minExperienceYears: data.minExperienceYears ?? null,
       requiredSkills: data.requiredSkills,
@@ -193,6 +211,171 @@ export async function createShift(
       status: "OPEN",
     },
   });
+}
+
+export interface CreateBulkShiftsParams {
+  shopId: string;
+  data: CreateBulkShiftsInput;
+  now?: Date;
+}
+
+/**
+ * Membuat banyak Shift sekaligus (2..14 tanggal unik WIB) secara atomik dalam satu transaksi.
+ */
+export async function createBulkShifts(params: CreateBulkShiftsParams) {
+  const parsed = createBulkShiftsSchema.safeParse(params.data);
+  if (!parsed.success) {
+    const firstIssue = parsed.error.issues[0]?.message || "Data pembuatan banyak shift tidak valid.";
+    throw new DomainError("VALIDATION_ERROR", firstIssue);
+  }
+
+  const valid = parsed.data;
+  const todayWib = getWibDateString(params.now ?? new Date());
+  const sortedDates = [...valid.dates].sort();
+
+  for (const ymd of sortedDates) {
+    if (ymd < todayWib) {
+      throw new DomainError(
+        "VALIDATION_ERROR",
+        `Tanggal ${ymd} sudah terlewat dalam zona waktu WIB.`
+      );
+    }
+  }
+
+  const preparedRows = sortedDates.map((ymd) => {
+    const shiftDate = parseWibTimeToUtc(ymd, "00:00");
+    const startAt = parseWibTimeToUtc(ymd, valid.startTime);
+    const endAt = parseWibTimeToUtc(ymd, valid.endTime);
+    if (endAt <= startAt) {
+      throw new DomainError(
+        "VALIDATION_ERROR",
+        "Jam selesai shift harus lebih akhir dari jam mulai."
+      );
+    }
+    return {
+      shopId: params.shopId,
+      title: valid.title,
+      date: shiftDate,
+      startTime: valid.startTime,
+      endTime: valid.endTime,
+      startAt,
+      endAt,
+      payAmount: valid.payAmount,
+      checkInPin: generateCheckInPin(),
+      capsterCount: valid.capsterCount,
+      minExperienceYears: valid.minExperienceYears ?? null,
+      requiredSkills: valid.requiredSkills,
+      notes: valid.notes?.trim() || null,
+      status: "OPEN" as const,
+    };
+  });
+
+  return await prisma.$transaction(async (tx) => {
+    const created = [];
+    for (const row of preparedRows) {
+      const shift = await tx.shift.create({ data: row });
+      created.push(shift);
+    }
+    return created;
+  });
+}
+
+/**
+ * Mengambil daftar Template Shift milik satu barbershop (terisolasi per shopId).
+ */
+export async function listShiftTemplates(shopId: string) {
+  return await prisma.shiftTemplate.findMany({
+    where: { shopId },
+    orderBy: { createdAt: "desc" },
+  });
+}
+
+/**
+ * Membuat Template Shift baru untuk barbershop (maksimal 10 per barbershop).
+ */
+export async function createShiftTemplate(params: {
+  shopId: string;
+  data: CreateShiftTemplateInput;
+}) {
+  const parsed = createShiftTemplateSchema.safeParse(params.data);
+  if (!parsed.success) {
+    const firstIssue = parsed.error.issues[0]?.message || "Data template shift tidak valid.";
+    throw new DomainError("VALIDATION_ERROR", firstIssue);
+  }
+
+  const valid = parsed.data;
+  const sampleStart = parseWibTimeToUtc("2026-01-01", valid.startTime);
+  const sampleEnd = parseWibTimeToUtc("2026-01-01", valid.endTime);
+  if (sampleEnd <= sampleStart) {
+    throw new DomainError(
+      "VALIDATION_ERROR",
+      "Jam selesai pada template harus lebih akhir dari jam mulai."
+    );
+  }
+
+  return await prisma.$transaction(async (tx) => {
+    const locked = await tx.$queryRaw<{ id: string }[]>`
+      SELECT id FROM "BarberProfile" WHERE id = ${params.shopId} FOR UPDATE
+    `;
+    if (!locked || locked.length === 0) {
+      throw new DomainError("NOT_FOUND", "Profil barbershop tidak ditemukan.");
+    }
+
+    const existingCount = await tx.shiftTemplate.count({
+      where: { shopId: params.shopId },
+    });
+    if (existingCount >= MAX_SHIFT_TEMPLATES_PER_SHOP) {
+      throw new DomainError(
+        "VALIDATION_ERROR",
+        `Maksimal ${MAX_SHIFT_TEMPLATES_PER_SHOP} template shift per barbershop. Hapus salah satu template lama terlebih dahulu.`
+      );
+    }
+
+    return await tx.shiftTemplate.create({
+      data: {
+        shopId: params.shopId,
+        name: valid.name,
+        title: valid.title,
+        startTime: valid.startTime,
+        endTime: valid.endTime,
+        capsterCount: valid.capsterCount,
+        payType: valid.payType,
+        payAmount: valid.payAmount,
+        requiredSkills: valid.requiredSkills,
+        notes: valid.notes?.trim() || null,
+      },
+    });
+  });
+}
+
+/**
+ * Menghapus Template Shift dengan pengecekan kepemilikan ketat (anti-IDOR antar barbershop).
+ */
+export async function deleteShiftTemplate(params: {
+  shopId: string;
+  templateId: string;
+}) {
+  const template = await prisma.shiftTemplate.findUnique({
+    where: { id: params.templateId },
+    select: { id: true, shopId: true },
+  });
+
+  if (!template) {
+    throw new DomainError("NOT_FOUND", "Template shift tidak ditemukan.");
+  }
+
+  if (template.shopId !== params.shopId) {
+    throw new DomainError(
+      "FORBIDDEN",
+      "Anda tidak memiliki izin untuk menghapus template milik barbershop lain."
+    );
+  }
+
+  await prisma.shiftTemplate.delete({
+    where: { id: params.templateId },
+  });
+
+  return { id: params.templateId };
 }
 
 export interface CancelShiftParams {
@@ -542,21 +725,22 @@ export async function expireUnfilledShifts() {
 
 
 /**
- * Scheduled Cron Job Service: Auto-complete overdue bookings & shifts
- * - Target: booking berstatus ACCEPTED pada shift yang endAt sudah lewat > 24 jam
- * - NO_SHOW tidak boleh disentuh
- * - Proses satu shift per transaksi dengan SELECT ... FOR UPDATE
- * - Batasi jumlah per run (maksimal 100 shift)
- * - Idempotent
+ * Scheduled Cron Job Service: Auto-complete overdue bookings & shifts + check-in integration (Phase 9, 12, 19)
+ * - Booking ACCEPTED dengan checkedInAt != null setelah endAt lewat -> langsung diselesaikan secara mulus (COMPLETED).
+ * - Booking ACCEPTED dengan checkedInAt == null setelah endAt lewat (< 24 jam): kirim pengingat konfirmasi
+ *   SHIFT_CHECKIN_MISSING ke Owner secara idempotent (maksimal 1x per booking).
+ * - Booking ACCEPTED yang sudah melewati cutoff > 24 jam sejak endAt -> diselesaikan otomatis (kompatibel 100% Phase 9 & 12).
+ * - NO_SHOW tidak pernah disentuh.
  */
 export async function autoCompleteOverdueBookings(limit: number = 100) {
-  const cutoff = new Date(Date.now() - 24 * 60 * 60 * 1000);
+  const nowInitial = new Date();
+  const cutoff = new Date(nowInitial.getTime() - 24 * 60 * 60 * 1000);
 
-  // Cari shift yang memenuhi syarat (status OPEN atau BOOKED, endAt <= cutoff, dan punya booking ACCEPTED)
+  // Cari shift yang endAt sudah lewat dan memiliki booking ACCEPTED
   const candidateShifts = await prisma.shift.findMany({
     where: {
       status: { in: ["OPEN", "BOOKED"] },
-      endAt: { lte: cutoff },
+      endAt: { lte: nowInitial },
       bookings: {
         some: {
           status: "ACCEPTED",
@@ -570,6 +754,7 @@ export async function autoCompleteOverdueBookings(limit: number = 100) {
   });
 
   let processedCount = 0;
+  let missingCheckInNotified = 0;
 
   for (const candidate of candidateShifts) {
     try {
@@ -582,64 +767,110 @@ export async function autoCompleteOverdueBookings(limit: number = 100) {
 
         const shift = await tx.shift.findUnique({
           where: { id: candidate.id },
+          include: {
+            shop: { select: { userId: true } },
+          },
         });
         if (!shift || shift.status === "COMPLETED" || shift.status === "CANCELLED") return;
 
         const now = new Date();
         if (now < new Date(shift.endAt)) return;
 
-        // Ambil booking ACCEPTED sebelum update untuk notifikasi capster & pencatatan earning
+        const isPast24hCutoff = new Date(shift.endAt) <= cutoff;
+
         const acceptedBookings = await tx.booking.findMany({
           where: {
             shiftId: shift.id,
             status: "ACCEPTED",
           },
           include: {
-            capster: { select: { userId: true } },
-          },
-        });
-
-        // 2. Update booking ACCEPTED menjadi COMPLETED (NO_SHOW tidak disentuh)
-        await tx.booking.updateMany({
-          where: {
-            shiftId: shift.id,
-            status: "ACCEPTED",
-          },
-          data: {
-            status: "COMPLETED",
-            completedAt: now,
-          },
-        });
-
-        // Catat Earning untuk setiap booking yang selesai & kirim notifikasi
-        for (const b of acceptedBookings) {
-          await recordEarning(tx, {
-            bookingId: b.id,
-            shiftId: shift.id,
-            capsterUserId: b.capster.userId,
-            payAmount: shift.payAmount,
-          });
-
-          await createNotification(tx, {
-            userId: b.capster.userId,
-            type: "SHIFT_COMPLETED",
-            data: {
-              shiftTitle: shift.title,
-              amount: shift.payAmount,
-              shiftId: shift.id,
-              bookingId: b.id,
+            capster: {
+              include: {
+                user: { select: { id: true, name: true } },
+              },
             },
+          },
+        });
+
+        if (acceptedBookings.length === 0) return;
+
+        // Booking yang siap diselesaikan: sudah lewat > 24 jam ATAU sudah memiliki bukti check-in objektif
+        const bookingsToComplete = acceptedBookings.filter(
+          (b) => isPast24hCutoff || b.checkedInAt !== null
+        );
+        // Booking yang baru selesai (< 24 jam) namun belum check-in -> kirim pengingat ke Owner (idempotent)
+        const bookingsMissingCheckIn = acceptedBookings.filter(
+          (b) => !isPast24hCutoff && b.checkedInAt === null
+        );
+
+        for (const missing of bookingsMissingCheckIn) {
+          const alreadySent = await tx.notification.findFirst({
+            where: {
+              userId: shift.shop.userId,
+              type: "SHIFT_CHECKIN_MISSING",
+              data: {
+                path: ["bookingId"],
+                equals: missing.id,
+              },
+            },
+            select: { id: true },
           });
+
+          if (!alreadySent) {
+            await createNotification(tx, {
+              userId: shift.shop.userId,
+              type: "SHIFT_CHECKIN_MISSING",
+              data: {
+                shiftId: shift.id,
+                bookingId: missing.id,
+                shiftTitle: shift.title,
+                actorName: missing.capster.user.name,
+              },
+            });
+            missingCheckInNotified++;
+          }
         }
 
-        // 3. Sinkronisasi status shift (akan mengubah shift ke COMPLETED dan menolak PENDING yang tersisa)
-        await syncShiftStatus(tx, shift.id);
-        processedCount++;
+        if (bookingsToComplete.length > 0) {
+          await tx.booking.updateMany({
+            where: {
+              id: { in: bookingsToComplete.map((b) => b.id) },
+              status: "ACCEPTED",
+            },
+            data: {
+              status: "COMPLETED",
+              completedAt: now,
+            },
+          });
+
+          for (const b of bookingsToComplete) {
+            await recordEarning(tx, {
+              bookingId: b.id,
+              shiftId: shift.id,
+              capsterUserId: b.capster.userId,
+              payAmount: shift.payAmount,
+            });
+
+            await createNotification(tx, {
+              userId: b.capster.userId,
+              type: "SHIFT_COMPLETED",
+              data: {
+                shiftTitle: shift.title,
+                amount: shift.payAmount,
+                shiftId: shift.id,
+                bookingId: b.id,
+              },
+            });
+          }
+
+          await syncShiftStatus(tx, shift.id);
+          processedCount++;
+        }
       });
     } catch (err) {
       console.error(`[autoCompleteOverdueBookings] Gagal memproses shift ${candidate.id}:`, err);
     }
   }
 
-  return { processedShifts: processedCount };
+  return { processedShifts: processedCount, missingCheckInNotified };
 }

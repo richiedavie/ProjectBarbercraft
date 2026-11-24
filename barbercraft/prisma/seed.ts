@@ -1,3 +1,4 @@
+import crypto from "crypto";
 import { PrismaClient } from "@prisma/client";
 import { hashPassword } from "better-auth/crypto";
 
@@ -228,6 +229,7 @@ async function main() {
       startAt: s1.startAt,
       endAt: s1.endAt,
       payAmount: 250000,
+      checkInPin: crypto.randomInt(1000, 10000).toString(),
       capsterCount: 2,
       minExperienceYears: 2,
       requiredSkills: ["Skin Fade", "Classic Cut"],
@@ -247,6 +249,7 @@ async function main() {
       startAt: s2.startAt,
       endAt: s2.endAt,
       payAmount: 275000,
+      checkInPin: crypto.randomInt(1000, 10000).toString(),
       capsterCount: 1,
       minExperienceYears: 3,
       requiredSkills: ["Skin Fade", "Beard Trim"],
@@ -266,6 +269,7 @@ async function main() {
       startAt: s3.startAt,
       endAt: s3.endAt,
       payAmount: 260000,
+      checkInPin: crypto.randomInt(1000, 10000).toString(),
       capsterCount: 1,
       minExperienceYears: 1,
       requiredSkills: ["Classic Cut", "Hot Towel Massage"],
@@ -285,6 +289,7 @@ async function main() {
       startAt: s4.startAt,
       endAt: s4.endAt,
       payAmount: 280000,
+      checkInPin: crypto.randomInt(1000, 10000).toString(),
       capsterCount: 2,
       minExperienceYears: 2,
       requiredSkills: ["Pompadour", "Coloring"],
@@ -304,6 +309,7 @@ async function main() {
       startAt: s5.startAt,
       endAt: s5.endAt,
       payAmount: 250000,
+      checkInPin: crypto.randomInt(1000, 10000).toString(),
       capsterCount: 1,
       minExperienceYears: 1,
       requiredSkills: ["Classic Cut"],

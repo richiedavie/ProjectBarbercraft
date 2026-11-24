@@ -225,9 +225,20 @@ export default async function OwnerCapsterDirectoryPage({ searchParams }: PagePr
                   </div>
 
                   <div className="min-w-0 flex-1">
-                    <h2 className="text-base font-bold text-[#1B1B1B] truncate">
-                      {capster.name}
-                    </h2>
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <h2 className="text-base font-bold text-[#1B1B1B] truncate">
+                        {capster.name}
+                      </h2>
+                      {capster.isAvailableToday ? (
+                        <span className="px-2 py-0.5 rounded-[6px] border border-[#0F5C3A] bg-[#FFF9F0] text-[#0F5C3A] text-[11px] font-bold shrink-0">
+                          {copy.availability.availableTodayBadge}
+                        </span>
+                      ) : (
+                        <span className="px-2 py-0.5 rounded-[6px] border border-[#E6DFD3] bg-[#FFF9F0] text-[#5C5C5C] text-[11px] font-semibold shrink-0">
+                          {copy.availability.offTodayBadge}
+                        </span>
+                      )}
+                    </div>
                     <div className="flex flex-wrap items-center gap-2 mt-1">
                       {capster.averageRating !== null ? (
                         <StarRatingDisplay

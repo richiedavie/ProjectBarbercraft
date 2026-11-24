@@ -131,13 +131,20 @@ export async function reverseNoShowToCompleted(
     assertBookingTransition(booking.status, "COMPLETED");
 
     const now = new Date();
+    const shouldSetAdminOverride = booking.checkedInAt === null;
 
-    // 3. Update status Booking ke COMPLETED
+    // 3. Update status Booking ke COMPLETED (set ADMIN_OVERRIDE jika belum memiliki checkedInAt)
     const updatedBooking = await client.booking.update({
       where: { id: booking.id },
       data: {
         status: "COMPLETED",
         completedAt: now,
+        ...(shouldSetAdminOverride
+          ? {
+              checkedInAt: now,
+              checkInMethod: "ADMIN_OVERRIDE",
+            }
+          : {}),
       },
     });
 

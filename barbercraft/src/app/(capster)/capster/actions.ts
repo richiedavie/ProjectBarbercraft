@@ -5,6 +5,8 @@ import { runAction } from "@/server/action-helper";
 import { requireCapster } from "@/server/auth";
 import { applyShift, cancelBookingByCapster } from "@/server/services/bookings";
 import { respondToShiftOffer } from "@/server/services/offers";
+import { checkInBooking } from "@/server/services/checkin";
+import type { CheckInShiftInput } from "@/lib/validations/checkin";
 import type { ActionResult } from "@/server/types";
 
 export async function applyShiftAction(shiftId: string): Promise<ActionResult> {
@@ -16,7 +18,6 @@ export async function applyShiftAction(shiftId: string): Promise<ActionResult> {
       capsterProfileId: profile.id,
     });
 
-    revalidatePath("/capster");
     revalidatePath("/capster");
     revalidatePath("/capster/lamaran");
     revalidatePath("/owner/pelamar");
@@ -37,7 +38,6 @@ export async function cancelApplicationAction(params: {
       reason: params.reason,
     });
 
-    revalidatePath("/capster");
     revalidatePath("/capster");
     revalidatePath("/capster/lamaran");
     revalidatePath("/owner/pelamar");
@@ -63,5 +63,27 @@ export async function respondToShiftOfferAction(params: {
     revalidatePath("/capster/lamaran");
     revalidatePath("/owner/pelamar");
     revalidatePath("/owner/shift");
+  });
+}
+
+export async function checkInShiftAction(
+  input: CheckInShiftInput
+): Promise<ActionResult<{ checkedInAt: string; checkInMethod: string | null }>> {
+  return runAction(async () => {
+    const { profile } = await requireCapster();
+
+    const updated = await checkInBooking({
+      capsterProfileId: profile.id,
+      input,
+    });
+
+    revalidatePath("/capster/lamaran");
+    revalidatePath("/owner/shift");
+    revalidatePath("/owner/pelamar");
+
+    return {
+      checkedInAt: updated.checkedInAt ? updated.checkedInAt.toISOString() : new Date().toISOString(),
+      checkInMethod: updated.checkInMethod,
+    };
   });
 }

@@ -125,6 +125,7 @@ describe("Phase 13 Automated Tests: Admin, Reports, Review Moderation & Audit Lo
         startAt: new Date(now.getTime() - 4 * 24 * 3600 * 1000),
         endAt: new Date(now.getTime() - 4 * 24 * 3600 * 1000 + 8 * 3600 * 1000),
         payAmount: 150000,
+        checkInPin: "1234",
         status: "COMPLETED",
       },
     });
@@ -213,6 +214,7 @@ describe("Phase 13 Automated Tests: Admin, Reports, Review Moderation & Audit Lo
         startAt: new Date(now.getTime() - 2 * 24 * 3600 * 1000),
         endAt: new Date(now.getTime() - 2 * 24 * 3600 * 1000 + 8 * 3600 * 1000),
         payAmount: 180000,
+        checkInPin: "2345",
         status: "COMPLETED",
       },
     });
@@ -321,6 +323,7 @@ describe("Phase 13 Automated Tests: Admin, Reports, Review Moderation & Audit Lo
         startAt: futureDate,
         endAt: new Date(futureDate.getTime() + 8 * 3600 * 1000),
         payAmount: 200000,
+        checkInPin: "3456",
         status: "BOOKED",
       },
     });
@@ -386,6 +389,7 @@ describe("Phase 13 Automated Tests: Admin, Reports, Review Moderation & Audit Lo
         startAt: now,
         endAt: now,
         payAmount: 100000,
+        checkInPin: "4567",
         status: "COMPLETED",
       },
     });
@@ -399,6 +403,7 @@ describe("Phase 13 Automated Tests: Admin, Reports, Review Moderation & Audit Lo
         startAt: now,
         endAt: now,
         payAmount: 100000,
+        checkInPin: "4567",
         status: "COMPLETED",
       },
     });

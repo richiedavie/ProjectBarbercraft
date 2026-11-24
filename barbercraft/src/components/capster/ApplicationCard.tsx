@@ -2,13 +2,14 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { Store, MapPin, Calendar, Clock, Map, MessageSquare, AlertCircle, X, Ban } from "lucide-react";
-import { formatDateId, formatRupiah, formatTimeRange } from "@/lib/format";
+import { Store, MapPin, Calendar, Clock, Map, MessageSquare, AlertCircle, X, Ban, CheckCircle2 } from "lucide-react";
+import { formatDateId, formatRupiah, formatTimeFromDate, formatTimeRange } from "@/lib/format";
 import { copy } from "@/lib/copy";
 import { cancelApplicationAction, respondToShiftOfferAction } from "@/app/(capster)/capster/actions";
 import { CancelReasonModal } from "@/components/shared/CancelReasonModal";
 import { ReportModal } from "@/components/shared/ReportModal";
 import { ReportStatusBadge } from "@/components/shared/ReportStatusBadge";
+import { CheckInModal } from "@/components/capster/CheckInModal";
 import type { CapsterApplicationItem } from "@/lib/queries/capster";
 
 interface ApplicationCardProps {
@@ -20,9 +21,29 @@ export function ApplicationCard({ application }: ApplicationCardProps) {
   const [error, setError] = React.useState<string | null>(null);
   const [isCancelModalOpen, setIsCancelModalOpen] = React.useState(false);
   const [isDisputeModalOpen, setIsDisputeModalOpen] = React.useState(false);
-  const [nowTimestamp] = React.useState(() => Date.now());
+  const [isCheckInModalOpen, setIsCheckInModalOpen] = React.useState(false);
+  const [localCheckedInAt, setLocalCheckedInAt] = React.useState<string | null>(
+    application.checkedInAt ? new Date(application.checkedInAt).toISOString() : null
+  );
+  const [nowTimestamp, setNowTimestamp] = React.useState(() => Date.now());
+
+  React.useEffect(() => {
+    const timer = window.setInterval(() => setNowTimestamp(Date.now()), 30000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  const effectiveCheckedInAt =
+    localCheckedInAt ??
+    (application.checkedInAt ? new Date(application.checkedInAt).toISOString() : null);
 
   const { shift, status } = application;
+  const startAtMs = new Date(shift.startAt).getTime();
+  const endAtMs = new Date(shift.endAt).getTime();
+  const isInCheckInWindow =
+    status === "ACCEPTED" &&
+    !effectiveCheckedInAt &&
+    nowTimestamp >= startAtMs - 30 * 60 * 1000 &&
+    nowTimestamp <= endAtMs;
   const shop = shift.shop;
   const latestDispute = application.reports?.[0] ?? null;
   const isWithinDisputeWindow =
@@ -164,9 +185,21 @@ export function ApplicationCard({ application }: ApplicationCardProps) {
           )}
 
           {status === "ACCEPTED" && (
-            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0F5C3A] bg-[#0F5C3A]/10 px-2.5 py-1 rounded-[6px] border border-[#0F5C3A]/20">
-              {copy.ownerApplicants.acceptedStatus}
-            </span>
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0F5C3A] bg-[#0F5C3A]/10 px-2.5 py-1 rounded-[6px] border border-[#0F5C3A]/20">
+                {copy.ownerApplicants.acceptedStatus}
+              </span>
+              {effectiveCheckedInAt && (
+                <span className="inline-flex items-center gap-1 text-xs font-bold text-[#0F5C3A] bg-white px-2.5 py-1 rounded-[6px] border border-[#0F5C3A]">
+                  <CheckCircle2 className="w-3.5 h-3.5" />
+                  <span>
+                    {copy.checkIn.capsterCheckedInBadge(
+                      formatTimeFromDate(new Date(effectiveCheckedInAt))
+                    )}
+                  </span>
+                </span>
+              )}
+            </div>
           )}
 
           {status === "COMPLETED" && (
@@ -259,6 +292,18 @@ export function ApplicationCard({ application }: ApplicationCardProps) {
 
           {status === "ACCEPTED" && (
             <>
+              {isInCheckInWindow && (
+                <button
+                  type="button"
+                  onClick={() => setIsCheckInModalOpen(true)}
+                  disabled={isPending}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-[8px] bg-[#F26B21] hover:bg-[#D85812] text-white text-xs font-bold transition-all cursor-pointer disabled:opacity-50"
+                >
+                  <CheckCircle2 className="w-3.5 h-3.5" />
+                  <span>{copy.checkIn.capsterCheckInBtn}</span>
+                </button>
+              )}
+
               <a
                 href={mapsUrl}
                 target="_blank"
@@ -321,6 +366,14 @@ export function ApplicationCard({ application }: ApplicationCardProps) {
         type="NO_SHOW_DISPUTE"
         bookingId={application.id}
         helperText="Ajukan sanggahan jika Anda sebenarnya hadir atau telah ada kesepakatan lain dengan owner. Batas waktu sanggahan adalah 14 hari sejak ketidakhadiran dicatat."
+      />
+
+      <CheckInModal
+        isOpen={isCheckInModalOpen}
+        bookingId={application.id}
+        shiftTitle={shift.title}
+        onClose={() => setIsCheckInModalOpen(false)}
+        onSuccess={(checkedIso) => setLocalCheckedInAt(checkedIso)}
       />
     </div>
   );

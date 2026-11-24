@@ -1,9 +1,22 @@
 import { prisma } from "@/lib/prisma";
 import type { Prisma, Role } from "@prisma/client";
-import { normalizeWhatsApp, type BarberProfileInput, type CapsterProfileInput } from "@/lib/validations/profile";
+import {
+  capsterAvailabilitySchema,
+  normalizeWhatsApp,
+  type BarberProfileInput,
+  type CapsterAvailabilityInput,
+  type CapsterProfileInput,
+} from "@/lib/validations/profile";
 import { DomainError } from "@/server/errors";
 import { visibleReviewWhere } from "@/lib/queries/review-helpers";
 import { computeRatingFromAggregate, getBarbershopRating, getCapsterRating } from "./reviews";
+import { getWibDateString } from "@/lib/format";
+import {
+  checkCapsterAvailabilityForDate,
+  type CapsterUnavailableReason,
+} from "@/lib/availability";
+
+export { checkCapsterAvailabilityForDate };
 
 export type PrismaTransaction = Prisma.TransactionClient;
 
@@ -118,6 +131,8 @@ export interface CapsterPublicProfileDTO {
   certificates: string[];
   portfolioUrls: string[];
   isProfileVisible: boolean;
+  availableDays: number[];
+  blackoutDates: string[];
   whatsapp: string | null;
   averageRating: number | null;
   totalReviews: number;
@@ -171,6 +186,8 @@ export interface CapsterDirectoryCardDTO {
   skills: string[];
   averageRating: number | null;
   totalReviews: number;
+  isAvailableToday: boolean;
+  unavailableTodayReason: CapsterUnavailableReason;
 }
 
 export interface CapsterDirectoryResult {
@@ -178,6 +195,45 @@ export interface CapsterDirectoryResult {
   total: number;
   page: number;
   totalPages: number;
+}
+
+/**
+ * Memperbarui jadwal hari aktif rutin (0..6) dan tanggal libur khusus (YYYY-MM-DD WIB) milik Capster.
+ * Tanggal libur yang sudah lewat dari hari ini WIB dibersihkan secara otomatis.
+ */
+export async function updateCapsterAvailability(
+  params: {
+    userId: string;
+    data: CapsterAvailabilityInput;
+    now?: Date;
+  },
+  client: PrismaTransaction = prisma
+) {
+  const parsed = capsterAvailabilitySchema.safeParse(params.data);
+  if (!parsed.success) {
+    const firstIssue =
+      parsed.error.issues[0]?.message || "Data jadwal ketersediaan tidak valid.";
+    throw new DomainError("VALIDATION_ERROR", firstIssue);
+  }
+
+  const todayWib = getWibDateString(params.now ?? new Date());
+  const sortedDays = [...parsed.data.availableDays].sort((a, b) => a - b);
+  const cleanedBlackoutDates = parsed.data.blackoutDates
+    .filter((d) => d >= todayWib)
+    .sort();
+
+  return await client.capsterProfile.update({
+    where: { userId: params.userId },
+    data: {
+      availableDays: sortedDays,
+      blackoutDates: cleanedBlackoutDates,
+    },
+    select: {
+      id: true,
+      availableDays: true,
+      blackoutDates: true,
+    },
+  });
 }
 
 /**
@@ -223,6 +279,8 @@ export async function getCapsterPublicProfile(
       portfolio: true,
       certificates: true,
       isProfileVisible: true,
+      availableDays: true,
+      blackoutDates: true,
       whatsapp: true,
       user: {
         select: {
@@ -346,6 +404,8 @@ export async function getCapsterPublicProfile(
     certificates: mergedCertificates,
     portfolioUrls: mergedPortfolioUrls,
     isProfileVisible: capster.isProfileVisible,
+    availableDays: capster.availableDays ?? [0, 1, 2, 3, 4, 5, 6],
+    blackoutDates: capster.blackoutDates ?? [],
     whatsapp,
     averageRating: ratingSummary.averageRating,
     totalReviews: ratingSummary.totalReviews,
@@ -523,6 +583,8 @@ export async function getCapsterDirectory(
       userId: true,
       experienceYears: true,
       skills: true,
+      availableDays: true,
+      blackoutDates: true,
       user: {
         select: {
           name: true,
@@ -555,6 +617,7 @@ export async function getCapsterDirectory(
     ratingMap.set(g.revieweeId, computeRatingFromAggregate(g._avg.rating, g._count.rating, 3));
   }
 
+  const nowUtc = new Date();
   const enriched: CapsterDirectoryCardDTO[] = [];
   for (const c of capsters) {
     const r = ratingMap.get(c.userId) ?? { averageRating: null, totalReviews: 0 };
@@ -563,6 +626,7 @@ export async function getCapsterDirectory(
         continue;
       }
     }
+    const todayCheck = checkCapsterAvailabilityForDate(c, nowUtc);
     enriched.push({
       id: c.id,
       name: c.user.name,
@@ -571,6 +635,8 @@ export async function getCapsterDirectory(
       skills: c.skills,
       averageRating: r.averageRating,
       totalReviews: r.totalReviews,
+      isAvailableToday: todayCheck.isAvailableOnDate,
+      unavailableTodayReason: todayCheck.reason,
     });
   }
 

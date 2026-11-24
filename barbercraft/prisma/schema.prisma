@@ -105,6 +105,14 @@ enum NotificationType {
   SHIFT_REMINDER_3H
   OWNER_SHIFT_REMINDER_3H
   REVIEW_REMINDER
+  SHIFT_CHECKED_IN
+  SHIFT_CHECKIN_MISSING
+}
+
+enum CheckInMethod {
+  GEO
+  PIN
+  ADMIN_OVERRIDE
 }
 
 enum MediaKind {
@@ -217,9 +225,28 @@ model BarberProfile {
   openDays    Int[]    @default([1, 2, 3, 4, 5, 6, 7])
   sop         String?
 
-  shifts      Shift[]
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  shifts         Shift[]
+  shiftTemplates ShiftTemplate[]
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+}
+
+model ShiftTemplate {
+  id             String        @id @default(cuid())
+  shopId         String
+  shop           BarberProfile @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  name           String
+  title          String
+  startTime      String
+  endTime        String
+  capsterCount   Int           @default(1)
+  payType        PayType       @default(FLAT)
+  payAmount      Int
+  requiredSkills String[]      @default([])
+  notes          String?
+  createdAt      DateTime      @default(now())
+
+  @@index([shopId])
 }
 
 model CapsterProfile {
@@ -233,6 +260,8 @@ model CapsterProfile {
   whatsapp        String
   isAvailable     Boolean       @default(true)
   isProfileVisible Boolean      @default(true)
+  availableDays   Int[]         @default([0, 1, 2, 3, 4, 5, 6])
+  blackoutDates   String[]      @default([])
   portfolio       String[]      // Array URL foto potong rambut
   certificates    String[]      @default([]) // Array sertifikat
 
@@ -256,6 +285,7 @@ model Shift {
   endAt              DateTime      // Canonical UTC end timestamp
   payType            PayType       @default(FLAT)
   payAmount          Int
+  checkInPin         String
   status             ShiftStatus   @default(OPEN)
 
   // Spesifikasi kebutuhan shift
@@ -294,6 +324,9 @@ model Booking {
   reminder24hSentAt    DateTime?
   reminder3hSentAt     DateTime?
   reviewReminderSentAt DateTime?
+  checkedInAt          DateTime?
+  checkInMethod        CheckInMethod?
+  pinAttempts          Int            @default(0)
 
   reviews     Review[]
   reports     Report[]

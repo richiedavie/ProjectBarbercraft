@@ -3,6 +3,7 @@ import { Calendar, Clock, Users } from "lucide-react";
 import { formatDateId, formatRupiah, formatTimeRange } from "@/lib/format";
 import { SkillChip } from "@/components/shared/Chips";
 import { DeleteShiftButton } from "@/components/owner/DeleteShiftButton";
+import { OwnerShiftCheckInBox } from "@/components/owner/OwnerShiftCheckInBox";
 import { cn } from "@/lib/utils";
 import type { ShiftWithBookings } from "@/lib/queries/owner";
 
@@ -20,7 +21,8 @@ export function ShiftCard({
   className,
 }: ShiftCardProps) {
   // Hitung jumlah booking yang ACCEPTED
-  const acceptedCount = shift.bookings?.filter((b) => b.status === "ACCEPTED").length ?? 0;
+  const acceptedBookings = shift.bookings?.filter((b) => b.status === "ACCEPTED") ?? [];
+  const acceptedCount = acceptedBookings.length;
   const isFilled = acceptedCount >= shift.capsterCount;
 
   return (
@@ -118,6 +120,18 @@ export function ShiftCard({
           <p className="text-xs text-[#C0392B] mt-2 italic">
             Alasan Pembatalan: &quot;{shift.cancelReason}&quot;
           </p>
+        )}
+
+        {variant === "owner" && acceptedBookings.length > 0 && shift.checkInPin && (
+          <OwnerShiftCheckInBox
+            checkInPin={shift.checkInPin}
+            acceptedBookings={acceptedBookings.map((b) => ({
+              id: b.id,
+              capsterName: b.capster?.user?.name || "Capster",
+              checkedInAt: b.checkedInAt ?? null,
+              checkInMethod: b.checkInMethod ?? null,
+            }))}
+          />
         )}
       </div>
 

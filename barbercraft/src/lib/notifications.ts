@@ -222,6 +222,33 @@ export function renderNotificationContent(
         message: copy.reminders.reviewMsg(data.shiftTitle ?? ""),
         link: userRole === "OWNER" ? "/owner/shift" : "/capster/lamaran",
       };
+    case "SHIFT_CHECKED_IN": {
+      const methodLabel =
+        data.checkInMethod === "GEO"
+          ? copy.checkIn.methodGeo
+          : data.checkInMethod === "PIN"
+          ? copy.checkIn.methodPin
+          : copy.checkIn.methodAdminOverride;
+      return {
+        title: copy.checkIn.notifCheckedInTitle,
+        message: copy.checkIn.notifCheckedInMsg(
+          data.actorName ?? "Capster",
+          data.shiftTitle ?? "",
+          data.checkedInTimeWib ?? "-",
+          methodLabel
+        ),
+        link: "/owner/shift",
+      };
+    }
+    case "SHIFT_CHECKIN_MISSING":
+      return {
+        title: copy.checkIn.notifMissingTitle,
+        message: copy.checkIn.notifMissingMsg(
+          data.actorName ?? "Capster",
+          data.shiftTitle ?? ""
+        ),
+        link: "/owner/shift",
+      };
     default:
       return {
         title: "Pemberitahuan",

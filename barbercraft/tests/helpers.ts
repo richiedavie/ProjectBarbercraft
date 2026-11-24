@@ -1,3 +1,4 @@
+import crypto from "crypto";
 import { testPrisma } from "./setup";
 
 let counter = Date.now();
@@ -53,12 +54,14 @@ export async function createTestShift(params: {
   startAt?: Date;
   endAt?: Date;
   payAmount?: number;
+  checkInPin?: string;
   status?: "OPEN" | "BOOKED" | "COMPLETED" | "CANCELLED";
 }) {
   const c = counter++;
   const now = new Date();
   const startAt = params.startAt || new Date(now.getTime() + 24 * 3600 * 1000);
   const endAt = params.endAt || new Date(now.getTime() + 32 * 3600 * 1000);
+  const checkInPin = params.checkInPin || crypto.randomInt(1000, 10000).toString();
 
   return await testPrisma.shift.create({
     data: {
@@ -70,6 +73,7 @@ export async function createTestShift(params: {
       startAt,
       endAt,
       payAmount: params.payAmount ?? 250000,
+      checkInPin,
       capsterCount: params.capsterCount ?? 1,
       requiredSkills: ["Classic Cut"],
       status: params.status ?? "OPEN",

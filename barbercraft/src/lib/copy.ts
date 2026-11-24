@@ -396,5 +396,98 @@ export const copy = {
     iosHint:
       "Di Safari iOS, ketuk tombol Bagikan lalu pilih \"Tambah ke Layar Utama\".",
   },
+  checkIn: {
+    pinBoxLabel: "PIN Kehadiran Gerai",
+    showPinBtn: "Lihat PIN",
+    hidePinBtn: "Sembunyikan",
+    copyPinBtn: "Salin PIN",
+    copiedPinMsg: "Tersalin",
+    waitingCheckInBadge: "Menunggu Check-In",
+    ownerCheckedInBadge: (timeWib: string, methodLabel: string) =>
+      `Sudah Check-In pukul ${timeWib} WIB (${methodLabel})`,
+    capsterCheckInBtn: "Absen Masuk Shift",
+    capsterCheckedInBadge: (timeWib: string) =>
+      `Sudah Absen Masuk (${timeWib} WIB)`,
+    modalTitle: "Absen Masuk Shift",
+    modalSubtitle: "Pilih metode verifikasi kehadiran Anda di barbershop.",
+    geoTabLabel: "Absen via Lokasi GPS",
+    pinTabLabel: "Absen via PIN Gerai",
+    geoDesc:
+      "Pastikan Anda berada maksimal 150 meter dari titik lokasi barbershop. Koordinat Anda hanya dihitung sesaat di memori dan tidak pernah disimpan.",
+    geoSubmitBtn: "Verifikasi Lokasi GPS",
+    geoSubmittingBtn: "Memeriksa Lokasi...",
+    geoBrowserError: "Gagal mendapatkan lokasi GPS dari perangkat Anda. Pastikan izin lokasi aktif atau gunakan PIN Gerai.",
+    pinDesc:
+      "Masukkan 4 digit angka PIN Kehadiran Gerai yang ditunjukkan oleh Owner di lokasi.",
+    pinInputLabel: "PIN Gerai (4 Digit)",
+    pinPlaceholder: "0000",
+    pinSubmitBtn: "Verifikasi PIN",
+    pinSubmittingBtn: "Memverifikasi...",
+    closeBtn: "Tutup",
+    successMsg: "Absensi masuk berhasil dicatat.",
+    methodGeo: "GPS",
+    methodPin: "PIN",
+    methodAdminOverride: "Admin Override",
+    adminNotCheckedIn: "Belum Absen Masuk",
+    adminCheckedInLabel: (dateTimeWib: string, methodLabel: string) =>
+      `Hadir: ${dateTimeWib} (${methodLabel})`,
+    adminEvidenceTitle: "Bukti Kehadiran",
+    notifCheckedInTitle: "Capster Sudah Check-In",
+    notifCheckedInMsg: (
+      capsterName: string,
+      shiftTitle: string,
+      timeWib: string,
+      methodLabel: string
+    ) =>
+      `${capsterName} telah absen masuk pada shift ${shiftTitle} pukul ${timeWib} WIB (${methodLabel}).`,
+    notifMissingTitle: "Konfirmasi Kehadiran Capster",
+    notifMissingMsg: (capsterName: string, shiftTitle: string) =>
+      `Waktu shift ${shiftTitle} telah berakhir dan ${capsterName} belum tercatat check-in. Mohon verifikasi kehadiran capster.`,
+  },
+  availability: {
+    cardTitle: "Jadwal Ketersediaan & Tanggal Libur",
+    cardHint:
+      "Atur hari aktif rutin dan tanggal libur khusus Anda (zona waktu WIB) agar owner mengetahui ketersediaan Anda sebelum mengirim tawaran.",
+    routineDaysLabel: "Hari Aktif Rutin",
+    dayShortLabels: ["Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"],
+    dayFullLabels: ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"],
+    blackoutDatesLabel: "Tanggal Libur Khusus",
+    blackoutDatesHint:
+      "Tambahkan tanggal tertentu saat Anda berhalangan menerima shift (maksimal 60 tanggal ke depan).",
+    addDateBtn: "Tambah Tanggal Libur",
+    emptyBlackout: "Belum ada tanggal libur khusus yang ditandai.",
+    saveBtn: "Simpan Jadwal Ketersediaan",
+    savingBtn: "Menyimpan...",
+    savedMsg: "Jadwal ketersediaan dan tanggal libur berhasil disimpan.",
+    availableTodayBadge: "Tersedia Hari Ini",
+    offTodayBadge: "Sedang Libur Hari Ini",
+    offerDayOffWarning: (dayName: string) =>
+      `Peringatan Jadwal: Shift ini jatuh pada hari ${dayName} yang ditandai sebagai hari libur rutin oleh capster.`,
+    offerBlackoutWarning: (dateFormatted: string) =>
+      `Peringatan Jadwal: Capster menandai tanggal ${dateFormatted} sebagai tanggal libur khusus.`,
+  },
+  bulkShift: {
+    modeLabel: "Mode Tanggal Shift",
+    singleDateMode: "Satu Tanggal",
+    multiDateMode: "Banyak Tanggal",
+    multiDateHint:
+      "Tambahkan minimal 2 hingga maksimal 14 tanggal unik (WIB) untuk menerbitkan beberapa shift sekaligus.",
+    addDateBtn: "Tambah Tanggal",
+    selectedDatesLabel: "Daftar Tanggal Shift",
+    emptyDates: "Belum ada tanggal dipilih. Tambahkan minimal 2 tanggal.",
+    publishBulkBtn: (count: number) => `Terbitkan ${count} Shift`,
+    templatesSectionTitle: "Template Tersimpan",
+    templatesEmpty:
+      "Belum ada template shift. Isi detail shift di bawah lalu simpan sebagai template untuk pemakaian cepat.",
+    saveTemplateBtn: "Simpan sebagai Template",
+    saveTemplateModalTitle: "Simpan sebagai Template Shift",
+    templateNameLabel: "Nama Template",
+    templateNamePlaceholder: "Contoh: Shift Akhir Pekan",
+    confirmSaveTemplateBtn: "Simpan Template",
+    savingTemplateBtn: "Menyimpan...",
+    templateSavedMsg: "Template shift berhasil disimpan.",
+    templateAppliedMsg: (name: string) => `Template "${name}" diterapkan ke formulir.`,
+    deleteTemplateBtn: "Hapus",
+  },
 } as const;
 

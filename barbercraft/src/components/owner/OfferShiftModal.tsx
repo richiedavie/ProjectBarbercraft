@@ -2,10 +2,11 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { Send, X } from "lucide-react";
+import { AlertTriangle, Send, X } from "lucide-react";
 import { inviteCapsterToShiftAction } from "@/app/(owner)/owner/offers/actions";
 import { copy } from "@/lib/copy";
 import { formatDateId, formatRupiah, formatTimeRange } from "@/lib/format";
+import type { CapsterUnavailableReason } from "@/lib/availability";
 
 export interface InvitableShiftOption {
   id: string;
@@ -14,6 +15,10 @@ export interface InvitableShiftOption {
   startAt: string;
   endAt: string;
   payAmount: number;
+  isAvailableOnDate?: boolean;
+  unavailableReason?: CapsterUnavailableReason;
+  wibDate?: string;
+  wibDayOfWeek?: number;
 }
 
 interface OfferShiftModalProps {
@@ -33,6 +38,23 @@ export function OfferShiftModal({
   const [submitting, setSubmitting] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [success, setSuccess] = React.useState<string | null>(null);
+
+  const selectedShift = React.useMemo(
+    () => availableShifts.find((s) => s.id === selectedShiftId) ?? null,
+    [availableShifts, selectedShiftId]
+  );
+
+  const availabilityWarning = React.useMemo(() => {
+    if (!selectedShift || selectedShift.isAvailableOnDate !== false) {
+      return null;
+    }
+    if (selectedShift.unavailableReason === "BLACKOUT_DATE") {
+      return copy.availability.offerBlackoutWarning(formatDateId(selectedShift.startAt));
+    }
+    const dayIdx = selectedShift.wibDayOfWeek ?? 0;
+    const dayName = copy.availability.dayFullLabels[dayIdx] ?? "tersebut";
+    return copy.availability.offerDayOffWarning(dayName);
+  }, [selectedShift]);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -67,7 +89,7 @@ export function OfferShiftModal({
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-[8px] bg-[#F26B21] text-white text-xs font-bold hover:opacity-90 shrink-0"
+        className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-[8px] bg-[#F26B21] text-white text-xs font-bold hover:opacity-90 shrink-0 cursor-pointer"
       >
         <Send className="w-4 h-4" />
         <span>{copy.directOffer.offerBtn}</span>
@@ -134,13 +156,20 @@ export function OfferShiftModal({
                   >
                     {availableShifts.map((s) => (
                       <option key={s.id} value={s.id}>
-                        {s.title} • {formatDateId(s.date)} (
+                        {s.title} • {formatDateId(s.startAt)} (
                         {formatTimeRange(new Date(s.startAt), new Date(s.endAt))}) •{" "}
                         {formatRupiah(s.payAmount)}
                       </option>
                     ))}
                   </select>
                 </div>
+
+                {availabilityWarning && (
+                  <div className="p-3 rounded-[8px] border border-[#F26B21] bg-[#FFF9F0] text-xs font-medium text-[#1B1B1B] flex items-start gap-2">
+                    <AlertTriangle className="w-4 h-4 text-[#F26B21] shrink-0 mt-0.5" />
+                    <span>{availabilityWarning}</span>
+                  </div>
+                )}
 
                 <div>
                   <label className="block text-xs font-semibold text-[#1B1B1B] mb-1.5">
@@ -167,7 +196,7 @@ export function OfferShiftModal({
                   <button
                     type="submit"
                     disabled={submitting}
-                    className="px-4 py-2 rounded-[8px] bg-[#F26B21] text-white text-xs font-bold disabled:opacity-60"
+                    className="px-4 py-2 rounded-[8px] bg-[#F26B21] text-white text-xs font-bold disabled:opacity-60 cursor-pointer"
                   >
                     {submitting
                       ? copy.directOffer.sendingBtn
@@ -182,4 +211,3 @@ export function OfferShiftModal({
     </>
   );
 }
-

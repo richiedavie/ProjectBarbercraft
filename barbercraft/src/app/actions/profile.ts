@@ -7,12 +7,15 @@ import {
   updateBarberProfile,
   updateCapsterProfile,
   toggleCapsterProfileVisibility,
+  updateCapsterAvailability,
 } from "@/server/services/profiles";
 import {
   barberProfileSchema,
   capsterProfileSchema,
+  capsterAvailabilitySchema,
   type BarberProfileInput,
   type CapsterProfileInput,
+  type CapsterAvailabilityInput,
 } from "@/lib/validations/profile";
 import { DomainError } from "@/server/errors";
 import type { ActionResult } from "@/server/types";
@@ -71,5 +74,34 @@ export async function toggleProfileVisibilityAction(
     revalidatePath("/capster/profil");
     revalidatePath("/owner/capster");
     return { isProfileVisible: updated.isProfileVisible };
+  });
+}
+
+// 4. Update Jadwal Ketersediaan & Tanggal Libur Capster (Phase 20)
+export async function updateCapsterAvailabilityAction(
+  input: CapsterAvailabilityInput
+): Promise<ActionResult<{ availableDays: number[]; blackoutDates: string[] }>> {
+  return runAction(async () => {
+    const { user, profile } = await requireCapster();
+
+    const validation = capsterAvailabilitySchema.safeParse(input);
+    if (!validation.success) {
+      const msg = validation.error.issues[0]?.message || "Data jadwal ketersediaan tidak valid.";
+      throw new DomainError("VALIDATION_ERROR", msg);
+    }
+
+    const updated = await updateCapsterAvailability({
+      userId: user.id,
+      data: validation.data,
+    });
+
+    revalidatePath("/capster/profil");
+    revalidatePath("/owner/capster");
+    revalidatePath(`/owner/capster/${profile.id}`);
+
+    return {
+      availableDays: updated.availableDays,
+      blackoutDates: updated.blackoutDates,
+    };
   });
 }

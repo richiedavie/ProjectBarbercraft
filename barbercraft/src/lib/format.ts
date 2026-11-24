@@ -36,22 +36,60 @@ export function formatTimeRange(start: string | Date, end: string | Date): strin
   return `${start} - ${end}`;
 }
 
+const WIB_OFFSET_MS = 7 * 60 * 60 * 1000;
+
+/**
+ * Mengambil string tanggal YYYY-MM-DD dalam zona waktu WIB (Asia/Jakarta, UTC+7).
+ */
+export function getWibDateString(dateVal: Date | string = new Date()): string {
+  if (typeof dateVal === "string" && /^\d{4}-\d{2}-\d{2}$/.test(dateVal.trim())) {
+    return dateVal.trim();
+  }
+  const d = typeof dateVal === "string" ? new Date(dateVal) : dateVal;
+  const wib = new Date(d.getTime() + WIB_OFFSET_MS);
+  const year = wib.getUTCFullYear();
+  const month = String(wib.getUTCMonth() + 1).padStart(2, "0");
+  const day = String(wib.getUTCDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+/**
+ * Mengambil indeks hari dalam minggu (0 = Minggu s.d. 6 = Sabtu) dalam zona waktu WIB (Asia/Jakarta, UTC+7).
+ */
+export function getWibDayOfWeek(dateVal: Date | string = new Date()): number {
+  if (typeof dateVal === "string" && /^\d{4}-\d{2}-\d{2}$/.test(dateVal.trim())) {
+    const d = new Date(`${dateVal.trim()}T12:00:00+07:00`);
+    return new Date(d.getTime() + WIB_OFFSET_MS).getUTCDay();
+  }
+  const d = typeof dateVal === "string" ? new Date(dateVal) : dateVal;
+  return new Date(d.getTime() + WIB_OFFSET_MS).getUTCDay();
+}
+
+export function formatDateTimeWib(dateVal: Date | string): string {
+  const d = typeof dateVal === "string" ? new Date(dateVal) : dateVal;
+  const datePart = new Intl.DateTimeFormat("id-ID", {
+    timeZone: "Asia/Jakarta",
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  }).format(d);
+  const timePart = formatTimeFromDate(d);
+  return `${datePart}, ${timePart} WIB`;
+}
+
 /**
  * Mengonversi tanggal (string/Date) dan jam WIB (format "10.00" atau "10:00")
  * menjadi objek Date UTC yang tepat (Asia/Jakarta = UTC+7).
  */
 export function parseWibTimeToUtc(dateVal: Date | string, timeStr: string): Date {
-  const d = typeof dateVal === "string" ? new Date(dateVal) : dateVal;
-  const year = d.getFullYear();
-  const month = String(d.getMonth() + 1).padStart(2, "0");
-  const day = String(d.getDate()).padStart(2, "0");
+  const ymd = getWibDateString(dateVal);
 
   const cleanTime = (timeStr || "10.00").replace(".", ":");
   const [hours, minutes] = cleanTime.split(":");
   const hh = String(hours || "10").padStart(2, "0");
   const mm = String(minutes || "00").padStart(2, "0");
 
-  const isoWithTz = `${year}-${month}-${day}T${hh}:${mm}:00+07:00`;
+  const isoWithTz = `${ymd}T${hh}:${mm}:00+07:00`;
   return new Date(isoWithTz);
 }
 

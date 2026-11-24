@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isValidYmdCalendarDate } from "@/lib/availability";
 
 /**
  * Normalisasi dan validasi nomor WhatsApp Indonesia (+62)
@@ -60,4 +61,27 @@ export const capsterProfileSchema = z.object({
 });
 
 export type CapsterProfileInput = z.infer<typeof capsterProfileSchema>;
+
+// Schema Ketersediaan & Tanggal Libur Capster (Phase 20)
+export const capsterAvailabilitySchema = z.object({
+  availableDays: z
+    .array(z.number().int().min(0, "Hari tidak valid").max(6, "Hari tidak valid"))
+    .max(7, "Maksimal 7 hari dalam seminggu")
+    .refine((days) => new Set(days).size === days.length, {
+      message: "Daftar hari aktif tidak boleh duplikat.",
+    }),
+  blackoutDates: z
+    .array(
+      z
+        .string()
+        .regex(/^\d{4}-\d{2}-\d{2}$/, "Format tanggal libur harus YYYY-MM-DD.")
+        .refine(isValidYmdCalendarDate, "Tanggal kalender tidak valid.")
+    )
+    .max(60, "Maksimal 60 tanggal libur khusus yang dapat disimpan.")
+    .refine((dates) => new Set(dates).size === dates.length, {
+      message: "Daftar tanggal libur tidak boleh memuat tanggal ganda.",
+    }),
+});
+
+export type CapsterAvailabilityInput = z.infer<typeof capsterAvailabilitySchema>;
 
