@@ -88,7 +88,11 @@ export function PushNotificationToggle() {
         return;
       }
 
-      const reg = await navigator.serviceWorker.ready;
+      const reg =
+        (await navigator.serviceWorker.getRegistration("/")) ??
+        (await navigator.serviceWorker.register("/sw.js"));
+      await navigator.serviceWorker.ready;
+
       const existing = await reg.pushManager.getSubscription();
       const subscription =
         existing ??
@@ -116,8 +120,23 @@ export function PushNotificationToggle() {
 
       setStatus("enabled");
       setFeedback(copy.webPush.enabledMsg);
-    } catch {
-      setError("Gagal mengaktifkan notifikasi push pada perangkat ini.");
+    } catch (err: unknown) {
+      const errName = err instanceof Error ? err.name : "";
+      const errMsg = err instanceof Error ? err.message : "";
+      if (errName === "AbortError" || errMsg.toLowerCase().includes("push service")) {
+        setError(
+          "Layanan push browser tidak tersedia (sering terjadi di mode Incognito, Brave yang mematikan Google Push Services di brave://settings/privacy, atau koneksi ke push service terblokir)."
+        );
+      } else if (errName === "NotAllowedError") {
+        setStatus("denied");
+        setError(copy.webPush.statusDenied);
+      } else {
+        setError(
+          errMsg
+            ? `Gagal mengaktifkan notifikasi push: ${errMsg}`
+            : "Gagal mengaktifkan notifikasi push pada perangkat ini."
+        );
+      }
     } finally {
       setPending(false);
     }

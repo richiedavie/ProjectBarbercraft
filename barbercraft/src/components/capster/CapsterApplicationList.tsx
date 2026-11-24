@@ -15,7 +15,9 @@ export function CapsterApplicationList({ applications }: CapsterApplicationListP
   const [activeTab, setActiveTab] = React.useState<"invited" | "processing" | "accepted" | "completed" | "cancelled">("invited");
 
   const invitedList = applications.filter((a) => a.status === "INVITED");
-  const processingList = applications.filter((a) => a.status === "PENDING");
+  const processingList = applications.filter(
+    (a) => a.status === "PENDING" || a.status === "AWAITING_PAYMENT"
+  );
   const acceptedList = applications.filter((a) => a.status === "ACCEPTED");
   const completedList = applications.filter((a) => a.status === "COMPLETED");
   const cancelledList = applications.filter(

@@ -184,6 +184,13 @@ export function ApplicationCard({ application }: ApplicationCardProps) {
             </span>
           )}
 
+          {status === "AWAITING_PAYMENT" && (
+            <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#F26B21] bg-[#FFF9F0] px-2.5 py-1 rounded-[6px] border border-[#F26B21]">
+              <Clock className="w-3 h-3" />
+              {copy.escrow.awaitingPaymentCapsterBadge}
+            </span>
+          )}
+
           {status === "ACCEPTED" && (
             <div className="flex items-center gap-2 flex-wrap">
               <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0F5C3A] bg-[#0F5C3A]/10 px-2.5 py-1 rounded-[6px] border border-[#0F5C3A]/20">

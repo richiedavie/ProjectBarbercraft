@@ -95,7 +95,18 @@ export async function getCapsterApplications(capsterId: string): Promise<Capster
     return await prisma.booking.findMany({
       where: {
         capsterId,
-        status: { in: ["INVITED", "PENDING", "ACCEPTED", "COMPLETED", "CANCELLED", "REJECTED", "NO_SHOW"] },
+        status: {
+          in: [
+            "INVITED",
+            "PENDING",
+            "AWAITING_PAYMENT",
+            "ACCEPTED",
+            "COMPLETED",
+            "CANCELLED",
+            "REJECTED",
+            "NO_SHOW",
+          ],
+        },
       },
       include: {
         shift: {
@@ -126,6 +137,7 @@ export async function getCapsterApplications(capsterId: string): Promise<Capster
 export type WalletMetrics = {
   weekEarnings: number;
   totalPaid: number;
+  escrowedAmount: number;
   pendingPayment: number;
 };
 
@@ -133,10 +145,12 @@ export type WalletTransactionItem = {
   id: string;
   type: "EARNING" | "WITHDRAWAL";
   amount: number;
-  status: "PENDING" | "COMPLETED" | "FAILED";
+  status: "PENDING" | "ESCROWED" | "COMPLETED" | "FAILED";
   paidAt: Date | null;
   createdAt: Date;
   latestReportStatus: "OPEN" | "RESOLVED" | "REJECTED" | null;
+  payoutChannel: "DANA" | "GOPAY" | null;
+  payoutStatus: "PROCESSING" | "SUCCEEDED" | "FAILED" | null;
   booking?: {
     id: string;
     completedAt: Date | null;
@@ -169,6 +183,12 @@ export async function getCapsterWalletData(userId: string): Promise<{
                 shop: true,
               },
             },
+          },
+        },
+        payoutRecord: {
+          select: {
+            channel: true,
+            status: true,
           },
         },
         reports: {
@@ -210,11 +230,14 @@ export async function getCapsterWalletData(userId: string): Promise<{
 
     let weekEarnings = 0;
     let totalPaid = 0;
+    let escrowedAmount = 0;
     let pendingPayment = 0;
 
     for (const t of transactions) {
       if (t.status === "COMPLETED") {
         totalPaid += t.amount;
+      } else if (t.status === "ESCROWED") {
+        escrowedAmount += t.amount;
       } else if (t.status === "PENDING") {
         pendingPayment += t.amount;
       }
@@ -230,6 +253,7 @@ export async function getCapsterWalletData(userId: string): Promise<{
       metrics: {
         weekEarnings,
         totalPaid,
+        escrowedAmount,
         pendingPayment,
       },
       transactions: transactions.map((t) => ({
@@ -240,6 +264,8 @@ export async function getCapsterWalletData(userId: string): Promise<{
         paidAt: t.paidAt,
         createdAt: t.createdAt,
         latestReportStatus: t.reports[0]?.status ?? null,
+        payoutChannel: t.payoutRecord?.channel ?? null,
+        payoutStatus: t.payoutRecord?.status ?? null,
         booking: t.booking
           ? {
               id: t.booking.id,
@@ -262,6 +288,7 @@ export async function getCapsterWalletData(userId: string): Promise<{
       metrics: {
         weekEarnings: 0,
         totalPaid: 0,
+        escrowedAmount: 0,
         pendingPayment: 0,
       },
       transactions: [],

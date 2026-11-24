@@ -54,7 +54,8 @@ export async function clearTestDatabase() {
   await testPrisma.$transaction(async (tx) => {
     await tx.$executeRawUnsafe(`SET LOCAL session_replication_role = 'replica';`);
     await tx.$executeRawUnsafe(`
-      TRUNCATE TABLE "AuditLog", "Report", "Notification", "PushSubscription", "Review", "Transaction",
+      TRUNCATE TABLE "AuditLog", "Report", "Notification", "PushSubscription", "WebhookEventLog",
+      "PayoutRecord", "PaymentOrder", "Review", "Transaction",
       "Media", "ShiftTemplate", "Booking", "Shift", "BarberProfile", "CapsterProfile", "Session", "Account", "User" CASCADE;
     `);
   });

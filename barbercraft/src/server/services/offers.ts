@@ -3,6 +3,7 @@ import { DomainError } from "../errors";
 import { assertBookingTransition } from "../lifecycle";
 import { createNotification } from "./notifications";
 import { recalculateCapsterReliability } from "./reliability";
+import { isEscrowEnabled } from "./payments";
 import {
   checkCapsterAvailabilityForDate,
   type CapsterUnavailableReason,
@@ -207,8 +208,10 @@ export async function respondToShiftOffer(params: {
   capsterProfileId: string;
   bookingId: string;
   action: "ACCEPT" | "REJECT";
+  requireEscrow?: boolean;
 }) {
   const now = new Date();
+  const useEscrow = isEscrowEnabled(params.requireEscrow);
 
   return prisma.$transaction(async (tx) => {
     const booking = await tx.booking.findUnique({
@@ -239,7 +242,7 @@ export async function respondToShiftOffer(params: {
       include: {
         shop: { select: { userId: true, shopName: true } },
         bookings: {
-          where: { status: { in: ["ACCEPTED", "PENDING", "INVITED"] } },
+          where: { status: { in: ["ACCEPTED", "AWAITING_PAYMENT", "PENDING", "INVITED"] } },
           include: {
             capster: { select: { userId: true } },
           },
@@ -280,16 +283,18 @@ export async function respondToShiftOffer(params: {
       throw new DomainError("INVALID_STATUS", "Waktu mulai shift sudah lewat.");
     }
 
-    const acceptedCount = shift.bookings.filter((b) => b.status === "ACCEPTED").length;
-    if (acceptedCount >= shift.capsterCount) {
+    const reservedCount = shift.bookings.filter(
+      (b) => b.status === "ACCEPTED" || b.status === "AWAITING_PAYMENT"
+    ).length;
+    if (reservedCount >= shift.capsterCount) {
       throw new DomainError("QUOTA_FULL", "Kuota kursi shift sudah penuh.");
     }
 
-    // Anti-bentrok jadwal dengan booking ACCEPTED lain milik capster
+    // Anti-bentrok jadwal dengan booking ACCEPTED / AWAITING_PAYMENT lain milik capster
     const conflicting = await tx.booking.findFirst({
       where: {
         capsterId: params.capsterProfileId,
-        status: "ACCEPTED",
+        status: { in: ["ACCEPTED", "AWAITING_PAYMENT"] },
         id: { not: booking.id },
         shift: {
           startAt: { lt: shift.endAt },
@@ -306,13 +311,28 @@ export async function respondToShiftOffer(params: {
       );
     }
 
-    assertBookingTransition(booking.status, "ACCEPTED");
+    const targetStatus = useEscrow ? "AWAITING_PAYMENT" : "ACCEPTED";
+    assertBookingTransition(booking.status, targetStatus);
     const updated = await tx.booking.update({
       where: { id: booking.id },
-      data: { status: "ACCEPTED", respondedAt: now },
+      data: { status: targetStatus, respondedAt: now },
     });
 
     await recalculateCapsterReliability(params.capsterProfileId, tx);
+
+    if (useEscrow) {
+      await createNotification(tx, {
+        userId: shift.shop.userId,
+        type: "PAYMENT_REQUIRED",
+        data: {
+          shiftId: shift.id,
+          bookingId: booking.id,
+          shiftTitle: shift.title,
+          actorName: booking.capster.user.name,
+        },
+      });
+      return updated;
+    }
 
     await createNotification(tx, {
       userId: shift.shop.userId,
@@ -326,7 +346,7 @@ export async function respondToShiftOffer(params: {
     });
 
     // Jika kuota penuh setelah diterima, ubah shift -> BOOKED dan batalkan sisa PENDING/INVITED
-    if (acceptedCount + 1 >= shift.capsterCount) {
+    if (reservedCount + 1 >= shift.capsterCount) {
       await tx.shift.update({
         where: { id: shift.id },
         data: { status: "BOOKED" },

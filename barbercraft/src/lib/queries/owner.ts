@@ -113,7 +113,15 @@ export async function getOwnerAllShifts(shopId: string): Promise<ShiftWithBookin
 
 export type ApplicantItem = {
   id: string; // bookingId
-  status: "INVITED" | "PENDING" | "ACCEPTED" | "REJECTED" | "CANCELLED" | "COMPLETED" | "NO_SHOW";
+  status:
+    | "INVITED"
+    | "PENDING"
+    | "AWAITING_PAYMENT"
+    | "ACCEPTED"
+    | "REJECTED"
+    | "CANCELLED"
+    | "COMPLETED"
+    | "NO_SHOW";
   appliedAt: Date;
   cancelReason?: string | null;
   cancelledAt?: Date | null;
@@ -121,7 +129,7 @@ export type ApplicantItem = {
   transaction?: {
     id: string;
     amount: number;
-    status: "PENDING" | "COMPLETED" | "FAILED";
+    status: "PENDING" | "ESCROWED" | "COMPLETED" | "FAILED";
     paidAt: Date | null;
   } | null;
   capster: {
@@ -175,7 +183,9 @@ export async function getOwnerApplicantCounts(shopId: string): Promise<Applicant
     };
 
     for (const item of grouped) {
-      if (item.status === "PENDING") counts.pending = item._count.id;
+      if (item.status === "PENDING" || item.status === "AWAITING_PAYMENT") {
+        counts.pending += item._count.id;
+      }
       if (item.status === "ACCEPTED") counts.accepted = item._count.id;
       if (item.status === "REJECTED") counts.rejected = item._count.id;
       if (item.status === "CANCELLED") counts.cancelled = item._count.id;

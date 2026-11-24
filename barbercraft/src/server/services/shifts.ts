@@ -18,6 +18,7 @@ import {
 } from "./notifications";
 import { recordEarning } from "./wallet";
 import { recalculateCapsterReliability } from "./reliability";
+import { expireOverduePaymentOrders } from "./payments";
 
 export type PrismaTransaction = Prisma.TransactionClient;
 
@@ -591,7 +592,10 @@ export async function deleteShift(
 export async function expireUnfilledShifts() {
   const now = new Date();
 
-  // 0. Batalkan tawaran INVITED pada shift yang startAt sudah lewat
+  // 0a. Batalkan booking AWAITING_PAYMENT yang melewati batas bayar 2 jam & buka kembali kuota shift
+  const expiredPayments = await expireOverduePaymentOrders(now);
+
+  // 0b. Batalkan tawaran INVITED pada shift yang startAt sudah lewat
   await prisma.booking.updateMany({
     where: {
       status: "INVITED",
@@ -721,7 +725,12 @@ export async function expireUnfilledShifts() {
   // Bersihkan notifikasi > 90 hari saat cron expire berjalan
   await cleanupOldNotifications(500);
 
-  return { expiredCount: expiredShiftIds.length, expiredShiftIds };
+  return {
+    expiredCount: expiredShiftIds.length,
+    expiredShiftIds,
+    expiredPaymentCount: expiredPayments.expiredPaymentCount,
+    expiredBookingIds: expiredPayments.expiredBookingIds,
+  };
 }
 
 

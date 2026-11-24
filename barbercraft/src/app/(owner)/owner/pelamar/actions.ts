@@ -7,11 +7,13 @@ import { acceptApplicant, rejectApplicant, cancelBookingByOwner, completeBooking
 import { markEarningPaid } from "@/server/services/wallet";
 import type { ActionResult } from "@/server/types";
 
-export async function acceptApplicantAction(bookingId: string): Promise<ActionResult> {
+export async function acceptApplicantAction(
+  bookingId: string
+): Promise<ActionResult<{ bookingId: string; status: string }>> {
   return runAction(async () => {
     const { profile } = await requireOwner();
 
-    await acceptApplicant({
+    const res = await acceptApplicant({
       bookingId,
       shopId: profile.id,
     });
@@ -21,6 +23,8 @@ export async function acceptApplicantAction(bookingId: string): Promise<ActionRe
     revalidatePath("/owner/shift");
     revalidatePath("/capster");
     revalidatePath("/capster/lamaran");
+
+    return { bookingId: res.id, status: res.status };
   });
 }
 

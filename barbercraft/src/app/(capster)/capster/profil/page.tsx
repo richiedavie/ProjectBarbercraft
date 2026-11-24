@@ -2,10 +2,12 @@ import { getCurrentUser } from "@/lib/auth";
 import { CapsterProfileForm } from "@/components/forms/CapsterProfileForm";
 import { VisibilityToggleCard } from "@/components/capster/VisibilityToggleCard";
 import { AvailabilityScheduleCard } from "@/components/capster/AvailabilityScheduleCard";
+import { PayoutAccountCard } from "@/components/capster/PayoutAccountCard";
 import { MediaUploader } from "@/components/shared/MediaUploader";
 import { PushNotificationToggle } from "@/components/shared/PushNotificationToggle";
 import { ReceivedReviewsSection } from "@/components/shared/ReceivedReviewsSection";
 import { NEW_PARTNER_MIN_HISTORY } from "@/lib/matchmaking";
+import { maskPayoutPhone } from "@/server/crypto";
 import { getCapsterProfileSummary } from "@/lib/queries/capster";
 import { getReceivedReviewsWithReportStatus } from "@/lib/queries/reviews";
 import { listUserActiveMedia } from "@/server/services/media";
@@ -82,6 +84,15 @@ export default async function CapsterProfilePage() {
         <>
           <VisibilityToggleCard initialVisible={user.capsterProfile.isProfileVisible} />
           <PushNotificationToggle />
+          <PayoutAccountCard
+            initialChannel={user.capsterProfile.payoutChannel ?? null}
+            initialAccountName={user.capsterProfile.payoutAccountName ?? null}
+            initialMaskedPhone={
+              user.capsterProfile.payoutPhoneLast4
+                ? maskPayoutPhone("", user.capsterProfile.payoutPhoneLast4)
+                : null
+            }
+          />
           <AvailabilityScheduleCard
             initialAvailableDays={user.capsterProfile.availableDays ?? [0, 1, 2, 3, 4, 5, 6]}
             initialBlackoutDates={user.capsterProfile.blackoutDates ?? []}

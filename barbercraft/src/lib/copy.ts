@@ -516,5 +516,66 @@ export const copy = {
     bestMatchLabel: "Paling Cocok",
     matchScoreBadge: (score: number) => `Cocok ${Math.round(score)}%`,
   },
+  escrow: {
+    paymentPageTitle: "Pembayaran Escrow Shift",
+    paymentPageSubtitle:
+      "Dana ditahan aman di sistem escrow BarberCraft hingga shift selesai dan melewati masa sanggah 2 jam.",
+    selectMethodTitle: "Pilih Metode Pembayaran",
+    allowedChannelsHint: "Metode yang didukung khusus QRIS, DANA, dan GoPay.",
+    shiftAmountLabel: "Tarif Shift Capster",
+    platformFeeLabel: "Biaya Layanan Platform (5%)",
+    totalAmountLabel: "Total Pembayaran",
+    expiresAtLabel: "Batas Waktu Bayar",
+    createOrderBtn: "Buat Tagihan Pembayaran",
+    creatingOrderBtn: "Memproses Tagihan...",
+    qrisInstructions:
+      "Pindai kode QRIS di bawah menggunakan aplikasi e-wallet atau mobile banking Anda.",
+    ewalletInstructions: (channel: string) =>
+      `Lanjutkan pembayaran melalui tautan resmi ${channel} sebelum batas waktu berakhir.`,
+    openCheckoutBtn: (channel: string) => `Bayar via ${channel}`,
+    sandboxSimulateBtn: "Simulasi Pembayaran Lunas (Sandbox)",
+    sandboxSimulatingBtn: "Memverifikasi Webhook Sandbox...",
+    paidBannerTitle: "Pembayaran Escrow Berhasil",
+    paidBannerDesc:
+      "Dana telah diamankan di escrow, status booking kini Diterima (ACCEPTED), dan kontak WhatsApp sudah terbuka.",
+    expiredBannerTitle: "Tagihan Kedaluwarsa",
+    expiredBannerDesc:
+      "Batas waktu pembayaran 2 jam telah terlewat. Kursi shift dibuka kembali untuk pelamar lain.",
+    awaitingPaymentOwnerBadge: "Menunggu Pembayaran Escrow",
+    payNowBtn: "Bayar Escrow",
+    awaitingPaymentCapsterBadge: "Menunggu Pembayaran Owner",
+    payoutCardTitle: "Akun Pencairan Dana (DANA / GoPay)",
+    payoutCardHint:
+      "Atur akun e-wallet DANA atau GoPay untuk pencairan otomatis 2 jam setelah shift selesai tanpa sengketa. Nomor HP Anda dienkripsi di server.",
+    payoutChannelLabel: "Kanal Pencairan",
+    payoutAccountNameLabel: "Nama Pemilik Akun",
+    payoutAccountNamePlaceholder: "Sesuai nama terdaftar di DANA / GoPay",
+    payoutPhoneLabel: "Nomor HP Terdaftar",
+    payoutPhonePlaceholder: "Contoh: 081234567890",
+    payoutSaveBtn: "Simpan Akun Pencairan",
+    payoutSavingBtn: "Menyimpan...",
+    payoutSavedMsg: "Akun pencairan DANA/GoPay berhasil disimpan secara terenkripsi.",
+    payoutCurrentLabel: "Akun aktif saat ini",
+    walletEscrowedCard: "Saldo Tertahan (Escrow)",
+    walletEscrowedHelper: "Cair otomatis 2 jam pasca-shift selesai",
+    walletStatusEscrowed: "Tertahan di Escrow",
+    walletPayoutMissingHint:
+      "Lengkapi akun DANA atau GoPay di halaman Profil agar dana escrow dapat cair otomatis.",
+    notifPaymentRequiredTitle: "Selesaikan Pembayaran Escrow",
+    notifPaymentRequiredMsg: (shiftTitle: string, actorName: string) =>
+      `Booking bersama ${actorName} untuk shift ${shiftTitle} menunggu pembayaran escrow (batas 2 jam).`,
+    notifPaymentConfirmedTitle: "Pembayaran Escrow Diterima",
+    notifPaymentConfirmedMsg: (shiftTitle: string, amountFormatted: string) =>
+      `Pembayaran escrow sebesar ${amountFormatted} untuk shift ${shiftTitle} telah dikonfirmasi. Kontak WhatsApp kini aktif.`,
+    notifPaymentExpiredTitle: "Tagihan Pembayaran Kedaluwarsa",
+    notifPaymentExpiredMsg: (shiftTitle: string) =>
+      `Batas waktu pembayaran 2 jam untuk shift ${shiftTitle} berakhir. Kursi shift dibuka kembali.`,
+    notifPayoutSucceededTitle: "Dana Shift Cair Otomatis",
+    notifPayoutSucceededMsg: (shiftTitle: string, amountFormatted: string) =>
+      `Pendapatan sebesar ${amountFormatted} dari shift ${shiftTitle} telah dicairkan ke akun e-wallet Anda.`,
+    notifPayoutHeldTitle: "Pencairan Ditahan Sementara",
+    notifPayoutHeldMsg: (shiftTitle: string) =>
+      `Pencairan dana untuk shift ${shiftTitle} ditahan sementara karena terdapat laporan sengketa aktif.`,
+  },
 } as const;
 

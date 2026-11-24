@@ -4,7 +4,7 @@
 
 ---
 
-## Phase yang Sudah Selesai (Phase 1–21)
+## Phase yang Sudah Selesai (Phase 1–22)
 
 - **Phase 1–8:** Fondasi Next.js + Prisma + PostgreSQL, autentikasi Better Auth & peran (Owner/Capster/Admin), profil barbershop & capster, buat/lamar shift, terima/tolak pelamar, dan sistem desain UI datar (`#FFF9F0`, `#FFFFFF`, `#E6DFD3`, `#1B1B1B`, `#F26B21`, `#0F5C3A`, `#C0392B`, tanpa shadow/gradient/emoji, teks terpusat di `src/lib/copy.ts`).
 - **Phase 9:** *State machine* shift & booking, validasi kuota & jadwal bentrok, pembatalan, serta cron *expire* & *auto-complete*.
@@ -21,12 +21,13 @@
 - **Phase 19:** Verifikasi kehadiran shift (*Geo-Check-In* <= 150m tanpa simpan koordinat & PIN gerai 4 digit anti brute-force 5x), jendela H-30 menit s.d. `endAt`, integrasi cron `complete-shifts` (`SHIFT_CHECKIN_MISSING`), serta bukti kehadiran & `ADMIN_OVERRIDE` pada sengketa Admin.
 - **Phase 20:** Kalender ketersediaan rutin (`availableDays`) & tanggal libur khusus (`blackoutDates` WIB) Capster, badge ketersediaan direktori & peringatan jadwal tawaran langsung, serta mode buat *bulk shift* multi-tanggal (2–14 tanggal atomik WIB) & CRUD `ShiftTemplate` terisolasi per barbershop.
 - **Phase 21:** Skor keandalan deterministik (`recalculateCapsterReliability`, perlindungan *Mitra Baru* `< 3` shift, penalti `NO_SHOW` & batal mendadak `< 6` jam, bonus selesai & respons cepat `<= 60` menit) serta *Smart Matchmaking* ("Paling Cocok" 40% skill, 35% keandalan/rating, 25% jarak Haversine) pada feed Capster dan direktori Owner.
+- **Phase 22:** Sistem Pembayaran Escrow & Auto-Payout (khusus QRIS, DANA, GoPay): model `PaymentOrder`, `PayoutRecord`, `WebhookEventLog`, `PaymentDriver` (`MockSandboxPaymentDriver` & `XenditPaymentDriver`), enkripsi AES-256-GCM nomor e-wallet Capster, webhook terverifikasi idempotent (`/api/webhooks/payment`), kedaluwarsa tagihan 2 jam pada cron `expire-shifts`, cron auto-payout (`/api/cron/process-payouts`) dengan masa sanggah 2 jam & *dispute freeze*, halaman `/owner/pembayaran/[bookingId]`, kartu akun pencairan DANA/GoPay, dan saldo tertahan Escrow di `/capster/dompet`.
 
 ---
 
 ## Urutan Eksekusi Berikutnya
 
-`22` → `23`
+`23`
 
 ---
 

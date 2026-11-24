@@ -15,7 +15,9 @@ interface OwnerApplicantListProps {
 export function OwnerApplicantList({ applicants, counts }: OwnerApplicantListProps) {
   const [activeTab, setActiveTab] = React.useState<"pending" | "accepted" | "rejected" | "cancelled">("pending");
 
-  const pendingList = applicants.filter((a) => a.status === "PENDING");
+  const pendingList = applicants.filter(
+    (a) => a.status === "PENDING" || a.status === "AWAITING_PAYMENT"
+  );
   const acceptedList = applicants.filter((a) => a.status === "ACCEPTED");
   const rejectedList = applicants.filter((a) => a.status === "REJECTED");
   const cancelledList = applicants.filter((a) => a.status === "CANCELLED");

@@ -249,6 +249,45 @@ export function renderNotificationContent(
         ),
         link: "/owner/shift",
       };
+    case "PAYMENT_REQUIRED":
+      return {
+        title: copy.escrow.notifPaymentRequiredTitle,
+        message: copy.escrow.notifPaymentRequiredMsg(
+          data.shiftTitle ?? "",
+          data.actorName ?? "Capster"
+        ),
+        link: data.bookingId ? `/owner/pembayaran/${data.bookingId}` : "/owner/pelamar",
+      };
+    case "PAYMENT_CONFIRMED":
+      return {
+        title: copy.escrow.notifPaymentConfirmedTitle,
+        message: copy.escrow.notifPaymentConfirmedMsg(
+          data.shiftTitle ?? "",
+          data.amount ? formatRupiah(data.amount) : ""
+        ),
+        link: userRole === "OWNER" ? "/owner/shift" : "/capster/lamaran",
+      };
+    case "PAYMENT_EXPIRED":
+      return {
+        title: copy.escrow.notifPaymentExpiredTitle,
+        message: copy.escrow.notifPaymentExpiredMsg(data.shiftTitle ?? ""),
+        link: "/owner/shift",
+      };
+    case "PAYOUT_SUCCEEDED":
+      return {
+        title: copy.escrow.notifPayoutSucceededTitle,
+        message: copy.escrow.notifPayoutSucceededMsg(
+          data.shiftTitle ?? "",
+          data.amount ? formatRupiah(data.amount) : ""
+        ),
+        link: "/capster/dompet",
+      };
+    case "PAYOUT_HELD":
+      return {
+        title: copy.escrow.notifPayoutHeldTitle,
+        message: copy.escrow.notifPayoutHeldMsg(data.shiftTitle ?? ""),
+        link: "/capster/dompet",
+      };
     default:
       return {
         title: "Pemberitahuan",

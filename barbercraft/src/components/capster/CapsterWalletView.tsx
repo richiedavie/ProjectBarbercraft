@@ -14,9 +14,18 @@ import type { WalletMetrics, WalletTransactionItem } from "@/lib/queries/capster
 interface CapsterWalletViewProps {
   metrics: WalletMetrics;
   transactions: WalletTransactionItem[];
+  payoutSummary?: {
+    channel: "DANA" | "GOPAY";
+    accountName: string;
+    maskedPhone: string;
+  } | null;
 }
 
-export function CapsterWalletView({ metrics, transactions }: CapsterWalletViewProps) {
+export function CapsterWalletView({
+  metrics,
+  transactions,
+  payoutSummary = null,
+}: CapsterWalletViewProps) {
   const [nowTimestamp] = React.useState(() => Date.now());
   const [reportModalData, setReportModalData] = React.useState<{
     isOpen: boolean;
@@ -45,16 +54,26 @@ export function CapsterWalletView({ metrics, transactions }: CapsterWalletViewPr
         </Link>
       </div>
 
-      {/* Banner Edukasi */}
-      <div className="p-4 rounded-[10px] bg-[#FFF9F0] border border-[#E6DFD3] flex items-start gap-3">
-        <Info className="w-5 h-5 text-[#1B1B1B] shrink-0 mt-0.5" />
-        <p className="text-xs sm:text-sm text-[#5C5C5C] leading-relaxed">
-          {copy.capsterWallet.banner}
-        </p>
+      {/* Banner Akun Pencairan / Edukasi */}
+      <div className="p-4 rounded-[10px] bg-[#FFF9F0] border border-[#E6DFD3] flex items-start justify-between gap-3 flex-wrap">
+        <div className="flex items-start gap-3">
+          <Info className="w-5 h-5 text-[#1B1B1B] shrink-0 mt-0.5" />
+          <p className="text-xs sm:text-sm text-[#5C5C5C] leading-relaxed">
+            {payoutSummary
+              ? `Akun pencairan otomatis aktif: ${payoutSummary.channel} • ${payoutSummary.accountName} (${payoutSummary.maskedPhone}). Dana escrow cair otomatis 2 jam setelah shift selesai tanpa sengketa.`
+              : copy.escrow.walletPayoutMissingHint}
+          </p>
+        </div>
+        <Link
+          href="/capster/profil"
+          className="px-3 py-1.5 rounded-[8px] border border-[#E6DFD3] bg-white text-xs font-bold text-[#1B1B1B] hover:border-[#1B1B1B] shrink-0"
+        >
+          {payoutSummary ? "Ubah Akun Pencairan" : "Atur DANA / GoPay"}
+        </Link>
       </div>
 
-      {/* 3 Kartu Metrik */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      {/* 4 Kartu Metrik (termasuk Saldo Tertahan Escrow) */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <StatCard
           title={copy.capsterWallet.weekEarnings}
           value={formatRupiah(metrics.weekEarnings)}
@@ -63,9 +82,16 @@ export function CapsterWalletView({ metrics, transactions }: CapsterWalletViewPr
         />
 
         <StatCard
+          title={copy.escrow.walletEscrowedCard}
+          value={formatRupiah(metrics.escrowedAmount)}
+          helper={copy.escrow.walletEscrowedHelper}
+          icon={<Clock className="w-5 h-5 text-[#F26B21]" />}
+        />
+
+        <StatCard
           title={copy.capsterWallet.totalPaid}
           value={formatRupiah(metrics.totalPaid)}
-          helper="Total yang telah ditandai lunas"
+          helper="Total yang telah cair / lunas"
           icon={<CheckCircle2 className="w-5 h-5 text-[#0F5C3A]" />}
         />
 
@@ -142,7 +168,13 @@ export function CapsterWalletView({ metrics, transactions }: CapsterWalletViewPr
                       <ReportStatusBadge status={tx.latestReportStatus} />
                       {isPaid ? (
                         <span className="text-[#0F5C3A]">
-                          {copy.capsterWallet.statusPaid}
+                          {tx.payoutChannel
+                            ? `Cair via ${tx.payoutChannel}`
+                            : copy.capsterWallet.statusPaid}
+                        </span>
+                      ) : tx.status === "ESCROWED" ? (
+                        <span className="px-2 py-0.5 rounded-[6px] border border-[#F26B21] bg-[#FFF9F0] text-[#F26B21]">
+                          {copy.escrow.walletStatusEscrowed}
                         </span>
                       ) : (
                         <>

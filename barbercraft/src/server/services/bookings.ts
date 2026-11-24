@@ -6,6 +6,7 @@ import { assertBookingTransition } from "../lifecycle";
 import { createNotification } from "./notifications";
 import { recordEarning } from "./wallet";
 import { recalculateCapsterReliability } from "./reliability";
+import { isEscrowEnabled } from "./payments";
 
 export type PrismaTransaction = Prisma.TransactionClient;
 
@@ -415,6 +416,7 @@ export async function cancelBookingByOwner(
 export interface ManageApplicantParams {
   bookingId: string;
   shopId: string;
+  requireEscrow?: boolean;
 }
 
 export async function acceptApplicant(
@@ -423,12 +425,22 @@ export async function acceptApplicant(
 ) {
   const execute = async (client: PrismaTransaction) => {
     const { bookingId, shopId } = params;
+    const useEscrow = isEscrowEnabled(params.requireEscrow);
+    const targetStatus = useEscrow ? "AWAITING_PAYMENT" : "ACCEPTED";
 
     const booking = await client.booking.findUnique({
       where: { id: bookingId },
       include: {
-        shift: true,
-        capster: { select: { userId: true } },
+        shift: {
+          include: {
+            shop: { select: { userId: true } },
+          },
+        },
+        capster: {
+          include: {
+            user: { select: { id: true, name: true } },
+          },
+        },
       },
     });
 
@@ -436,7 +448,7 @@ export async function acceptApplicant(
       throw new DomainError("NOT_FOUND", "Lamaran tidak ditemukan.");
     }
 
-    assertBookingTransition(booking.status, "ACCEPTED");
+    assertBookingTransition(booking.status, targetStatus);
 
     // Row-locking pada Shift
     const lockedShifts = await client.$queryRaw<{ id: string }[]>`
@@ -468,14 +480,14 @@ export async function acceptApplicant(
       throw new DomainError("SHIFT_ENDED", "Shift sudah lewat dan tidak dapat menerima pelamar lagi.");
     }
 
-    const acceptedCount = await client.booking.count({
+    const reservedCount = await client.booking.count({
       where: {
         shiftId: lockedShift.id,
-        status: "ACCEPTED",
+        status: { in: ["ACCEPTED", "AWAITING_PAYMENT"] },
       },
     });
 
-    if (acceptedCount >= lockedShift.capsterCount) {
+    if (reservedCount >= lockedShift.capsterCount) {
       await syncShiftStatus(client, lockedShift.id);
       throw new DomainError("QUOTA_FULL", "Kuota shift sudah penuh.");
     }
@@ -483,7 +495,7 @@ export async function acceptApplicant(
     const overlappingBookings = await client.booking.findFirst({
       where: {
         capsterId: booking.capsterId,
-        status: "ACCEPTED",
+        status: { in: ["ACCEPTED", "AWAITING_PAYMENT"] },
         shift: {
           startAt: { lt: lockedShift.endAt },
           endAt: { gt: lockedShift.startAt },
@@ -501,7 +513,7 @@ export async function acceptApplicant(
         status: "PENDING",
       },
       data: {
-        status: "ACCEPTED",
+        status: targetStatus,
       },
     });
 
@@ -509,21 +521,34 @@ export async function acceptApplicant(
       throw new DomainError("ALREADY_PROCESSED", "Lamaran sudah diproses atau statusnya telah berubah.");
     }
 
-    // Notifikasi untuk Capster bahwa lamaran diterima
-    await createNotification(client, {
-      userId: booking.capster.userId,
-      type: "APPLICANT_ACCEPTED",
-      data: {
-        shiftTitle: lockedShift.title,
-        shiftId: lockedShift.id,
-        bookingId,
-      },
-    });
+    if (useEscrow) {
+      await createNotification(client, {
+        userId: booking.shift.shop.userId,
+        type: "PAYMENT_REQUIRED",
+        data: {
+          shiftTitle: lockedShift.title,
+          actorName: booking.capster.user.name,
+          shiftId: lockedShift.id,
+          bookingId,
+        },
+      });
+    } else {
+      // Notifikasi untuk Capster bahwa lamaran diterima
+      await createNotification(client, {
+        userId: booking.capster.userId,
+        type: "APPLICANT_ACCEPTED",
+        data: {
+          shiftTitle: lockedShift.title,
+          shiftId: lockedShift.id,
+          bookingId,
+        },
+      });
+    }
 
     await syncShiftStatus(client, lockedShift.id);
     await recalculateCapsterReliability(booking.capsterId, client);
 
-    return { id: bookingId };
+    return { id: bookingId, status: targetStatus };
   };
 
   if (tx) {
