@@ -39,7 +39,14 @@ export const barberProfileSchema = z.object({
   closeTime: z.string().regex(/^([01]\d|2[0-3])[:.][0-5]\d$/, "Format jam tutup JJ.MM (contoh: 21.00)").optional().or(z.literal("")),
   openDays: z.array(z.number()).default([1, 2, 3, 4, 5, 6, 7]),
   sop: z.string().max(1000, "SOP maksimal 1000 karakter").optional(),
-});
+  latitude: z.number().min(-90, "Latitude tidak valid").max(90, "Latitude tidak valid").nullable().optional(),
+  longitude: z.number().min(-180, "Longitude tidak valid").max(180, "Longitude tidak valid").nullable().optional(),
+}).refine(
+  (data) =>
+    (data.latitude == null && data.longitude == null) ||
+    (data.latitude != null && data.longitude != null),
+  { message: "Latitude dan longitude harus diisi berpasangan", path: ["latitude"] }
+);
 
 export type BarberProfileInput = z.infer<typeof barberProfileSchema>;
 

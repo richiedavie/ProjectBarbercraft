@@ -11,6 +11,7 @@ import {
   unhideReview,
 } from "@/server/services/admin";
 import { updateReportStatus } from "@/server/services/reports";
+import { adminRemoveMedia } from "@/server/services/media";
 import type { ActionResult } from "@/server/types";
 
 /**
@@ -138,6 +139,25 @@ export async function unhideReviewAction(params: {
     });
 
     revalidatePath("/admin/ulasan");
+    revalidatePath("/admin");
+    return { success: true };
+  });
+}
+
+/**
+ * Admin Action: Menghapus media (moderasi) dengan alasan wajib + audit log
+ */
+export async function removeMediaAction(params: {
+  mediaId: string;
+  reason: string;
+}): Promise<ActionResult<{ success: boolean }>> {
+  return runAction(async () => {
+    const admin = await requireAdmin();
+
+    await adminRemoveMedia(admin.id, params.mediaId, params.reason);
+
+    revalidatePath("/admin/media");
+    revalidatePath("/admin/audit");
     revalidatePath("/admin");
     return { success: true };
   });

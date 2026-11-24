@@ -150,13 +150,21 @@ export function renderNotificationContent(
     case "REVIEW_HIDDEN":
       return {
         title: "Ulasan Dimoderasi",
-        message: `Ulasan pada shift ${data.shiftTitle} telah disembunyikan oleh admin karena tidak sesuai pedoman.`,
+        message: `Ulasan pada shift ${data.shiftTitle ?? ""} telah disembunyikan oleh admin karena tidak sesuai pedoman.`,
+        link: userRole === "OWNER" ? "/owner/barbershop" : "/capster/profil",
+      };
+    case "MEDIA_REMOVED":
+      return {
+        title: "Media Dihapus Admin",
+        message: data.reason
+          ? `Media${data.mediaLabel ? ` (${data.mediaLabel})` : ""} Anda dihapus oleh admin: ${data.reason}`
+          : `Media${data.mediaLabel ? ` (${data.mediaLabel})` : ""} Anda telah dihapus oleh admin karena melanggar pedoman.`,
         link: userRole === "OWNER" ? "/owner/barbershop" : "/capster/profil",
       };
     default:
       return {
         title: "Pemberitahuan",
-        message: `Pembaruan pada shift ${data.shiftTitle}.`,
+        message: `Pembaruan pada shift ${data.shiftTitle ?? ""}.`,
         link: "/",
       };
   }

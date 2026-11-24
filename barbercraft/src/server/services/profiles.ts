@@ -32,6 +32,8 @@ export async function updateBarberProfile(
       closeTime: data.closeTime || null,
       openDays: data.openDays,
       sop: data.sop || null,
+      latitude: data.latitude ?? null,
+      longitude: data.longitude ?? null,
     },
     update: {
       shopName: data.shopName,
@@ -43,6 +45,8 @@ export async function updateBarberProfile(
       closeTime: data.closeTime || null,
       openDays: data.openDays,
       sop: data.sop || null,
+      latitude: data.latitude ?? null,
+      longitude: data.longitude ?? null,
     },
   });
 }
@@ -112,6 +116,7 @@ export interface CapsterPublicProfileDTO {
   experienceYears: number | null;
   skills: string[];
   certificates: string[];
+  portfolioUrls: string[];
   isProfileVisible: boolean;
   whatsapp: string | null;
   averageRating: number | null;
@@ -135,11 +140,14 @@ export interface BarbershopPublicProfileDTO {
   shopName: string;
   address: string;
   city: string;
+  latitude: number | null;
+  longitude: number | null;
   chairCount: number;
   openTime: string | null;
   closeTime: string | null;
   openDays: number[];
   sop: string | null;
+  shopPhotoUrls: string[];
   whatsapp: string | null;
   averageRating: number | null;
   totalReviews: number;
@@ -212,6 +220,7 @@ export async function getCapsterPublicProfile(
       userId: true,
       experienceYears: true,
       skills: true,
+      portfolio: true,
       certificates: true,
       isProfileVisible: true,
       whatsapp: true,
@@ -267,7 +276,7 @@ export async function getCapsterPublicProfile(
   }
 
   // Kehadiran & jumlah shift selesai (NO_SHOW yang dibalik ke COMPLETED sudah berstatus COMPLETED)
-  const [completedCount, noShowCount, ratingSummary, rawReviews] = await Promise.all([
+  const [completedCount, noShowCount, ratingSummary, rawReviews, userMedia] = await Promise.all([
     client.booking.count({
       where: { capsterId: capsterProfileId, status: "COMPLETED" },
     }),
@@ -300,7 +309,29 @@ export async function getCapsterPublicProfile(
       orderBy: { createdAt: "desc" },
       take: 10,
     }),
+    client.media.findMany({
+      where: {
+        ownerUserId: capster.userId,
+        removedAt: null,
+        kind: { in: ["PORTFOLIO", "CERTIFICATE"] },
+      },
+      orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
+      select: { id: true, kind: true, label: true },
+    }),
   ]);
+
+  const portfolioMediaUrls = userMedia
+    .filter((m) => m.kind === "PORTFOLIO")
+    .map((m) => `/api/media/${m.id}`);
+  const mergedPortfolioUrls = Array.from(
+    new Set([...portfolioMediaUrls, ...(capster.portfolio ?? [])])
+  );
+  const certificateMediaLabels = userMedia
+    .filter((m) => m.kind === "CERTIFICATE" && m.label)
+    .map((m) => m.label as string);
+  const mergedCertificates = Array.from(
+    new Set([...(capster.certificates ?? []), ...certificateMediaLabels])
+  );
 
   const totalAttendanceEvents = completedCount + noShowCount;
   const attendanceRate =
@@ -312,7 +343,8 @@ export async function getCapsterPublicProfile(
     avatarUrl: capster.user.avatarUrl,
     experienceYears: capster.experienceYears,
     skills: capster.skills,
-    certificates: capster.certificates,
+    certificates: mergedCertificates,
+    portfolioUrls: mergedPortfolioUrls,
     isProfileVisible: capster.isProfileVisible,
     whatsapp,
     averageRating: ratingSummary.averageRating,
@@ -352,6 +384,8 @@ export async function getBarbershopPublicProfile(
       shopName: true,
       address: true,
       city: true,
+      latitude: true,
+      longitude: true,
       chairCount: true,
       openTime: true,
       closeTime: true,
@@ -387,7 +421,7 @@ export async function getBarbershopPublicProfile(
     }
   }
 
-  const [completedShiftsCount, ratingSummary, rawReviews] = await Promise.all([
+  const [completedShiftsCount, ratingSummary, rawReviews, shopMedia] = await Promise.all([
     client.booking.count({
       where: { shift: { shopId }, status: "COMPLETED" },
     }),
@@ -410,6 +444,15 @@ export async function getBarbershopPublicProfile(
       orderBy: { createdAt: "desc" },
       take: 10,
     }),
+    client.media.findMany({
+      where: {
+        ownerUserId: shop.userId,
+        removedAt: null,
+        kind: "SHOP_PHOTO",
+      },
+      orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
+      select: { id: true },
+    }),
   ]);
 
   return {
@@ -417,11 +460,14 @@ export async function getBarbershopPublicProfile(
     shopName: shop.shopName,
     address: shop.address,
     city: shop.city,
+    latitude: shop.latitude,
+    longitude: shop.longitude,
     chairCount: shop.chairCount,
     openTime: shop.openTime,
     closeTime: shop.closeTime,
     openDays: shop.openDays,
     sop: shop.sop,
+    shopPhotoUrls: shopMedia.map((m) => `/api/media/${m.id}`),
     whatsapp,
     averageRating: ratingSummary.averageRating,
     totalReviews: ratingSummary.totalReviews,

@@ -6,6 +6,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { getBarbershopPublicProfile } from "@/server/services/profiles";
 import { DomainError } from "@/server/errors";
 import { StarRatingDisplay } from "@/components/shared/StarRating";
+import { LeafletMap } from "@/components/shared/LeafletMap";
 import { formatDateId, formatWhatsAppLink } from "@/lib/format";
 import { copy } from "@/lib/copy";
 
@@ -142,6 +143,45 @@ export default async function CapsterBarbershopDetailPage({ params }: PageProps)
           {shop.sop || copy.publicProfile.barbershopSopEmpty}
         </p>
       </div>
+
+      {/* Foto Barbershop */}
+      {shop.shopPhotoUrls.length > 0 && (
+        <div className="bg-white border border-[#E6DFD3] rounded-[12px] p-6 space-y-3">
+          <h2 className="text-base font-bold text-[#1B1B1B]">
+            {copy.media.shopPhotoTitle}
+          </h2>
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+            {shop.shopPhotoUrls.map((url) => (
+              <div
+                key={url}
+                className="aspect-video rounded-[8px] overflow-hidden border border-[#E6DFD3] bg-[#FFF9F0]"
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={url}
+                  alt={shop.shopName}
+                  className="w-full h-full object-cover"
+                />
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Peta Lokasi Barbershop */}
+      {typeof shop.latitude === "number" && typeof shop.longitude === "number" && (
+        <div className="bg-white border border-[#E6DFD3] rounded-[12px] p-6 space-y-3">
+          <h2 className="text-base font-bold text-[#1B1B1B]">
+            {copy.map.shopMapTitle}
+          </h2>
+          <LeafletMap
+            mode="viewer"
+            latitude={shop.latitude}
+            longitude={shop.longitude}
+            heightClassName="h-56"
+          />
+        </div>
+      )}
 
       {/* 10 Ulasan Terbaru dari Capster */}
       <div className="bg-white border border-[#E6DFD3] rounded-[12px] p-6 space-y-4">

@@ -534,6 +534,7 @@ describe("Phase 13 Automated Tests: Admin, Reports, Review Moderation & Audit Lo
     expect(actionEntries.map(([n]) => n).sort()).toEqual(
       [
         "hideReviewAction",
+        "removeMediaAction",
         "reverseNoShowAction",
         "suspendUserAction",
         "unhideReviewAction",

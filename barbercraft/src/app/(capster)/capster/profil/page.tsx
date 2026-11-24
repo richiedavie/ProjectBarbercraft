@@ -1,9 +1,11 @@
 import { getCurrentUser } from "@/lib/auth";
 import { CapsterProfileForm } from "@/components/forms/CapsterProfileForm";
 import { VisibilityToggleCard } from "@/components/capster/VisibilityToggleCard";
+import { MediaUploader } from "@/components/shared/MediaUploader";
 import { ReceivedReviewsSection } from "@/components/shared/ReceivedReviewsSection";
 import { getCapsterProfileSummary } from "@/lib/queries/capster";
 import { getReceivedReviewsWithReportStatus } from "@/lib/queries/reviews";
+import { listUserActiveMedia } from "@/server/services/media";
 import { copy } from "@/lib/copy";
 import { Star } from "lucide-react";
 
@@ -19,9 +21,16 @@ export default async function CapsterProfilePage() {
     completedShiftsCount = summary.completedShiftsCount;
   }
 
-  const receivedReviews = user
-    ? await getReceivedReviewsWithReportStatus(user.id, "CAPSTER")
-    : [];
+  const [receivedReviews, mediaItems] = user
+    ? await Promise.all([
+        getReceivedReviewsWithReportStatus(user.id, "CAPSTER"),
+        listUserActiveMedia(user.id),
+      ])
+    : [[], []];
+
+  const avatarMedia = mediaItems.filter((m) => m.kind === "AVATAR");
+  const portfolioMedia = mediaItems.filter((m) => m.kind === "PORTFOLIO");
+  const certificateMedia = mediaItems.filter((m) => m.kind === "CERTIFICATE");
 
   const initialData = user?.capsterProfile ?? {
     whatsapp: "",
@@ -50,6 +59,36 @@ export default async function CapsterProfilePage() {
       {/* Toggle Visibilitas Direktori */}
       {user?.capsterProfile && (
         <VisibilityToggleCard initialVisible={user.capsterProfile.isProfileVisible} />
+      )}
+
+      {/* Media: Avatar, Portofolio, dan Sertifikat */}
+      {user && (
+        <div className="space-y-6">
+          <MediaUploader
+            kind="AVATAR"
+            title={copy.media.avatarTitle}
+            hint={copy.media.avatarHint}
+            maxItems={1}
+            initialItems={avatarMedia}
+          />
+          <MediaUploader
+            kind="PORTFOLIO"
+            title={copy.media.portfolioTitle}
+            hint={copy.media.portfolioHint}
+            emptyText={copy.media.portfolioEmpty}
+            maxItems={8}
+            initialItems={portfolioMedia}
+            allowReorder
+          />
+          <MediaUploader
+            kind="CERTIFICATE"
+            title={copy.media.certificateTitle}
+            hint={copy.media.certificateHint}
+            emptyText={copy.media.certificateEmpty}
+            maxItems={5}
+            initialItems={certificateMedia}
+          />
+        </div>
       )}
 
       {/* Main Profile Form */}

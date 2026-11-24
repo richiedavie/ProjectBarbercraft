@@ -5,7 +5,13 @@ import { FilterChip } from "@/components/shared/Chips";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { CapsterShiftCard } from "@/components/capster/CapsterShiftCard";
 import { copy } from "@/lib/copy";
+import { roundCoord3 } from "@/lib/geo";
 import type { AvailableShiftItem } from "@/lib/queries/capster";
+
+type ShiftWithDistance = AvailableShiftItem & {
+  distanceKm?: number;
+  distanceLabel?: string;
+};
 
 interface CapsterFeedListProps {
   initialShifts: AvailableShiftItem[];
@@ -14,12 +20,70 @@ interface CapsterFeedListProps {
 
 type FilterType = "all" | "today" | "tomorrow" | "highestPay" | "nearest";
 
-export function CapsterFeedList({ initialShifts, userCity }: CapsterFeedListProps) {
+export function CapsterFeedList({ initialShifts }: CapsterFeedListProps) {
   const [activeFilter, setActiveFilter] = React.useState<FilterType>("all");
+  const [nearestShifts, setNearestShifts] = React.useState<ShiftWithDistance[] | null>(null);
+  const [loadingNearest, setLoadingNearest] = React.useState(false);
+  const [locationNotice, setLocationNotice] = React.useState<string | null>(null);
 
-  const filteredShifts = React.useMemo(() => {
+  function handleSelectFilter(nextFilter: FilterType) {
+    setLocationNotice(null);
+    if (nextFilter !== "nearest") {
+      setActiveFilter(nextFilter);
+      return;
+    }
+
+    if (!navigator.geolocation) {
+      setLocationNotice(copy.map.locationDeniedError);
+      setActiveFilter("all");
+      return;
+    }
+
+    setLoadingNearest(true);
+    navigator.geolocation.getCurrentPosition(
+      async (pos) => {
+        try {
+          const roundedLat = roundCoord3(pos.coords.latitude);
+          const roundedLng = roundCoord3(pos.coords.longitude);
+
+          const res = await fetch("/api/shifts/nearest", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              latitude: roundedLat,
+              longitude: roundedLng,
+            }),
+          });
+          if (!res.ok) {
+            setLocationNotice(copy.map.nearestError);
+            setActiveFilter("all");
+            return;
+          }
+          const json = await res.json();
+          setNearestShifts(json.shifts ?? []);
+          setActiveFilter("nearest");
+        } catch {
+          setLocationNotice(copy.map.nearestError);
+          setActiveFilter("all");
+        } finally {
+          setLoadingNearest(false);
+        }
+      },
+      () => {
+        setLoadingNearest(false);
+        setLocationNotice(copy.map.locationDeniedError);
+        setActiveFilter("all");
+      },
+      { enableHighAccuracy: false, timeout: 8000 }
+    );
+  }
+
+  const filteredShifts = React.useMemo<ShiftWithDistance[]>(() => {
+    if (activeFilter === "nearest" && nearestShifts !== null) {
+      return nearestShifts;
+    }
+
     const list = [...initialShifts];
-
     const todayStr = new Date().toISOString().split("T")[0];
     const tomorrow = new Date();
     tomorrow.setDate(tomorrow.getDate() + 1);
@@ -32,23 +96,13 @@ export function CapsterFeedList({ initialShifts, userCity }: CapsterFeedListProp
         return list.filter((s) => new Date(s.date).toISOString().split("T")[0] === tomorrowStr);
       case "highestPay":
         return list.sort((a, b) => b.payAmount - a.payAmount);
-      case "nearest":
-        if (userCity) {
-          return list.sort((a, b) => {
-            const aMatch = a.shop.city.toLowerCase().includes(userCity.toLowerCase()) ? 0 : 1;
-            const bMatch = b.shop.city.toLowerCase().includes(userCity.toLowerCase()) ? 0 : 1;
-            return aMatch - bMatch;
-          });
-        }
-        return list;
       default:
         return list;
     }
-  }, [initialShifts, activeFilter, userCity]);
+  }, [initialShifts, activeFilter, nearestShifts]);
 
   return (
     <div className="space-y-6">
-      {/* Page Header */}
       <div>
         <h1 className="text-2xl font-bold text-[#1B1B1B]">{copy.capsterFeed.title}</h1>
         <p className="text-sm text-[#5C5C5C] mt-1">
@@ -56,38 +110,48 @@ export function CapsterFeedList({ initialShifts, userCity }: CapsterFeedListProp
         </p>
       </div>
 
-      {/* Filter Chips Bar */}
       <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
         <FilterChip
           label="Semua Shift"
           active={activeFilter === "all"}
-          onClick={() => setActiveFilter("all")}
+          onClick={() => handleSelectFilter("all")}
         />
         <FilterChip
-          label={copy.capsterFeed.filters.nearest}
+          label={loadingNearest ? copy.map.locatingBtn : copy.capsterFeed.filters.nearest}
           active={activeFilter === "nearest"}
-          onClick={() => setActiveFilter("nearest")}
+          onClick={() => handleSelectFilter("nearest")}
         />
         <FilterChip
           label={copy.capsterFeed.filters.today}
           active={activeFilter === "today"}
-          onClick={() => setActiveFilter("today")}
+          onClick={() => handleSelectFilter("today")}
         />
         <FilterChip
           label={copy.capsterFeed.filters.tomorrow}
           active={activeFilter === "tomorrow"}
-          onClick={() => setActiveFilter("tomorrow")}
+          onClick={() => handleSelectFilter("tomorrow")}
         />
         <FilterChip
           label={copy.capsterFeed.filters.highestPay}
           active={activeFilter === "highestPay"}
-          onClick={() => setActiveFilter("highestPay")}
+          onClick={() => handleSelectFilter("highestPay")}
         />
       </div>
 
-      {/* Shift List / Empty State */}
+      {locationNotice && (
+        <div className="p-3 rounded-[8px] border border-[#E6DFD3] bg-white text-xs text-[#5C5C5C]">
+          {locationNotice}
+        </div>
+      )}
+
       {filteredShifts.length === 0 ? (
-        <EmptyState heading={copy.capsterFeed.emptyHeading} />
+        <EmptyState
+          heading={
+            activeFilter === "nearest"
+              ? copy.map.nearestNoCoords
+              : copy.capsterFeed.emptyHeading
+          }
+        />
       ) : (
         <div className="grid grid-cols-1 gap-4">
           {filteredShifts.map((shift) => (

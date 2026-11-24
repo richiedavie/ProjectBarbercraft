@@ -9,6 +9,7 @@ import {
   MessageSquare,
   Users,
   ShieldAlert,
+  Image as ImageIcon,
   Scissors,
   LogOut,
 } from "lucide-react";
@@ -54,6 +55,12 @@ export function AdminShell({
       label: copy.adminNav.users,
       icon: <Users className="w-5 h-5" strokeWidth={1.5} />,
       isActive: pathname.startsWith("/admin/pengguna"),
+    },
+    {
+      href: "/admin/media",
+      label: "Media",
+      icon: <ImageIcon className="w-5 h-5" strokeWidth={1.5} />,
+      isActive: pathname.startsWith("/admin/media"),
     },
     {
       href: "/admin/audit",

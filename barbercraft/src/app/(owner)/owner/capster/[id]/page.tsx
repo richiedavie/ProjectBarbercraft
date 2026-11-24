@@ -171,7 +171,25 @@ export default async function OwnerCapsterDetailPage({ params }: PageProps) {
           <h2 className="text-base font-bold text-[#1B1B1B]">
             {copy.publicProfile.portfolioTitle}
           </h2>
-          <p className="text-xs text-[#5C5C5C]">{copy.publicProfile.portfolioEmpty}</p>
+          {profile.portfolioUrls.length === 0 ? (
+            <p className="text-xs text-[#5C5C5C]">{copy.publicProfile.portfolioEmpty}</p>
+          ) : (
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+              {profile.portfolioUrls.map((url) => (
+                <div
+                  key={url}
+                  className="aspect-square rounded-[8px] overflow-hidden border border-[#E6DFD3] bg-[#FFF9F0]"
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={url}
+                    alt={copy.publicProfile.portfolioTitle}
+                    className="w-full h-full object-cover"
+                  />
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       </div>
 

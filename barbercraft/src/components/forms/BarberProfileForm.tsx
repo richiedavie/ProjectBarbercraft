@@ -2,6 +2,8 @@
 
 import * as React from "react";
 import { Stepper } from "@/components/shared/FormComponents";
+import { LeafletMap } from "@/components/shared/LeafletMap";
+import { copy } from "@/lib/copy";
 import { updateBarberProfileAction } from "@/app/actions/profile";
 import type { BarberProfile } from "@prisma/client";
 
@@ -36,6 +38,8 @@ export function BarberProfileForm({ initialData, userEmail }: BarberProfileFormP
   const [closeTime, setCloseTime] = React.useState(initialData.closeTime ?? "21.00");
   const [openDays, setOpenDays] = React.useState<number[]>(initialData.openDays ?? [1, 2, 3, 4, 5, 6, 7]);
   const [sop, setSop] = React.useState(initialData.sop ?? "");
+  const [latitude, setLatitude] = React.useState<number | null>(initialData.latitude ?? null);
+  const [longitude, setLongitude] = React.useState<number | null>(initialData.longitude ?? null);
 
   const toggleDay = (dayId: number) => {
     setOpenDays((prev) =>
@@ -60,6 +64,8 @@ export function BarberProfileForm({ initialData, userEmail }: BarberProfileFormP
       closeTime: closeTime.trim(),
       openDays,
       sop: sop.trim(),
+      latitude,
+      longitude,
     });
 
     setIsPending(false);
@@ -277,6 +283,23 @@ export function BarberProfileForm({ initialData, userEmail }: BarberProfileFormP
             <p className="text-xs text-[#C0392B] mt-1">{fieldErrors.sop[0]}</p>
           )}
         </div>
+      </div>
+
+      {/* Card 4: Titik Lokasi Peta */}
+      <div className="bg-white border border-[#E6DFD3] rounded-[12px] p-6 space-y-3">
+        <h2 className="text-base font-bold text-[#1B1B1B] border-b border-[#E6DFD3] pb-2">
+          {copy.map.pickerTitle}
+        </h2>
+        <p className="text-xs text-[#5C5C5C]">{copy.map.pickerHint}</p>
+        <LeafletMap
+          mode="picker"
+          latitude={latitude}
+          longitude={longitude}
+          onChange={(lat, lng) => {
+            setLatitude(lat);
+            setLongitude(lng);
+          }}
+        />
       </div>
 
       {/* Action Button */}

@@ -6,7 +6,7 @@ export type PrismaTransaction = Prisma.TransactionClient;
 export interface RecordAuditLogParams {
   actorId: string;
   action: AuditAction;
-  entityType: "USER" | "REVIEW" | "REPORT" | "BOOKING";
+  entityType: "USER" | "REVIEW" | "REPORT" | "BOOKING" | "MEDIA";
   entityId: string;
   metadata: Record<string, unknown>;
 }

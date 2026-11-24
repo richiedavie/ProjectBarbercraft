@@ -9,8 +9,8 @@ import { copy } from "@/lib/copy";
 import { applyShiftAction } from "@/app/(capster)/capster/actions";
 import type { AvailableShiftItem } from "@/lib/queries/capster";
 
-interface CapsterShiftCardProps {
-  shift: AvailableShiftItem;
+export interface CapsterShiftCardProps {
+  shift: AvailableShiftItem & { distanceLabel?: string };
 }
 
 export function CapsterShiftCard({ shift }: CapsterShiftCardProps) {
@@ -52,7 +52,10 @@ export function CapsterShiftCard({ shift }: CapsterShiftCardProps) {
           </div>
           <p className="text-xs text-[#5C5C5C] flex items-center gap-1 mt-1">
             <MapPin className="w-3.5 h-3.5 text-[#5C5C5C] shrink-0" />
-            <span>{shift.shop.city} • {shift.shop.address}</span>
+            <span>
+              {shift.shop.city} • {shift.shop.address}
+              {shift.distanceLabel ? ` • ${shift.distanceLabel}` : ""}
+            </span>
           </p>
         </div>
 

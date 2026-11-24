@@ -1,15 +1,23 @@
 import { getCurrentUser } from "@/lib/auth";
 import { BarberProfileForm } from "@/components/forms/BarberProfileForm";
+import { MediaUploader } from "@/components/shared/MediaUploader";
 import { ReceivedReviewsSection } from "@/components/shared/ReceivedReviewsSection";
 import { getReceivedReviewsWithReportStatus } from "@/lib/queries/reviews";
+import { listUserActiveMedia } from "@/server/services/media";
 import { copy } from "@/lib/copy";
 
 export default async function OwnerBarbershopPage() {
   const user = await getCurrentUser();
 
-  const receivedReviews = user
-    ? await getReceivedReviewsWithReportStatus(user.id, "OWNER")
-    : [];
+  const [receivedReviews, mediaItems] = user
+    ? await Promise.all([
+        getReceivedReviewsWithReportStatus(user.id, "OWNER"),
+        listUserActiveMedia(user.id),
+      ])
+    : [[], []];
+
+  const avatarMedia = mediaItems.filter((m) => m.kind === "AVATAR");
+  const shopPhotos = mediaItems.filter((m) => m.kind === "SHOP_PHOTO");
 
   const initialData = user?.barberProfile ?? {
     shopName: "",
@@ -33,6 +41,27 @@ export default async function OwnerBarbershopPage() {
         initialData={initialData}
         userEmail={user?.email ?? ""}
       />
+
+      {user && (
+        <div className="space-y-6">
+          <MediaUploader
+            kind="AVATAR"
+            title={copy.media.avatarTitle}
+            hint={copy.media.avatarHint}
+            maxItems={1}
+            initialItems={avatarMedia}
+          />
+          <MediaUploader
+            kind="SHOP_PHOTO"
+            title={copy.media.shopPhotoTitle}
+            hint={copy.media.shopPhotoHint}
+            emptyText={copy.media.shopPhotoEmpty}
+            maxItems={5}
+            initialItems={shopPhotos}
+            allowReorder
+          />
+        </div>
+      )}
 
       {/* Ulasan tentang Barbershop + tombol Laporkan Ulasan */}
       <ReceivedReviewsSection
