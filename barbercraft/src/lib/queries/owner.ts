@@ -113,7 +113,7 @@ export async function getOwnerAllShifts(shopId: string): Promise<ShiftWithBookin
 
 export type ApplicantItem = {
   id: string; // bookingId
-  status: "PENDING" | "ACCEPTED" | "REJECTED" | "CANCELLED" | "COMPLETED" | "NO_SHOW";
+  status: "INVITED" | "PENDING" | "ACCEPTED" | "REJECTED" | "CANCELLED" | "COMPLETED" | "NO_SHOW";
   appliedAt: Date;
   cancelReason?: string | null;
   cancelledAt?: Date | null;

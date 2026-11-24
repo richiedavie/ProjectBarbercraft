@@ -7,6 +7,8 @@ import { getCapsterPublicProfile } from "@/server/services/profiles";
 import { DomainError } from "@/server/errors";
 import { StarRatingDisplay } from "@/components/shared/StarRating";
 import { SkillChip } from "@/components/shared/Chips";
+import { OfferShiftModal, type InvitableShiftOption } from "@/components/owner/OfferShiftModal";
+import { prisma } from "@/lib/prisma";
 import { formatDateId, formatWhatsAppLink, getInitials } from "@/lib/format";
 import { copy } from "@/lib/copy";
 
@@ -45,6 +47,47 @@ export default async function OwnerCapsterDetailPage({ params }: PageProps) {
   const waUrl = profile.whatsapp
     ? formatWhatsAppLink(profile.whatsapp, `Halo ${profile.name}, saya dari barbershop di BarberCraft.`)
     : null;
+
+  let invitableShifts: InvitableShiftOption[] = [];
+  if (user.role === "OWNER" && user.barberProfile?.id && profile.isProfileVisible) {
+    const now = new Date();
+    const rawShifts = await prisma.shift.findMany({
+      where: {
+        shopId: user.barberProfile.id,
+        status: "OPEN",
+        startAt: { gt: now },
+      },
+      orderBy: { startAt: "asc" },
+      select: {
+        id: true,
+        title: true,
+        date: true,
+        startAt: true,
+        endAt: true,
+        payAmount: true,
+        capsterCount: true,
+        bookings: {
+          where: { status: { in: ["INVITED", "PENDING", "ACCEPTED"] } },
+          select: { capsterId: true, status: true },
+        },
+      },
+    });
+
+    invitableShifts = rawShifts
+      .filter((s) => {
+        const acceptedCount = s.bookings.filter((b) => b.status === "ACCEPTED").length;
+        const alreadyActive = s.bookings.some((b) => b.capsterId === profile.id);
+        return acceptedCount < s.capsterCount && !alreadyActive;
+      })
+      .map((s) => ({
+        id: s.id,
+        title: s.title,
+        date: s.date.toISOString(),
+        startAt: s.startAt.toISOString(),
+        endAt: s.endAt.toISOString(),
+        payAmount: s.payAmount,
+      }));
+  }
 
   return (
     <div className="space-y-6">
@@ -94,21 +137,30 @@ export default async function OwnerCapsterDetailPage({ params }: PageProps) {
           </div>
         </div>
 
-        {waUrl ? (
-          <a
-            href={waUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-[8px] bg-[#0F5C3A] text-white text-xs font-bold hover:opacity-90 shrink-0"
-          >
-            <MessageSquare className="w-4 h-4" />
-            <span>{copy.publicProfile.whatsappBtn}</span>
-          </a>
-        ) : (
-          <p className="text-xs text-[#5C5C5C] max-w-xs sm:text-right">
-            {copy.publicProfile.whatsappLockedNote}
-          </p>
-        )}
+        <div className="flex flex-col sm:items-end gap-2">
+          {user.role === "OWNER" && profile.isProfileVisible && (
+            <OfferShiftModal
+              capsterProfileId={profile.id}
+              availableShifts={invitableShifts}
+            />
+          )}
+
+          {waUrl ? (
+            <a
+              href={waUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-[8px] bg-[#0F5C3A] text-white text-xs font-bold hover:opacity-90 shrink-0"
+            >
+              <MessageSquare className="w-4 h-4" />
+              <span>{copy.publicProfile.whatsappBtn}</span>
+            </a>
+          ) : (
+            <p className="text-xs text-[#5C5C5C] max-w-xs sm:text-right">
+              {copy.publicProfile.whatsappLockedNote}
+            </p>
+          )}
+        </div>
       </div>
 
       {/* Ringkasan Statistik */}

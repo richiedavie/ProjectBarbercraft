@@ -1,0 +1,334 @@
+import { prisma } from "@/lib/prisma";
+import { DomainError } from "../errors";
+import { assertBookingTransition } from "../lifecycle";
+import { createNotification } from "./notifications";
+
+export async function inviteCapsterToShift(params: {
+  ownerUserId: string;
+  barberProfileId: string;
+  shiftId: string;
+  capsterProfileId: string;
+  notes?: string;
+}) {
+  const now = new Date();
+
+  return prisma.$transaction(async (tx) => {
+    const locked = await tx.$queryRaw<{ id: string }[]>`
+      SELECT id FROM "Shift" WHERE id = ${params.shiftId} FOR UPDATE
+    `;
+    if (!locked || locked.length === 0) {
+      throw new DomainError("NOT_FOUND", "Shift tidak ditemukan.");
+    }
+
+    const shift = await tx.shift.findUnique({
+      where: { id: params.shiftId },
+      include: {
+        shop: { select: { id: true, shopName: true, userId: true } },
+        bookings: {
+          where: { status: "ACCEPTED" },
+          select: { id: true },
+        },
+      },
+    });
+
+    if (!shift || shift.shopId !== params.barberProfileId) {
+      throw new DomainError("FORBIDDEN", "Anda tidak berhak menawari shift ini.");
+    }
+    if (shift.status !== "OPEN") {
+      throw new DomainError("INVALID_STATUS", "Shift tidak lagi berstatus OPEN.");
+    }
+    if (shift.startAt <= now) {
+      throw new DomainError("INVALID_STATUS", "Waktu mulai shift sudah lewat.");
+    }
+    if (shift.bookings.length >= shift.capsterCount) {
+      throw new DomainError("QUOTA_FULL", "Kuota kursi shift sudah penuh.");
+    }
+
+    const capster = await tx.capsterProfile.findUnique({
+      where: { id: params.capsterProfileId },
+      include: {
+        user: { select: { id: true, name: true, suspendedAt: true } },
+      },
+    });
+
+    if (!capster || capster.user.suspendedAt !== null) {
+      throw new DomainError("NOT_FOUND", "Profil capster tidak ditemukan atau sedang ditangguhkan.");
+    }
+    if (!capster.isProfileVisible) {
+      throw new DomainError("FORBIDDEN", "Profil capster sedang disembunyikan dari direktori.");
+    }
+
+    const existing = await tx.booking.findUnique({
+      where: {
+        shiftId_capsterId: {
+          shiftId: params.shiftId,
+          capsterId: params.capsterProfileId,
+        },
+      },
+    });
+
+    if (
+      existing &&
+      (existing.status === "INVITED" ||
+        existing.status === "PENDING" ||
+        existing.status === "ACCEPTED")
+    ) {
+      throw new DomainError(
+        "INVALID_STATUS",
+        "Capster ini sudah memiliki tawaran atau lamaran aktif pada shift ini."
+      );
+    }
+
+    const booking = existing
+      ? await tx.booking.update({
+          where: { id: existing.id },
+          data: {
+            status: "INVITED",
+            notes: params.notes?.trim() || null,
+            cancelReason: null,
+            cancelledAt: null,
+            cancelledBy: null,
+          },
+        })
+      : await tx.booking.create({
+          data: {
+            shiftId: params.shiftId,
+            capsterId: params.capsterProfileId,
+            status: "INVITED",
+            notes: params.notes?.trim() || null,
+          },
+        });
+
+    await createNotification(tx, {
+      userId: capster.user.id,
+      type: "SHIFT_INVITATION",
+      data: {
+        shiftId: shift.id,
+        bookingId: booking.id,
+        shiftTitle: shift.title,
+        actorName: shift.shop.shopName,
+      },
+    });
+
+    return booking;
+  });
+}
+
+export async function respondToShiftOffer(params: {
+  capsterUserId: string;
+  capsterProfileId: string;
+  bookingId: string;
+  action: "ACCEPT" | "REJECT";
+}) {
+  const now = new Date();
+
+  return prisma.$transaction(async (tx) => {
+    const booking = await tx.booking.findUnique({
+      where: { id: params.bookingId },
+      include: {
+        capster: {
+          include: { user: { select: { id: true, name: true } } },
+        },
+      },
+    });
+
+    if (!booking || booking.capsterId !== params.capsterProfileId) {
+      throw new DomainError("NOT_FOUND", "Tawaran shift tidak ditemukan.");
+    }
+    if (booking.status !== "INVITED") {
+      throw new DomainError("INVALID_STATUS", "Tawaran shift ini sudah tidak aktif.");
+    }
+
+    const locked = await tx.$queryRaw<{ id: string }[]>`
+      SELECT id FROM "Shift" WHERE id = ${booking.shiftId} FOR UPDATE
+    `;
+    if (!locked || locked.length === 0) {
+      throw new DomainError("NOT_FOUND", "Shift tidak ditemukan.");
+    }
+
+    const shift = await tx.shift.findUnique({
+      where: { id: booking.shiftId },
+      include: {
+        shop: { select: { userId: true, shopName: true } },
+        bookings: {
+          where: { status: { in: ["ACCEPTED", "PENDING", "INVITED"] } },
+          include: {
+            capster: { select: { userId: true } },
+          },
+        },
+      },
+    });
+
+    if (!shift) {
+      throw new DomainError("NOT_FOUND", "Shift tidak ditemukan.");
+    }
+
+    if (params.action === "REJECT") {
+      assertBookingTransition(booking.status, "REJECTED");
+      const updated = await tx.booking.update({
+        where: { id: booking.id },
+        data: { status: "REJECTED" },
+      });
+
+      await createNotification(tx, {
+        userId: shift.shop.userId,
+        type: "SHIFT_INVITATION_REJECTED",
+        data: {
+          shiftId: shift.id,
+          bookingId: booking.id,
+          shiftTitle: shift.title,
+          actorName: booking.capster.user.name,
+        },
+      });
+
+      return updated;
+    }
+
+    // ACCEPT
+    if (shift.status !== "OPEN") {
+      throw new DomainError("INVALID_STATUS", "Shift sudah tidak tersedia.");
+    }
+    if (shift.startAt <= now) {
+      throw new DomainError("INVALID_STATUS", "Waktu mulai shift sudah lewat.");
+    }
+
+    const acceptedCount = shift.bookings.filter((b) => b.status === "ACCEPTED").length;
+    if (acceptedCount >= shift.capsterCount) {
+      throw new DomainError("QUOTA_FULL", "Kuota kursi shift sudah penuh.");
+    }
+
+    // Anti-bentrok jadwal dengan booking ACCEPTED lain milik capster
+    const conflicting = await tx.booking.findFirst({
+      where: {
+        capsterId: params.capsterProfileId,
+        status: "ACCEPTED",
+        id: { not: booking.id },
+        shift: {
+          startAt: { lt: shift.endAt },
+          endAt: { gt: shift.startAt },
+        },
+      },
+      select: { id: true },
+    });
+
+    if (conflicting) {
+      throw new DomainError(
+        "INVALID_STATUS",
+        "Anda sudah memiliki shift lain yang diterima pada jam yang bertabrakan."
+      );
+    }
+
+    assertBookingTransition(booking.status, "ACCEPTED");
+    const updated = await tx.booking.update({
+      where: { id: booking.id },
+      data: { status: "ACCEPTED" },
+    });
+
+    await createNotification(tx, {
+      userId: shift.shop.userId,
+      type: "SHIFT_INVITATION_ACCEPTED",
+      data: {
+        shiftId: shift.id,
+        bookingId: booking.id,
+        shiftTitle: shift.title,
+        actorName: booking.capster.user.name,
+      },
+    });
+
+    // Jika kuota penuh setelah diterima, ubah shift -> BOOKED dan batalkan sisa PENDING/INVITED
+    if (acceptedCount + 1 >= shift.capsterCount) {
+      await tx.shift.update({
+        where: { id: shift.id },
+        data: { status: "BOOKED" },
+      });
+
+      const remaining = shift.bookings.filter(
+        (b) =>
+          b.id !== booking.id &&
+          (b.status === "PENDING" || b.status === "INVITED")
+      );
+
+      if (remaining.length > 0) {
+        await tx.booking.updateMany({
+          where: { id: { in: remaining.map((r) => r.id) } },
+          data: {
+            status: "CANCELLED",
+            cancelledBy: "SYSTEM",
+            cancelledAt: now,
+            cancelReason: "Kuota shift telah terisi.",
+          },
+        });
+
+        for (const rem of remaining) {
+          await createNotification(tx, {
+            userId: rem.capster.userId,
+            type:
+              rem.status === "INVITED"
+                ? "SHIFT_INVITATION_CANCELLED"
+                : "APPLICANT_REJECTED",
+            data: {
+              shiftId: shift.id,
+              bookingId: rem.id,
+              shiftTitle: shift.title,
+              actorName: shift.shop.shopName,
+            },
+          });
+        }
+      }
+    }
+
+    return updated;
+  });
+}
+
+export async function cancelShiftOffer(params: {
+  ownerUserId: string;
+  barberProfileId: string;
+  bookingId: string;
+}) {
+  const now = new Date();
+
+  return prisma.$transaction(async (tx) => {
+    const booking = await tx.booking.findUnique({
+      where: { id: params.bookingId },
+      include: {
+        shift: {
+          include: { shop: { select: { id: true, shopName: true } } },
+        },
+        capster: { select: { userId: true } },
+      },
+    });
+
+    if (!booking || booking.shift.shopId !== params.barberProfileId) {
+      throw new DomainError("FORBIDDEN", "Anda tidak berhak membatalkan tawaran ini.");
+    }
+    if (booking.status !== "INVITED") {
+      throw new DomainError("INVALID_STATUS", "Hanya tawaran berstatus INVITED yang dapat dibatalkan.");
+    }
+
+    assertBookingTransition(booking.status, "CANCELLED");
+    const updated = await tx.booking.update({
+      where: { id: booking.id },
+      data: {
+        status: "CANCELLED",
+        cancelledBy: "OWNER",
+        cancelledAt: now,
+        cancelReason: "Tawaran dibatalkan oleh pemilik barbershop.",
+      },
+    });
+
+    await createNotification(tx, {
+      userId: booking.capster.userId,
+      type: "SHIFT_INVITATION_CANCELLED",
+      data: {
+        shiftId: booking.shift.id,
+        bookingId: booking.id,
+        shiftTitle: booking.shift.title,
+        actorName: booking.shift.shop.shopName,
+      },
+    });
+
+    return updated;
+  });
+}
+

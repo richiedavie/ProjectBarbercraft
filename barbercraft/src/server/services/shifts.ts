@@ -407,6 +407,22 @@ export async function deleteShift(
 export async function expireUnfilledShifts() {
   const now = new Date();
 
+  // 0. Batalkan tawaran INVITED pada shift yang startAt sudah lewat
+  await prisma.booking.updateMany({
+    where: {
+      status: "INVITED",
+      shift: {
+        startAt: { lte: now },
+      },
+    },
+    data: {
+      status: "CANCELLED",
+      cancelledBy: "SYSTEM",
+      cancelledAt: now,
+      cancelReason: "Tawaran shift kedaluwarsa karena waktu mulai telah lewat.",
+    },
+  });
+
   // Cari shift OPEN yang endAt < now
   const candidates = await prisma.shift.findMany({
     where: {

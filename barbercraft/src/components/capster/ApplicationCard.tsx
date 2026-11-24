@@ -5,7 +5,7 @@ import Link from "next/link";
 import { Store, MapPin, Calendar, Clock, Map, MessageSquare, AlertCircle, X, Ban } from "lucide-react";
 import { formatDateId, formatRupiah, formatTimeRange } from "@/lib/format";
 import { copy } from "@/lib/copy";
-import { cancelApplicationAction } from "@/app/(capster)/capster/actions";
+import { cancelApplicationAction, respondToShiftOfferAction } from "@/app/(capster)/capster/actions";
 import { CancelReasonModal } from "@/components/shared/CancelReasonModal";
 import { ReportModal } from "@/components/shared/ReportModal";
 import { ReportStatusBadge } from "@/components/shared/ReportStatusBadge";
@@ -53,6 +53,25 @@ export function ApplicationCard({ application }: ApplicationCardProps) {
         setError(res.error || "Gagal membatalkan shift.");
       } else {
         setIsCancelModalOpen(false);
+      }
+    });
+  };
+
+  const handleRespondOffer = (action: "ACCEPT" | "REJECT") => {
+    if (
+      action === "REJECT" &&
+      !confirm(`${copy.directOffer.confirmRejectTitle} ${copy.directOffer.confirmRejectDesc}`)
+    ) {
+      return;
+    }
+    setError(null);
+    startTransition(async () => {
+      const res = await respondToShiftOfferAction({
+        bookingId: application.id,
+        action,
+      });
+      if (!res.ok) {
+        setError(res.error || "Gagal memproses tawaran shift.");
       }
     });
   };
@@ -202,6 +221,30 @@ export function ApplicationCard({ application }: ApplicationCardProps) {
 
         {/* Action Buttons */}
         <div className="flex items-center gap-2">
+          {status === "INVITED" && (
+            <>
+              <span className="inline-flex items-center text-xs font-semibold text-[#F26B21] bg-[#FFF9F0] px-2.5 py-1 rounded-[6px] border border-[#E6DFD3]">
+                {copy.directOffer.invitedBadge}
+              </span>
+              <button
+                type="button"
+                onClick={() => handleRespondOffer("REJECT")}
+                disabled={isPending}
+                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-[8px] border border-[#C0392B]/30 text-[#C0392B] hover:bg-red-50 text-xs font-bold cursor-pointer disabled:opacity-50"
+              >
+                {copy.directOffer.rejectOfferBtn}
+              </button>
+              <button
+                type="button"
+                onClick={() => handleRespondOffer("ACCEPT")}
+                disabled={isPending}
+                className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-[8px] bg-[#F26B21] text-white text-xs font-bold cursor-pointer disabled:opacity-50"
+              >
+                {copy.directOffer.acceptOfferBtn}
+              </button>
+            </>
+          )}
+
           {status === "PENDING" && (
             <button
               type="button"

@@ -12,8 +12,9 @@ interface CapsterApplicationListProps {
 }
 
 export function CapsterApplicationList({ applications }: CapsterApplicationListProps) {
-  const [activeTab, setActiveTab] = React.useState<"processing" | "accepted" | "completed" | "cancelled">("processing");
+  const [activeTab, setActiveTab] = React.useState<"invited" | "processing" | "accepted" | "completed" | "cancelled">("invited");
 
+  const invitedList = applications.filter((a) => a.status === "INVITED");
   const processingList = applications.filter((a) => a.status === "PENDING");
   const acceptedList = applications.filter((a) => a.status === "ACCEPTED");
   const completedList = applications.filter((a) => a.status === "COMPLETED");
@@ -22,14 +23,17 @@ export function CapsterApplicationList({ applications }: CapsterApplicationListP
   );
 
   const tabs = [
+    { id: "invited", label: copy.directOffer.invitedTab, count: invitedList.length },
     { id: "processing", label: copy.capsterApplications.tabs.processing, count: processingList.length },
     { id: "accepted", label: copy.capsterApplications.tabs.accepted, count: acceptedList.length },
     { id: "completed", label: copy.capsterApplications.tabs.completed, count: completedList.length },
     { id: "cancelled", label: copy.capsterApplications.tabs.cancelled, count: cancelledList.length },
   ];
 
-  let currentList = processingList;
-  if (activeTab === "accepted") {
+  let currentList = invitedList;
+  if (activeTab === "processing") {
+    currentList = processingList;
+  } else if (activeTab === "accepted") {
     currentList = acceptedList;
   } else if (activeTab === "completed") {
     currentList = completedList;
@@ -51,14 +55,16 @@ export function CapsterApplicationList({ applications }: CapsterApplicationListP
       <TabRow
         tabs={tabs}
         activeTab={activeTab}
-        onChange={(id) => setActiveTab(id as "processing" | "accepted" | "completed" | "cancelled")}
+        onChange={(id) => setActiveTab(id as "invited" | "processing" | "accepted" | "completed" | "cancelled")}
       />
 
       {/* List / Empty State */}
       {currentList.length === 0 ? (
         <EmptyState
           heading={
-            activeTab === "processing"
+            activeTab === "invited"
+              ? copy.directOffer.invitedEmpty
+              : activeTab === "processing"
               ? "Belum ada lamaran yang sedang diproses."
               : activeTab === "accepted"
               ? "Belum ada shift yang diterima saat ini."

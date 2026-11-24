@@ -161,6 +161,30 @@ export function renderNotificationContent(
           : `Media${data.mediaLabel ? ` (${data.mediaLabel})` : ""} Anda telah dihapus oleh admin karena melanggar pedoman.`,
         link: userRole === "OWNER" ? "/owner/barbershop" : "/capster/profil",
       };
+    case "SHIFT_INVITATION":
+      return {
+        title: "Tawaran Shift Masuk",
+        message: `${data.actorName || "Owner barbershop"} menawari Anda shift ${data.shiftTitle ?? ""}.`,
+        link: "/capster/lamaran",
+      };
+    case "SHIFT_INVITATION_ACCEPTED":
+      return {
+        title: "Tawaran Shift Diterima",
+        message: `${data.actorName || "Capster"} menerima tawaran shift ${data.shiftTitle ?? ""}.`,
+        link: "/owner/shift",
+      };
+    case "SHIFT_INVITATION_REJECTED":
+      return {
+        title: "Tawaran Shift Ditolak",
+        message: `${data.actorName || "Capster"} menolak tawaran shift ${data.shiftTitle ?? ""}.`,
+        link: "/owner/shift",
+      };
+    case "SHIFT_INVITATION_CANCELLED":
+      return {
+        title: "Tawaran Shift Dibatalkan",
+        message: `Tawaran shift ${data.shiftTitle ?? ""} telah dibatalkan.`,
+        link: "/capster/lamaran",
+      };
     default:
       return {
         title: "Pemberitahuan",

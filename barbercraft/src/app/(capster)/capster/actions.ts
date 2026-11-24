@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { runAction } from "@/server/action-helper";
 import { requireCapster } from "@/server/auth";
 import { applyShift, cancelBookingByCapster } from "@/server/services/bookings";
+import { respondToShiftOffer } from "@/server/services/offers";
 import type { ActionResult } from "@/server/types";
 
 export async function applyShiftAction(shiftId: string): Promise<ActionResult> {
@@ -15,6 +16,7 @@ export async function applyShiftAction(shiftId: string): Promise<ActionResult> {
       capsterProfileId: profile.id,
     });
 
+    revalidatePath("/capster");
     revalidatePath("/capster");
     revalidatePath("/capster/lamaran");
     revalidatePath("/owner/pelamar");
@@ -33,6 +35,28 @@ export async function cancelApplicationAction(params: {
       bookingId: params.bookingId,
       capsterProfileId: profile.id,
       reason: params.reason,
+    });
+
+    revalidatePath("/capster");
+    revalidatePath("/capster");
+    revalidatePath("/capster/lamaran");
+    revalidatePath("/owner/pelamar");
+    revalidatePath("/owner/shift");
+  });
+}
+
+export async function respondToShiftOfferAction(params: {
+  bookingId: string;
+  action: "ACCEPT" | "REJECT";
+}): Promise<ActionResult> {
+  return runAction(async () => {
+    const { user, profile } = await requireCapster();
+
+    await respondToShiftOffer({
+      capsterUserId: user.id,
+      capsterProfileId: profile.id,
+      bookingId: params.bookingId,
+      action: params.action,
     });
 
     revalidatePath("/capster");
