@@ -1,6 +1,7 @@
 import type { NotificationType } from "@prisma/client";
 import type { NotificationData } from "@/lib/validations/notification";
 import { formatRupiah } from "@/lib/format";
+import { copy } from "@/lib/copy";
 
 /**
  * Format relative time dalam Bahasa Indonesia zona waktu Asia/Jakarta.
@@ -184,6 +185,42 @@ export function renderNotificationContent(
         title: "Tawaran Shift Dibatalkan",
         message: `Tawaran shift ${data.shiftTitle ?? ""} telah dibatalkan.`,
         link: "/capster/lamaran",
+      };
+    case "SHIFT_REMINDER_24H":
+      return {
+        title: copy.reminders.reminder24hTitle,
+        message: copy.reminders.reminder24hMsg(
+          data.shiftTitle ?? "",
+          data.shopName ?? "Barbershop",
+          data.startTimeWib ?? "-"
+        ),
+        link: "/capster/lamaran",
+      };
+    case "SHIFT_REMINDER_3H":
+      return {
+        title: copy.reminders.reminder3hTitle,
+        message: copy.reminders.reminder3hCapsterMsg(
+          data.shiftTitle ?? "",
+          data.shopName ?? "Barbershop",
+          data.startTimeWib ?? "-"
+        ),
+        link: "/capster/lamaran",
+      };
+    case "OWNER_SHIFT_REMINDER_3H":
+      return {
+        title: copy.reminders.reminder3hTitle,
+        message: copy.reminders.reminder3hOwnerMsg(
+          data.shiftTitle ?? "",
+          data.actorName ?? "Capster",
+          data.startTimeWib ?? "-"
+        ),
+        link: "/owner/shift",
+      };
+    case "REVIEW_REMINDER":
+      return {
+        title: copy.reminders.reviewTitle,
+        message: copy.reminders.reviewMsg(data.shiftTitle ?? ""),
+        link: userRole === "OWNER" ? "/owner/shift" : "/capster/lamaran",
       };
     default:
       return {

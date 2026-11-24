@@ -65,6 +65,7 @@ enum AuditAction {
   REPORT_REJECTED
   NO_SHOW_REVERSED
   MEDIA_REMOVED
+  EXPORT_CSV
 }
 
 enum ReportType {
@@ -100,6 +101,10 @@ enum NotificationType {
   SHIFT_INVITATION_ACCEPTED
   SHIFT_INVITATION_REJECTED
   SHIFT_INVITATION_CANCELLED
+  SHIFT_REMINDER_24H
+  SHIFT_REMINDER_3H
+  OWNER_SHIFT_REMINDER_3H
+  REVIEW_REMINDER
 }
 
 enum MediaKind {
@@ -286,6 +291,9 @@ model Booking {
   completedAt  DateTime?
   noShowReason String?
   noShowAt     DateTime?
+  reminder24hSentAt    DateTime?
+  reminder3hSentAt     DateTime?
+  reviewReminderSentAt DateTime?
 
   reviews     Review[]
   reports     Report[]

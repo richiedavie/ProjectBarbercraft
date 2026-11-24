@@ -360,5 +360,28 @@ export const copy = {
     cancelOfferBtn: "Batalkan Tawaran",
     invitedBadge: "Menunggu Respons (Diundang)",
   },
+  reminders: {
+    reminder24hTitle: "Pengingat Shift Besok",
+    reminder24hMsg: (shiftTitle: string, shopName: string, wibTime: string) =>
+      `Jangan lupa shift ${shiftTitle} di ${shopName} besok pukul ${wibTime} WIB.`,
+    reminder3hTitle: "Shift Dimulai Sebentar Lagi",
+    reminder3hCapsterMsg: (shiftTitle: string, shopName: string, wibTime: string) =>
+      `Shift ${shiftTitle} di ${shopName} dimulai pukul ${wibTime} WIB (kurang dari 3 jam lagi).`,
+    reminder3hOwnerMsg: (shiftTitle: string, capsterName: string, wibTime: string) =>
+      `Shift ${shiftTitle} bersama ${capsterName} dimulai pukul ${wibTime} WIB.`,
+    reviewTitle: "Beri Ulasan Shift",
+    reviewMsg: (shiftTitle: string) =>
+      `Shift ${shiftTitle} telah selesai. Yuk berikan ulasan Anda.`,
+  },
+  analytics: {
+    ownerTitle: "Analitik Barbershop",
+    capsterTitle: "Analitik & Pendapatan",
+    adminTitle: "Analitik Platform",
+    exportCsvBtn: "Unduh Laporan CSV",
+    exportCapsterCsvBtn: "Unduh Rekap CSV",
+    emptyChart: "Belum ada data transaksi pada 6 bulan terakhir.",
+    repeatCapstersTitle: "Repeat Capster Teratas",
+    repeatCapstersEmpty: "Belum ada capster yang menyelesaikan shift.",
+  },
 } as const;
 

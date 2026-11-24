@@ -68,6 +68,12 @@ export function AdminShell({
       icon: <ShieldAlert className="w-5 h-5" strokeWidth={1.5} />,
       isActive: pathname.startsWith("/admin/audit"),
     },
+    {
+      href: "/admin/analitik",
+      label: "Analitik",
+      icon: <LayoutDashboard className="w-5 h-5" strokeWidth={1.5} />,
+      isActive: pathname.startsWith("/admin/analitik"),
+    },
   ];
 
   return (

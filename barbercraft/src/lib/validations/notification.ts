@@ -24,6 +24,8 @@ export const NotificationDataSchema = z.object({
   mediaLabel: z.string().optional(),
   resolutionNote: z.string().optional(),
   reason: z.string().optional(),
+  startTimeWib: z.string().optional(),
+  shopName: z.string().optional(),
 });
 
 export type NotificationData = z.infer<typeof NotificationDataSchema>;
