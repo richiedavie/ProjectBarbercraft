@@ -282,6 +282,15 @@ export function renderNotificationContent(
         ),
         link: "/capster/dompet",
       };
+    case "PAYOUT_FAILED":
+      return {
+        title: copy.escrow.notifPayoutFailedTitle,
+        message: copy.escrow.notifPayoutFailedMsg(
+          data.shiftTitle ?? "",
+          data.reason ?? "Kendala gateway pembayaran"
+        ),
+        link: "/capster/dompet",
+      };
     case "PAYOUT_HELD":
       return {
         title: copy.escrow.notifPayoutHeldTitle,

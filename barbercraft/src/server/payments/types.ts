@@ -50,16 +50,26 @@ export interface CreateGatewayOrderResult {
   checkoutUrl: string | null;
 }
 
+export interface GatewayOrderStatusResult {
+  status: "PENDING" | "PAID" | "EXPIRED" | "FAILED";
+  amount?: number;
+  paidAt?: Date;
+}
+
 export interface ParsedPaymentWebhookEvent {
   provider: string;
   eventId: string;
   eventType: string;
+  targetType: "PAYMENT" | "PAYOUT";
   externalId: string;
-  status: "PAID" | "EXPIRED" | "FAILED" | "IGNORED";
+  status: "PAID" | "EXPIRED" | "SUCCEEDED" | "FAILED" | "IGNORED";
+  amount?: number;
   paidAt?: Date;
+  failureReason?: string | null;
 }
 
 export interface CreateGatewayPayoutInput {
+  transactionId: string;
   externalId: string;
   channel: PayoutChannel;
   amount: number;
@@ -78,6 +88,10 @@ export interface CreateGatewayPayoutResult {
 export interface PaymentDriver {
   readonly providerName: string;
   createPaymentOrder(input: CreateGatewayOrderInput): Promise<CreateGatewayOrderResult>;
+  getPaymentOrderStatus(input: {
+    externalId: string;
+    channel: PaymentChannel;
+  }): Promise<GatewayOrderStatusResult>;
   verifyWebhookSignature(params: {
     rawBody: string;
     headers: Headers | Record<string, string | null | undefined>;
@@ -85,4 +99,3 @@ export interface PaymentDriver {
   parseWebhookEvent(rawBody: string): ParsedPaymentWebhookEvent;
   createPayout(input: CreateGatewayPayoutInput): Promise<CreateGatewayPayoutResult>;
 }
-

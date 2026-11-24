@@ -1,4 +1,5 @@
 import crypto from "crypto";
+import type { PaymentChannel } from "@prisma/client";
 import { DomainError } from "@/server/errors";
 import {
   assertAllowedPaymentChannel,
@@ -7,6 +8,7 @@ import {
   type CreateGatewayOrderResult,
   type CreateGatewayPayoutInput,
   type CreateGatewayPayoutResult,
+  type GatewayOrderStatusResult,
   type ParsedPaymentWebhookEvent,
   type PaymentDriver,
 } from "./types";
@@ -71,6 +73,13 @@ export class MockSandboxPaymentDriver implements PaymentDriver {
     };
   }
 
+  async getPaymentOrderStatus(
+    _input: { externalId: string; channel: PaymentChannel }
+  ): Promise<GatewayOrderStatusResult> {
+    void _input;
+    return { status: "PENDING" };
+  }
+
   verifyWebhookSignature(params: {
     rawBody: string;
     headers: Headers | Record<string, string | null | undefined>;
@@ -103,8 +112,15 @@ export class MockSandboxPaymentDriver implements PaymentDriver {
       throw new DomainError("VALIDATION_ERROR", "Field eventId dan externalId wajib ada pada webhook.");
     }
 
+    const isPayoutEvent = eventType.startsWith("payout.");
     let status: ParsedPaymentWebhookEvent["status"] = "IGNORED";
-    if (rawStatus === "PAID" || rawStatus === "SUCCEEDED" || rawStatus === "COMPLETED") {
+    if (isPayoutEvent) {
+      if (rawStatus === "SUCCEEDED" || eventType === "payout.succeeded") {
+        status = "SUCCEEDED";
+      } else if (rawStatus === "FAILED" || eventType === "payout.failed") {
+        status = "FAILED";
+      }
+    } else if (rawStatus === "PAID" || rawStatus === "SUCCEEDED" || rawStatus === "COMPLETED") {
       status = "PAID";
     } else if (rawStatus === "EXPIRED") {
       status = "EXPIRED";
@@ -117,13 +133,20 @@ export class MockSandboxPaymentDriver implements PaymentDriver {
         ? new Date(body.paidAt)
         : undefined;
 
+    const amount = typeof body.amount === "number" ? body.amount : undefined;
+    const failureReason =
+      typeof body.failureReason === "string" ? body.failureReason : null;
+
     return {
       provider: this.providerName,
       eventId,
       eventType,
+      targetType: isPayoutEvent ? "PAYOUT" : "PAYMENT",
       externalId,
       status,
+      amount,
       paidAt,
+      failureReason,
     };
   }
 
@@ -150,4 +173,3 @@ export class MockSandboxPaymentDriver implements PaymentDriver {
     };
   }
 }
-

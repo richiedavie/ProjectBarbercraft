@@ -1,5 +1,6 @@
 import crypto from "crypto";
-import type { PaymentChannel } from "@prisma/client";
+import QRCode from "qrcode";
+import type { PaymentChannel, Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { DomainError } from "@/server/errors";
 import { assertBookingTransition } from "@/server/lifecycle";
@@ -22,8 +23,10 @@ import {
   createPaymentOrderSchema,
   type CapsterPayoutAccountInput,
 } from "@/lib/validations/payment";
-import { createNotification } from "./notifications";
+import { createManyNotifications, createNotification } from "./notifications";
 import { syncShiftStatus } from "./shifts";
+
+export type PrismaTransaction = Prisma.TransactionClient;
 
 export const PAYMENT_EXPIRY_MS = 2 * 60 * 60 * 1000; // 2 jam batas bayar Owner
 export const PAYOUT_DISPUTE_HOLD_MS = 2 * 60 * 60 * 1000; // 2 jam masa sanggah setelah COMPLETED
@@ -32,6 +35,192 @@ export function isEscrowEnabled(explicit?: boolean): boolean {
   if (typeof explicit === "boolean") return explicit;
   if (process.env.VITEST) return false;
   return process.env.ESCROW_ENABLED === "true";
+}
+
+export async function generateQrCodeDataUrl(qrString: string): Promise<string> {
+  return await QRCode.toDataURL(qrString, {
+    width: 240,
+    margin: 2,
+    color: {
+      dark: "#1B1B1B",
+      light: "#FFFFFF",
+    },
+  });
+}
+
+function sanitizeSafePayoutFailureReason(raw?: string | null): string {
+  const cleaned = (raw || "")
+    .replace(/\b(?:\+?62|08)\d{6,14}\b/g, "[disamarkan]")
+    .replace(/xnd_[a-zA-Z0-9_]+/g, "[secret]")
+    .slice(0, 160)
+    .trim();
+  return cleaned || "Pencairan gagal diproses oleh gateway pembayaran.";
+}
+
+/**
+ * Helper bersama untuk melunaskan PaymentOrder dalam transaksi database secara idempotent.
+ */
+async function settlePaidPaymentOrderInTx(
+  tx: PrismaTransaction,
+  order: {
+    id: string;
+    bookingId: string;
+    shiftAmount: number;
+    totalAmount: number;
+    status: string;
+    booking: {
+      status: string;
+      shiftId: string;
+      capster: { userId: string };
+      shift: { title: string; shop: { userId: string } };
+    };
+  },
+  paidAt: Date
+) {
+  if (order.status === "PAID") {
+    return { settled: false as const };
+  }
+
+  await tx.paymentOrder.update({
+    where: { id: order.id },
+    data: { status: "PAID", paidAt },
+  });
+
+  if (order.booking.status === "AWAITING_PAYMENT") {
+    assertBookingTransition(order.booking.status, "ACCEPTED");
+    await tx.booking.update({
+      where: { id: order.bookingId },
+      data: { status: "ACCEPTED" },
+    });
+  }
+
+  const existingTx = await tx.transaction.findUnique({
+    where: { bookingId: order.bookingId },
+  });
+  if (!existingTx) {
+    await tx.transaction.create({
+      data: {
+        userId: order.booking.capster.userId,
+        bookingId: order.bookingId,
+        type: "EARNING",
+        amount: order.shiftAmount,
+        status: "ESCROWED",
+        paidAt: null,
+      },
+    });
+  } else if (existingTx.status === "PENDING") {
+    await tx.transaction.update({
+      where: { id: existingTx.id },
+      data: { status: "ESCROWED" },
+    });
+  }
+
+  await syncShiftStatus(tx, order.booking.shiftId);
+
+  await createNotification(tx, {
+    userId: order.booking.capster.userId,
+    type: "APPLICANT_ACCEPTED",
+    data: {
+      shiftId: order.booking.shiftId,
+      bookingId: order.bookingId,
+      shiftTitle: order.booking.shift.title,
+    },
+  });
+
+  await createNotification(tx, {
+    userId: order.booking.shift.shop.userId,
+    type: "PAYMENT_CONFIRMED",
+    data: {
+      shiftId: order.booking.shiftId,
+      bookingId: order.bookingId,
+      shiftTitle: order.booking.shift.title,
+      amount: order.totalAmount,
+    },
+  });
+
+  return { settled: true as const };
+}
+
+/**
+ * Helper bersama untuk mengkedaluwarsakan PaymentOrder & membuka kembali kursi shift.
+ */
+async function expirePendingPaymentOrderInTx(
+  tx: PrismaTransaction,
+  order: {
+    id: string;
+    bookingId: string;
+    status: string;
+    booking: {
+      status: string;
+      shiftId: string;
+      shift: { title: string; shop: { userId: string } };
+    };
+  },
+  now: Date
+) {
+  if (order.status !== "PENDING") {
+    return { expired: false as const };
+  }
+
+  await tx.paymentOrder.update({
+    where: { id: order.id },
+    data: { status: "EXPIRED" },
+  });
+
+  if (order.booking.status === "AWAITING_PAYMENT") {
+    await tx.booking.update({
+      where: { id: order.bookingId },
+      data: {
+        status: "CANCELLED",
+        cancelledBy: "SYSTEM",
+        cancelledAt: now,
+        cancelReason: "Batas waktu pembayaran escrow kedaluwarsa.",
+      },
+    });
+    await syncShiftStatus(tx, order.booking.shiftId);
+  }
+
+  await createNotification(tx, {
+    userId: order.booking.shift.shop.userId,
+    type: "PAYMENT_EXPIRED",
+    data: {
+      shiftId: order.booking.shiftId,
+      bookingId: order.bookingId,
+      shiftTitle: order.booking.shift.title,
+    },
+  });
+
+  return { expired: true as const };
+}
+
+async function notifyPayoutFailedToCapsterAndAdmins(
+  tx: PrismaTransaction,
+  params: {
+    capsterUserId: string;
+    shiftId?: string;
+    bookingId?: string;
+    shiftTitle: string;
+    safeReason: string;
+  }
+) {
+  const admins = await tx.user.findMany({
+    where: { role: "ADMIN", suspendedAt: null },
+    select: { id: true },
+  });
+
+  const recipients = new Set<string>([params.capsterUserId, ...admins.map((a) => a.id)]);
+  const items = Array.from(recipients).map((userId) => ({
+    userId,
+    type: "PAYOUT_FAILED" as const,
+    data: {
+      shiftId: params.shiftId,
+      bookingId: params.bookingId,
+      shiftTitle: params.shiftTitle,
+      reason: params.safeReason,
+    },
+  }));
+
+  await createManyNotifications(tx, items);
 }
 
 /**
@@ -190,11 +379,120 @@ export async function createOrSelectPaymentOrder(params: {
 }
 
 /**
- * Menangani webhook pembayaran terverifikasi secara idempotent (WebhookEventLog):
- * - Signature / token tidak valid -> tolak UNAUTHORIZED (HTTP 401).
- * - Event duplikat (eventId sudah ada) -> return duplicate: true tanpa efek ganda.
- * - Status PAID -> PaymentOrder PAID, Booking AWAITING_PAYMENT -> ACCEPTED (membuka WA),
- *   Transaction EARNING berstatus ESCROWED, syncShiftStatus, dan notifikasi kedua pihak.
+ * Active Reconciliation: mengecek status PaymentOrder ke gateway secara langsung saat redirect balik
+ * atau saat Owner menekan tombol "Periksa Status Pembayaran".
+ */
+export async function syncPaymentOrderWithGateway(
+  bookingId: string,
+  opts?: { ownerUserId?: string; driver?: PaymentDriver; now?: Date }
+) {
+  const order = await prisma.paymentOrder.findUnique({
+    where: { bookingId },
+    include: {
+      booking: {
+        include: {
+          shift: {
+            include: { shop: { select: { userId: true } } },
+          },
+        },
+      },
+    },
+  });
+
+  if (!order) {
+    return { status: "NO_ORDER" as const };
+  }
+
+  if (opts?.ownerUserId && order.booking.shift.shop.userId !== opts.ownerUserId) {
+    throw new DomainError("FORBIDDEN", "Anda tidak berhak mengakses pembayaran ini.");
+  }
+
+  if (order.status === "PAID") {
+    return { status: "PAID" as const, synced: false };
+  }
+  if (order.status !== "PENDING") {
+    return { status: order.status as "EXPIRED" | "REFUNDED", synced: false };
+  }
+
+  const driver = opts?.driver ?? getPaymentDriver();
+  const gatewayStatus = await driver.getPaymentOrderStatus({
+    externalId: order.externalId,
+    channel: order.channel,
+  });
+
+  const now = opts?.now ?? new Date();
+
+  if (gatewayStatus.status === "PAID") {
+    if (
+      typeof gatewayStatus.amount === "number" &&
+      gatewayStatus.amount !== order.totalAmount
+    ) {
+      throw new DomainError(
+        "VALIDATION_ERROR",
+        "Nominal pembayaran di gateway tidak sesuai dengan total tagihan."
+      );
+    }
+
+    const paidAt = gatewayStatus.paidAt ?? now;
+    const txRes = await prisma.$transaction(async (tx) => {
+      await tx.$queryRaw<{ id: string }[]>`
+        SELECT id FROM "Shift" WHERE id = ${order.booking.shiftId} FOR UPDATE
+      `;
+      await tx.$queryRaw<{ id: string }[]>`
+        SELECT id FROM "Booking" WHERE id = ${order.bookingId} FOR UPDATE
+      `;
+
+      const fresh = await tx.paymentOrder.findUnique({
+        where: { id: order.id },
+        include: {
+          booking: {
+            include: {
+              capster: { select: { userId: true } },
+              shift: {
+                include: { shop: { select: { userId: true } } },
+              },
+            },
+          },
+        },
+      });
+      if (!fresh) return { settled: false as const };
+      return await settlePaidPaymentOrderInTx(tx, fresh, paidAt);
+    });
+
+    return { status: "PAID" as const, synced: txRes.settled };
+  }
+
+  if (gatewayStatus.status === "EXPIRED") {
+    const txRes = await prisma.$transaction(async (tx) => {
+      await tx.$queryRaw<{ id: string }[]>`
+        SELECT id FROM "Shift" WHERE id = ${order.booking.shiftId} FOR UPDATE
+      `;
+      await tx.$queryRaw<{ id: string }[]>`
+        SELECT id FROM "Booking" WHERE id = ${order.bookingId} FOR UPDATE
+      `;
+
+      const fresh = await tx.paymentOrder.findUnique({
+        where: { id: order.id },
+        include: {
+          booking: {
+            include: {
+              shift: { include: { shop: { select: { userId: true } } } },
+            },
+          },
+        },
+      });
+      if (!fresh) return { expired: false as const };
+      return await expirePendingPaymentOrderInTx(tx, fresh, now);
+    });
+
+    return { status: "EXPIRED" as const, synced: txRes.expired };
+  }
+
+  return { status: "PENDING" as const, synced: false };
+}
+
+/**
+ * Menangani webhook pembayaran & payout terverifikasi secara idempotent (WebhookEventLog).
  */
 export async function handlePaymentWebhook(params: {
   rawBody: string;
@@ -240,7 +538,98 @@ export async function handlePaymentWebhook(params: {
       throw err;
     }
 
-    // 2. Cari PaymentOrder terkait
+    // 2. Tangani webhook Payout (`payout.succeeded` / `payout.failed`)
+    if (event.targetType === "PAYOUT") {
+      const payout = await tx.payoutRecord.findUnique({
+        where: { externalId: event.externalId },
+        include: {
+          transaction: {
+            include: {
+              booking: {
+                include: {
+                  shift: { select: { id: true, title: true } },
+                },
+              },
+            },
+          },
+        },
+      });
+
+      if (!payout) {
+        return { ok: true, duplicate: false, ignored: true, eventId: event.eventId };
+      }
+
+      await tx.$queryRaw<{ id: string }[]>`
+        SELECT id FROM "Transaction" WHERE id = ${payout.transactionId} FOR UPDATE
+      `;
+
+      if (event.status === "SUCCEEDED") {
+        if (payout.status !== "SUCCEEDED") {
+          await tx.payoutRecord.update({
+            where: { id: payout.id },
+            data: {
+              status: "SUCCEEDED",
+              processedAt: now,
+              failureReason: null,
+            },
+          });
+
+          await tx.transaction.update({
+            where: { id: payout.transactionId },
+            data: {
+              status: "COMPLETED",
+              paidAt: now,
+            },
+          });
+
+          await createNotification(tx, {
+            userId: payout.transaction.userId,
+            type: "PAYOUT_SUCCEEDED",
+            data: {
+              shiftId: payout.transaction.booking?.shift.id,
+              bookingId: payout.transaction.booking?.id,
+              shiftTitle: payout.transaction.booking?.shift.title ?? "Shift",
+              amount: payout.amount,
+            },
+          });
+        }
+        return { ok: true, duplicate: false, eventId: event.eventId, status: "SUCCEEDED" };
+      }
+
+      if (event.status === "FAILED") {
+        const safeReason = sanitizeSafePayoutFailureReason(event.failureReason);
+        await tx.payoutRecord.update({
+          where: { id: payout.id },
+          data: {
+            status: "FAILED",
+            failureReason: safeReason,
+          },
+        });
+
+        // Kembalikan status Transaction ke PENDING agar ditinjau Admin
+        await tx.transaction.update({
+          where: { id: payout.transactionId },
+          data: {
+            status: "PENDING",
+            paidAt: null,
+          },
+        });
+
+        await notifyPayoutFailedToCapsterAndAdmins(tx, {
+          capsterUserId: payout.transaction.userId,
+          shiftId: payout.transaction.booking?.shift.id,
+          bookingId: payout.transaction.booking?.id,
+          shiftTitle: payout.transaction.booking?.shift.title ?? "Shift",
+          safeReason,
+        });
+
+        return { ok: true, duplicate: false, eventId: event.eventId, status: "FAILED" };
+      }
+
+      return { ok: true, duplicate: false, ignored: true, eventId: event.eventId };
+    }
+
+    // 3. Tangani webhook Payment Masuk (`PaymentOrder`)
     const order = await tx.paymentOrder.findUnique({
       where: { externalId: event.externalId },
       include: {
@@ -270,101 +659,23 @@ export async function handlePaymentWebhook(params: {
     `;
 
     if (event.status === "PAID") {
+      if (typeof event.amount === "number" && event.amount !== order.totalAmount) {
+        throw new DomainError(
+          "VALIDATION_ERROR",
+          "Nominal pembayaran webhook tidak cocok dengan total tagihan."
+        );
+      }
+
       if (order.status === "PAID") {
         return { ok: true, duplicate: true, eventId: event.eventId, status: "PAID" };
       }
 
-      const paidAt = event.paidAt ?? now;
-
-      await tx.paymentOrder.update({
-        where: { id: order.id },
-        data: {
-          status: "PAID",
-          paidAt,
-        },
-      });
-
-      if (order.booking.status === "AWAITING_PAYMENT") {
-        assertBookingTransition(order.booking.status, "ACCEPTED");
-        await tx.booking.update({
-          where: { id: order.bookingId },
-          data: { status: "ACCEPTED" },
-        });
-      }
-
-      // Catat Transaction berstatus ESCROWED (idempotent lewat unique bookingId)
-      const existingTx = await tx.transaction.findUnique({
-        where: { bookingId: order.bookingId },
-      });
-      if (!existingTx) {
-        await tx.transaction.create({
-          data: {
-            userId: order.booking.capster.userId,
-            bookingId: order.bookingId,
-            type: "EARNING",
-            amount: order.shiftAmount,
-            status: "ESCROWED",
-            paidAt: null,
-          },
-        });
-      }
-
-      await syncShiftStatus(tx, order.booking.shiftId);
-
-      // Notifikasi kedua pihak (tanpa nomor WA di payload)
-      await createNotification(tx, {
-        userId: order.booking.capster.userId,
-        type: "APPLICANT_ACCEPTED",
-        data: {
-          shiftId: order.booking.shiftId,
-          bookingId: order.bookingId,
-          shiftTitle: order.booking.shift.title,
-        },
-      });
-
-      await createNotification(tx, {
-        userId: order.booking.shift.shop.userId,
-        type: "PAYMENT_CONFIRMED",
-        data: {
-          shiftId: order.booking.shiftId,
-          bookingId: order.bookingId,
-          shiftTitle: order.booking.shift.title,
-          amount: order.totalAmount,
-        },
-      });
-
+      await settlePaidPaymentOrderInTx(tx, order, event.paidAt ?? now);
       return { ok: true, duplicate: false, eventId: event.eventId, status: "PAID" };
     }
 
     if (event.status === "EXPIRED" && order.status === "PENDING") {
-      await tx.paymentOrder.update({
-        where: { id: order.id },
-        data: { status: "EXPIRED" },
-      });
-
-      if (order.booking.status === "AWAITING_PAYMENT") {
-        await tx.booking.update({
-          where: { id: order.bookingId },
-          data: {
-            status: "CANCELLED",
-            cancelledBy: "SYSTEM",
-            cancelledAt: now,
-            cancelReason: "Batas waktu pembayaran escrow kedaluwarsa.",
-          },
-        });
-        await syncShiftStatus(tx, order.booking.shiftId);
-      }
-
-      await createNotification(tx, {
-        userId: order.booking.shift.shop.userId,
-        type: "PAYMENT_EXPIRED",
-        data: {
-          shiftId: order.booking.shiftId,
-          bookingId: order.bookingId,
-          shiftTitle: order.booking.shift.title,
-        },
-      });
-
+      await expirePendingPaymentOrderInTx(tx, order, now);
       return { ok: true, duplicate: false, eventId: event.eventId, status: "EXPIRED" };
     }
 
@@ -504,6 +815,7 @@ export async function processEligiblePayouts(params?: {
   });
 
   let disbursedCount = 0;
+  let processingCount = 0;
   let frozenCount = 0;
   let failedCount = 0;
   let missingAccountCount = 0;
@@ -577,6 +889,7 @@ export async function processEligiblePayouts(params?: {
         const externalId = `bc_payout_${trx.id.slice(0, 10)}_${crypto.randomBytes(3).toString("hex")}`;
 
         const payoutRes = await driver.createPayout({
+          transactionId: trx.id,
           externalId,
           channel: capster.payoutChannel,
           amount: trx.amount,
@@ -584,6 +897,10 @@ export async function processEligiblePayouts(params?: {
           accountHolderName: capster.payoutAccountName,
           description: `Pencairan Shift ${trx.booking.shift.title}`,
         });
+
+        const safeFailureReason = payoutRes.failureReason
+          ? sanitizeSafePayoutFailureReason(payoutRes.failureReason)
+          : null;
 
         await tx.payoutRecord.create({
           data: {
@@ -593,7 +910,7 @@ export async function processEligiblePayouts(params?: {
             amount: trx.amount,
             status: payoutRes.status,
             processedAt: payoutRes.status === "SUCCEEDED" ? now : null,
-            failureReason: payoutRes.failureReason ?? null,
+            failureReason: safeFailureReason,
           },
         });
 
@@ -620,10 +937,29 @@ export async function processEligiblePayouts(params?: {
           return "DISBURSED" as const;
         }
 
-        return payoutRes.status === "FAILED" ? ("FAILED" as const) : ("SKIP" as const);
+        if (payoutRes.status === "FAILED") {
+          const reason = safeFailureReason || "Pencairan gagal diproses oleh gateway.";
+          await tx.transaction.update({
+            where: { id: trx.id },
+            data: { status: "PENDING", paidAt: null },
+          });
+
+          await notifyPayoutFailedToCapsterAndAdmins(tx, {
+            capsterUserId: trx.userId,
+            shiftId: trx.booking.shift.id,
+            bookingId: trx.booking.id,
+            shiftTitle: trx.booking.shift.title,
+            safeReason: reason,
+          });
+
+          return "FAILED" as const;
+        }
+
+        return "PROCESSING" as const;
       });
 
       if (outcome === "DISBURSED") disbursedCount++;
+      else if (outcome === "PROCESSING") processingCount++;
       else if (outcome === "FROZEN") frozenCount++;
       else if (outcome === "FAILED") failedCount++;
       else if (outcome === "MISSING_ACCOUNT") missingAccountCount++;
@@ -634,6 +970,7 @@ export async function processEligiblePayouts(params?: {
 
   return {
     disbursedCount,
+    processingCount,
     frozenCount,
     failedCount,
     missingAccountCount,
@@ -680,6 +1017,7 @@ export async function simulateSandboxPaymentPaid(params: {
     eventType: "payment.paid",
     externalId: order.externalId,
     status: "PAID",
+    amount: order.totalAmount,
     paidAt: new Date().toISOString(),
   });
 
@@ -689,4 +1027,3 @@ export async function simulateSandboxPaymentPaid(params: {
     driver,
   });
 }
-

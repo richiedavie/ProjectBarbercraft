@@ -535,6 +535,10 @@ export const copy = {
     openCheckoutBtn: (channel: string) => `Bayar via ${channel}`,
     sandboxSimulateBtn: "Simulasi Pembayaran Lunas (Sandbox)",
     sandboxSimulatingBtn: "Memverifikasi Webhook Sandbox...",
+    checkStatusBtn: "Periksa Status Pembayaran",
+    checkingStatusBtn: "Memeriksa Status...",
+    statusStillPendingMsg: "Pembayaran masih menunggu penyelesaian di gateway.",
+    countdownLabel: "Sisa waktu pembayaran",
     paidBannerTitle: "Pembayaran Escrow Berhasil",
     paidBannerDesc:
       "Dana telah diamankan di escrow, status booking kini Diterima (ACCEPTED), dan kontak WhatsApp sudah terbuka.",
@@ -573,6 +577,9 @@ export const copy = {
     notifPayoutSucceededTitle: "Dana Shift Cair Otomatis",
     notifPayoutSucceededMsg: (shiftTitle: string, amountFormatted: string) =>
       `Pendapatan sebesar ${amountFormatted} dari shift ${shiftTitle} telah dicairkan ke akun e-wallet Anda.`,
+    notifPayoutFailedTitle: "Pencairan Dana Gagal",
+    notifPayoutFailedMsg: (shiftTitle: string, reason: string) =>
+      `Pencairan dana untuk shift ${shiftTitle} gagal diproses (${reason}). Tim admin akan meninjau kendala ini.`,
     notifPayoutHeldTitle: "Pencairan Ditahan Sementara",
     notifPayoutHeldMsg: (shiftTitle: string) =>
       `Pencairan dana untuk shift ${shiftTitle} ditahan sementara karena terdapat laporan sengketa aktif.`,

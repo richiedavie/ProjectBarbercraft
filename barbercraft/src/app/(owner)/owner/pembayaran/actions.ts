@@ -6,7 +6,9 @@ import { runAction } from "@/server/action-helper";
 import { requireOwner } from "@/server/auth";
 import {
   createOrSelectPaymentOrder,
+  generateQrCodeDataUrl,
   simulateSandboxPaymentPaid,
+  syncPaymentOrderWithGateway,
 } from "@/server/services/payments";
 import type { ActionResult } from "@/server/types";
 
@@ -22,6 +24,7 @@ export async function createPaymentOrderAction(params: {
     platformFee: number;
     totalAmount: number;
     qrString: string | null;
+    qrDataUrl: string | null;
     checkoutUrl: string | null;
     expiresAt: string;
     status: string;
@@ -36,6 +39,10 @@ export async function createPaymentOrderAction(params: {
       channel: params.channel,
     });
 
+    const qrDataUrl = order.qrString
+      ? await generateQrCodeDataUrl(order.qrString)
+      : null;
+
     revalidatePath(`/owner/pembayaran/${params.bookingId}`);
     revalidatePath("/owner/pelamar");
 
@@ -47,9 +54,35 @@ export async function createPaymentOrderAction(params: {
       platformFee: order.platformFee,
       totalAmount: order.totalAmount,
       qrString: order.qrString,
+      qrDataUrl,
       checkoutUrl: order.checkoutUrl,
       expiresAt: order.expiresAt.toISOString(),
       status: order.status,
+    };
+  });
+}
+
+export async function syncPaymentStatusAction(
+  bookingId: string
+): Promise<ActionResult<{ status: string; synced: boolean }>> {
+  return runAction(async () => {
+    const { user } = await requireOwner();
+
+    const res = await syncPaymentOrderWithGateway(bookingId, {
+      ownerUserId: user.id,
+    });
+
+    if (res.synced || res.status !== "PENDING") {
+      revalidatePath(`/owner/pembayaran/${bookingId}`);
+      revalidatePath("/owner/pelamar");
+      revalidatePath("/owner/shift");
+      revalidatePath("/capster/lamaran");
+      revalidatePath("/capster/dompet");
+    }
+
+    return {
+      status: res.status,
+      synced: Boolean("synced" in res && res.synced),
     };
   });
 }
@@ -74,4 +107,3 @@ export async function simulateSandboxPaymentAction(
     return { ok: true };
   });
 }
-

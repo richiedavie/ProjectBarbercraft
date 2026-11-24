@@ -2,6 +2,10 @@ import { notFound, redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { calculatePlatformFee, getPaymentDriver } from "@/server/payments";
+import {
+  generateQrCodeDataUrl,
+  syncPaymentOrderWithGateway,
+} from "@/server/services/payments";
 import { OwnerPaymentView } from "@/components/owner/OwnerPaymentView";
 
 interface PageProps {
@@ -17,6 +21,32 @@ export default async function OwnerPaymentPage({ params }: PageProps) {
   }
 
   const { bookingId } = await params;
+
+  const initialCheck = await prisma.booking.findUnique({
+    where: { id: bookingId },
+    select: {
+      id: true,
+      status: true,
+      shift: { select: { shop: { select: { userId: true } } } },
+      paymentOrder: { select: { status: true } },
+    },
+  });
+
+  if (!initialCheck || initialCheck.shift.shop.userId !== user.id) {
+    notFound();
+  }
+
+  // Active Reconciliation saat Owner diarahkan balik / membuka halaman pembayaran
+  if (
+    initialCheck.status === "AWAITING_PAYMENT" &&
+    initialCheck.paymentOrder?.status === "PENDING"
+  ) {
+    try {
+      await syncPaymentOrderWithGateway(bookingId, { ownerUserId: user.id });
+    } catch (err) {
+      console.error("[OwnerPaymentPage] Gagal sinkronisasi aktif pembayaran:", err);
+    }
+  }
 
   const booking = await prisma.booking.findUnique({
     where: { id: bookingId },
@@ -44,6 +74,10 @@ export default async function OwnerPaymentPage({ params }: PageProps) {
   const totalAmount = shiftAmount + platformFee;
   const isSandbox = getPaymentDriver().providerName === "sandbox";
 
+  const qrDataUrl = booking.paymentOrder?.qrString
+    ? await generateQrCodeDataUrl(booking.paymentOrder.qrString)
+    : null;
+
   return (
     <OwnerPaymentView
       bookingId={booking.id}
@@ -68,6 +102,7 @@ export default async function OwnerPaymentPage({ params }: PageProps) {
               totalAmount: booking.paymentOrder.totalAmount,
               status: booking.paymentOrder.status,
               qrString: booking.paymentOrder.qrString,
+              qrDataUrl,
               checkoutUrl: booking.paymentOrder.checkoutUrl,
               expiresAt: booking.paymentOrder.expiresAt.toISOString(),
               paidAt: booking.paymentOrder.paidAt
@@ -79,4 +114,3 @@ export default async function OwnerPaymentPage({ params }: PageProps) {
     />
   );
 }
-

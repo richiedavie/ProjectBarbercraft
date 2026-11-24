@@ -3,11 +3,13 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Check, CheckCircle2, Copy, Clock, QrCode, Wallet } from "lucide-react";
+import QRCode from "qrcode";
+import { Check, CheckCircle2, Copy, Clock, QrCode, RefreshCw, Wallet } from "lucide-react";
 import type { PaymentChannel } from "@prisma/client";
 import {
   createPaymentOrderAction,
   simulateSandboxPaymentAction,
+  syncPaymentStatusAction,
 } from "@/app/(owner)/owner/pembayaran/actions";
 import { copy } from "@/lib/copy";
 import { formatDateId, formatDateTimeWib, formatRupiah, formatTimeRange } from "@/lib/format";
@@ -21,6 +23,7 @@ interface PaymentOrderDTO {
   totalAmount: number;
   status: string;
   qrString: string | null;
+  qrDataUrl?: string | null;
   checkoutUrl: string | null;
   expiresAt: string;
   paidAt: string | null;
@@ -47,6 +50,15 @@ const CHANNELS: { id: PaymentChannel; label: string; desc: string }[] = [
   { id: "GOPAY", label: "GoPay", desc: "Bayar cepat lewat akun GoPay" },
 ];
 
+function formatCountdown(msRemaining: number): string {
+  if (msRemaining <= 0) return "00:00:00";
+  const totalSec = Math.floor(msRemaining / 1000);
+  const hh = String(Math.floor(totalSec / 3600)).padStart(2, "0");
+  const mm = String(Math.floor((totalSec % 3600) / 60)).padStart(2, "0");
+  const ss = String(totalSec % 60).padStart(2, "0");
+  return `${hh}:${mm}:${ss}`;
+}
+
 export function OwnerPaymentView({
   bookingId,
   bookingStatus,
@@ -66,18 +78,62 @@ export function OwnerPaymentView({
     initialOrder?.channel ?? "QRIS"
   );
   const [order, setOrder] = React.useState<PaymentOrderDTO | null>(initialOrder);
+  const [clientQr, setClientQr] = React.useState<{
+    qrString: string;
+    dataUrl: string;
+  } | null>(null);
   const [status, setStatus] = React.useState(bookingStatus);
   const [creating, setCreating] = React.useState(false);
+  const [checking, setChecking] = React.useState(false);
   const [simulating, setSimulating] = React.useState(false);
   const [copied, setCopied] = React.useState(false);
+  const [notice, setNotice] = React.useState<string | null>(null);
   const [error, setError] = React.useState<string | null>(null);
+  const [nowMs, setNowMs] = React.useState(() => Date.now());
 
   const isPaid = status === "ACCEPTED" || status === "COMPLETED" || order?.status === "PAID";
   const isExpired = status === "CANCELLED" || order?.status === "EXPIRED";
 
+  // Hitung mundur batas waktu bayar
+  React.useEffect(() => {
+    if (!order || isPaid || isExpired) return;
+    const timer = window.setInterval(() => {
+      setNowMs(Date.now());
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [order, isPaid, isExpired]);
+
+  // Render QRIS secara lokal di client jika belum ada qrDataUrl dari server
+  React.useEffect(() => {
+    const qrStr = order?.qrString;
+    if (!qrStr || order?.qrDataUrl) {
+      return;
+    }
+    let active = true;
+    QRCode.toDataURL(qrStr, {
+      width: 240,
+      margin: 2,
+      color: { dark: "#1B1B1B", light: "#FFFFFF" },
+    })
+      .then((url) => {
+        if (active) setClientQr({ qrString: qrStr, dataUrl: url });
+      })
+      .catch(() => {
+        // fallback ke ikon QR + string QRIS
+      });
+    return () => {
+      active = false;
+    };
+  }, [order?.qrString, order?.qrDataUrl]);
+
+  const localQrDataUrl =
+    order?.qrDataUrl ??
+    (order?.qrString && clientQr?.qrString === order.qrString ? clientQr.dataUrl : null);
+
   const handleCreateOrder = async () => {
     setCreating(true);
     setError(null);
+    setNotice(null);
 
     const res = await createPaymentOrderAction({
       bookingId,
@@ -96,9 +152,38 @@ export function OwnerPaymentView({
     });
   };
 
+  const handleCheckStatus = async () => {
+    setChecking(true);
+    setError(null);
+    setNotice(null);
+
+    const res = await syncPaymentStatusAction(bookingId);
+    setChecking(false);
+
+    if (!res.ok) {
+      setError(res.error || "Gagal memeriksa status pembayaran.");
+      return;
+    }
+
+    if (res.data.status === "PAID") {
+      setStatus("ACCEPTED");
+      setOrder((prev) =>
+        prev ? { ...prev, status: "PAID", paidAt: new Date().toISOString() } : prev
+      );
+      router.refresh();
+    } else if (res.data.status === "EXPIRED") {
+      setStatus("CANCELLED");
+      setOrder((prev) => (prev ? { ...prev, status: "EXPIRED" } : prev));
+      router.refresh();
+    } else {
+      setNotice(copy.escrow.statusStillPendingMsg);
+    }
+  };
+
   const handleSimulatePaid = async () => {
     setSimulating(true);
     setError(null);
+    setNotice(null);
 
     const res = await simulateSandboxPaymentAction(bookingId);
     setSimulating(false);
@@ -126,6 +211,8 @@ export function OwnerPaymentView({
     }
   };
 
+  const msRemaining = order ? new Date(order.expiresAt).getTime() - nowMs : 0;
+
   return (
     <div className="space-y-6 max-w-2xl">
       <div>
@@ -149,12 +236,17 @@ export function OwnerPaymentView({
             </p>
           </div>
           {order && !isPaid && !isExpired && (
-            <div className="text-xs text-[#5C5C5C] flex items-center gap-1.5 bg-[#FFF9F0] border border-[#E6DFD3] px-3 py-1.5 rounded-[8px]">
-              <Clock className="w-3.5 h-3.5 text-[#F26B21]" />
-              <span>
-                {copy.escrow.expiresAtLabel}:{" "}
-                <strong className="text-[#1B1B1B]">{formatDateTimeWib(order.expiresAt)}</strong>
-              </span>
+            <div className="text-xs text-[#5C5C5C] space-y-1 bg-[#FFF9F0] border border-[#E6DFD3] px-3 py-2 rounded-[8px]">
+              <div className="flex items-center gap-1.5">
+                <Clock className="w-3.5 h-3.5 text-[#F26B21]" />
+                <span>
+                  {copy.escrow.expiresAtLabel}:{" "}
+                  <strong className="text-[#1B1B1B]">{formatDateTimeWib(order.expiresAt)}</strong>
+                </span>
+              </div>
+              <div className="font-mono text-[11px] font-bold text-[#F26B21]">
+                {copy.escrow.countdownLabel}: {formatCountdown(msRemaining)}
+              </div>
             </div>
           )}
         </div>
@@ -184,6 +276,12 @@ export function OwnerPaymentView({
       {error && (
         <div className="p-4 rounded-[10px] border border-[#C0392B] bg-[#FFF9F0] text-xs font-medium text-[#C0392B]">
           {error}
+        </div>
+      )}
+
+      {notice && (
+        <div className="p-4 rounded-[10px] border border-[#E6DFD3] bg-[#FFF9F0] text-xs font-medium text-[#1B1B1B]">
+          {notice}
         </div>
       )}
 
@@ -286,10 +384,23 @@ export function OwnerPaymentView({
                     {copy.escrow.qrisInstructions}
                   </p>
                   <div className="p-4 rounded-[8px] bg-white border border-[#E6DFD3] flex flex-col items-center gap-3">
-                    <div className="w-36 h-36 border-2 border-[#1B1B1B] rounded-[8px] flex flex-col items-center justify-center bg-[#FFF9F0] text-[#1B1B1B]">
-                      <QrCode className="w-20 h-20" strokeWidth={1.5} />
-                      <span className="text-[10px] font-mono font-bold mt-1">QRIS BARBERCRAFT</span>
-                    </div>
+                    {localQrDataUrl ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={localQrDataUrl}
+                        alt="QRIS Pembayaran BarberCraft"
+                        width={220}
+                        height={220}
+                        className="w-52 h-52 border border-[#E6DFD3] rounded-[8px] bg-white p-1"
+                      />
+                    ) : (
+                      <div className="w-52 h-52 border border-[#E6DFD3] rounded-[8px] flex flex-col items-center justify-center bg-white text-[#1B1B1B]">
+                        <QrCode className="w-20 h-20" strokeWidth={1.5} />
+                        <span className="text-[10px] font-mono font-bold mt-1">
+                          Membuat QRIS...
+                        </span>
+                      </div>
+                    )}
                     <p className="text-[11px] font-mono text-[#5C5C5C] break-all text-center max-w-full">
                       {order.qrString}
                     </p>
@@ -330,7 +441,22 @@ export function OwnerPaymentView({
                 </div>
               )}
 
-              {isSandbox && (
+              {/* Kontrol Status Gateway (Xendit vs Sandbox) */}
+              {!isSandbox ? (
+                <div className="flex items-center justify-between gap-3 flex-wrap pt-1">
+                  <button
+                    type="button"
+                    onClick={handleCheckStatus}
+                    disabled={checking}
+                    className="inline-flex items-center gap-2 px-4 py-2.5 rounded-[8px] border border-[#1B1B1B] bg-white text-[#1B1B1B] hover:bg-[#FFF9F0] text-xs font-bold disabled:opacity-50 cursor-pointer"
+                  >
+                    <RefreshCw className={`w-3.5 h-3.5 ${checking ? "animate-spin" : ""}`} />
+                    <span>
+                      {checking ? copy.escrow.checkingStatusBtn : copy.escrow.checkStatusBtn}
+                    </span>
+                  </button>
+                </div>
+              ) : (
                 <div className="p-4 rounded-[10px] bg-white border border-[#1B1B1B] space-y-2.5">
                   <p className="text-xs font-bold text-[#1B1B1B]">
                     Mode Sandbox Aktif (Pengembangan Lokal)
@@ -357,4 +483,3 @@ export function OwnerPaymentView({
     </div>
   );
 }
-
