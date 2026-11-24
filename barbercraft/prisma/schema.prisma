@@ -63,6 +63,7 @@ enum AuditAction {
   REPORT_RESOLVED
   REPORT_REJECTED
   NO_SHOW_REVERSED
+  MEDIA_REMOVED
 }
 
 enum ReportType {
@@ -93,6 +94,19 @@ enum NotificationType {
   REPORT_RESOLVED
   NO_SHOW_REVERSED
   REVIEW_HIDDEN
+  MEDIA_REMOVED
+}
+
+enum MediaKind {
+  AVATAR
+  PORTFOLIO
+  CERTIFICATE
+  SHOP_PHOTO
+}
+
+enum MediaVisibility {
+  PUBLIC_TO_LOGGED_IN
+  PRIVATE
 }
 
 // --------------------------------------
@@ -125,6 +139,8 @@ model User {
   auditLogs      AuditLog[]      @relation("AuditActor")
   reportsFiled   Report[]        @relation("ReportReporter")
   reportsResolved Report[]       @relation("ReportResolver")
+  media          Media[]         @relation("MediaOwner")
+  removedMedia   Media[]         @relation("MediaRemover")
 }
 
 model Session {
@@ -380,4 +396,29 @@ model Report {
 
   @@index([status, createdAt])
   @@index([reporterId, status])
+}
+
+model Media {
+  id           String          @id @default(uuid())
+  ownerUserId  String
+  owner        User            @relation("MediaOwner", fields: [ownerUserId], references: [id], onDelete: Cascade)
+  kind         MediaKind
+  storageKey   String          @unique
+  mimeType     String
+  sizeBytes    Int
+  width        Int?
+  height       Int?
+  label        String?
+  sortOrder    Int             @default(0)
+  visibility   MediaVisibility
+  createdAt    DateTime        @default(now())
+  removedAt    DateTime?
+  removedById  String?
+  removedBy    User?           @relation("MediaRemover", fields: [removedById], references: [id], onDelete: SetNull)
+  removeReason String?
+  cleanedAt    DateTime?
+
+  @@index([ownerUserId, kind, removedAt])
+  @@index([ownerUserId, createdAt])
+  @@index([removedAt, cleanedAt])
 }
