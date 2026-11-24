@@ -8,8 +8,13 @@ export interface MonthlyAmountPoint {
   pending: number;
 }
 
-function getLast6MonthsBuckets(): { monthKey: string; label: string; start: Date }[] {
-  const now = new Date();
+const WIB_OFFSET_MS = 7 * 60 * 60 * 1000;
+
+function getLast6MonthsBuckets(now = new Date()): { monthKey: string; label: string; start: Date }[] {
+  const wibNow = new Date(now.getTime() + WIB_OFFSET_MS);
+  const wibYear = wibNow.getUTCFullYear();
+  const wibMonth = wibNow.getUTCMonth();
+
   const buckets: { monthKey: string; label: string; start: Date }[] = [];
   const formatter = new Intl.DateTimeFormat("id-ID", {
     month: "short",
@@ -18,19 +23,22 @@ function getLast6MonthsBuckets(): { monthKey: string; label: string; start: Date
   });
 
   for (let i = 5; i >= 0; i--) {
-    const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - i, 1));
-    const key = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
+    const startUtcMs = Date.UTC(wibYear, wibMonth - i, 1) - WIB_OFFSET_MS;
+    const start = new Date(startUtcMs);
+    const wibStart = new Date(startUtcMs + WIB_OFFSET_MS);
+    const key = `${wibStart.getUTCFullYear()}-${String(wibStart.getUTCMonth() + 1).padStart(2, "0")}`;
     buckets.push({
       monthKey: key,
-      label: formatter.format(d),
-      start: d,
+      label: formatter.format(start),
+      start,
     });
   }
   return buckets;
 }
 
-function toMonthKey(date: Date): string {
-  return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, "0")}`;
+export function toWibMonthKey(date: Date): string {
+  const wib = new Date(date.getTime() + WIB_OFFSET_MS);
+  return `${wib.getUTCFullYear()}-${String(wib.getUTCMonth() + 1).padStart(2, "0")}`;
 }
 
 export async function getOwnerAnalytics(ownerUserId: string) {
@@ -111,7 +119,7 @@ export async function getOwnerAnalytics(ownerUserId: string) {
   let totalPending = 0;
 
   for (const t of transactions) {
-    const key = toMonthKey(t.createdAt);
+    const key = toWibMonthKey(t.createdAt);
     const bucket = monthMap.get(key);
     if (t.status === "COMPLETED") {
       totalPaid += t.amount;
@@ -248,7 +256,7 @@ export async function getCapsterAnalytics(capsterUserId: string) {
   let totalPending = 0;
 
   for (const t of transactions) {
-    const key = toMonthKey(t.createdAt);
+    const key = toWibMonthKey(t.createdAt);
     const bucket = monthMap.get(key);
     if (t.status === "COMPLETED") {
       totalPaid += t.amount;
@@ -318,7 +326,7 @@ export async function getAdminAnalytics() {
   );
 
   for (const u of users) {
-    const bucket = growthMap.get(toMonthKey(u.createdAt));
+    const bucket = growthMap.get(toWibMonthKey(u.createdAt));
     if (!bucket) continue;
     if (u.role === "OWNER") bucket.owners++;
     if (u.role === "CAPSTER") bucket.capsters++;

@@ -28,15 +28,23 @@ export default async function OwnerSummaryPage() {
   return (
     <div className="space-y-6">
       {/* Page Title & Action */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-bold text-[#1B1B1B]">{copy.ownerSummary.title}</h1>
-        <Link
-          href="/owner/shift/baru"
-          className="bg-[#F26B21] hover:bg-[#D85812] active:scale-95 text-white font-bold px-4 py-2.5 rounded-[10px] text-sm inline-flex items-center gap-1.5 min-h-[48px] transition-all"
-        >
-          <Plus className="w-4 h-4" strokeWidth={1.5} />
-          <span>{copy.ownerSummary.newShiftBtn}</span>
-        </Link>
+        <div className="flex items-center gap-2">
+          <Link
+            href="/owner/analitik"
+            className="border border-[#E6DFD3] bg-white hover:border-[#1B1B1B] text-[#1B1B1B] font-bold px-4 py-2.5 rounded-[10px] text-xs sm:text-sm inline-flex items-center min-h-[48px] transition-all"
+          >
+            Lihat Analitik Lengkap
+          </Link>
+          <Link
+            href="/owner/shift/baru"
+            className="bg-[#F26B21] hover:bg-[#D85812] active:scale-95 text-white font-bold px-4 py-2.5 rounded-[10px] text-sm inline-flex items-center gap-1.5 min-h-[48px] transition-all"
+          >
+            <Plus className="w-4 h-4" strokeWidth={1.5} />
+            <span>{copy.ownerSummary.newShiftBtn}</span>
+          </Link>
+        </div>
       </div>
 
       {/* 3 Stat Cards */}

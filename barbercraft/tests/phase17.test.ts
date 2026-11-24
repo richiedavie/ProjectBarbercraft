@@ -10,8 +10,10 @@ import {
   getAdminAnalytics,
   getCapsterAnalytics,
   getOwnerAnalytics,
+  toWibMonthKey,
 } from "@/lib/queries/analytics";
 import { buildCsv, escapeCsvCell } from "@/lib/csv";
+import { checkExportRateLimit } from "@/lib/security/export-rate-limit";
 
 describe("Phase 17 Automated Tests: Analytics & Safe CSV Export", () => {
   beforeEach(async () => {
@@ -76,6 +78,19 @@ describe("Phase 17 Automated Tests: Analytics & Safe CSV Export", () => {
     const csv = buildCsv(["Nama", "Catatan"], [["=HACK", "Normal"]]);
     expect(csv.startsWith("\uFEFF")).toBe(true);
     expect(csv).toContain("\"'=HACK\"");
+  });
+
+  it("3. Batas bulan menggunakan WIB (+07:00) dan rate limit ekspor CSV memblokir spam", () => {
+    // 30 Nov 2026 19:00 UTC = 1 Des 2026 02:00 WIB -> harus masuk bucket 2026-12
+    expect(toWibMonthKey(new Date("2026-11-30T19:00:00.000Z"))).toBe("2026-12");
+    // 30 Nov 2026 16:59 UTC = 30 Nov 2026 23:59 WIB -> tetap 2026-11
+    expect(toWibMonthKey(new Date("2026-11-30T16:59:59.000Z"))).toBe("2026-11");
+
+    const uid = `rate-test-${Date.now()}`;
+    for (let i = 0; i < 10; i++) {
+      expect(checkExportRateLimit(uid)).toBe(true);
+    }
+    expect(checkExportRateLimit(uid)).toBe(false);
   });
 });
 

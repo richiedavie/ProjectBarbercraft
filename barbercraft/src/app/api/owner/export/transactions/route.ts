@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { buildCsv } from "@/lib/csv";
+import { checkExportRateLimit } from "@/lib/security/export-rate-limit";
 
 export const dynamic = "force-dynamic";
 
@@ -13,6 +14,12 @@ export async function GET() {
   if (user.role !== "OWNER" || !user.barberProfile) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
+  if (!checkExportRateLimit(user.id)) {
+    return NextResponse.json(
+      { error: "Terlalu banyak permintaan ekspor. Coba lagi beberapa menit lagi." },
+      { status: 429 }
+    );
+  }
 
   const rows = await prisma.transaction.findMany({
     where: {
@@ -20,6 +27,7 @@ export async function GET() {
       booking: { shift: { shopId: user.barberProfile.id } },
     },
     orderBy: { createdAt: "desc" },
+    take: 5000,
     include: {
       user: { select: { name: true } },
       booking: {

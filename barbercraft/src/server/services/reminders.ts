@@ -28,9 +28,11 @@ export async function processShiftReminders(now = new Date()) {
     where: {
       status: "ACCEPTED",
       reminder24hSentAt: null,
+      capster: { user: { suspendedAt: null } },
       shift: {
         status: { in: ["OPEN", "BOOKED"] },
         startAt: { gte: in22h, lte: in24h },
+        shop: { user: { suspendedAt: null } },
       },
     },
     include: {
@@ -74,9 +76,11 @@ export async function processShiftReminders(now = new Date()) {
     where: {
       status: "ACCEPTED",
       reminder3hSentAt: null,
+      capster: { user: { suspendedAt: null } },
       shift: {
         status: { in: ["OPEN", "BOOKED"] },
         startAt: { gte: now, lte: in3h },
+        shop: { user: { suspendedAt: null } },
       },
     },
     include: {
@@ -144,12 +148,22 @@ export async function processShiftReminders(now = new Date()) {
       },
     },
     include: {
-      capster: { select: { userId: true } },
+      capster: {
+        select: {
+          userId: true,
+          user: { select: { suspendedAt: true } },
+        },
+      },
       shift: {
         select: {
           id: true,
           title: true,
-          shop: { select: { userId: true } },
+          shop: {
+            select: {
+              userId: true,
+              user: { select: { suspendedAt: true } },
+            },
+          },
         },
       },
       reviews: {
@@ -169,7 +183,7 @@ export async function processShiftReminders(now = new Date()) {
       const reviewerIds = new Set(b.reviews.map((r) => r.reviewerId));
       let sentForBooking = false;
 
-      if (!reviewerIds.has(b.capster.userId)) {
+      if (!b.capster.user.suspendedAt && !reviewerIds.has(b.capster.userId)) {
         await createNotification(tx, {
           userId: b.capster.userId,
           type: "REVIEW_REMINDER",
@@ -182,7 +196,7 @@ export async function processShiftReminders(now = new Date()) {
         sentForBooking = true;
       }
 
-      if (!reviewerIds.has(b.shift.shop.userId)) {
+      if (!b.shift.shop.user.suspendedAt && !reviewerIds.has(b.shift.shop.userId)) {
         await createNotification(tx, {
           userId: b.shift.shop.userId,
           type: "REVIEW_REMINDER",

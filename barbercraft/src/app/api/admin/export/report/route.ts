@@ -3,6 +3,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { buildCsv } from "@/lib/csv";
 import { recordAuditLog } from "@/server/services/audit";
+import { checkExportRateLimit } from "@/lib/security/export-rate-limit";
 
 export const dynamic = "force-dynamic";
 
@@ -15,6 +16,12 @@ export async function GET(request: Request) {
   }
   if (user.role !== "ADMIN") {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
+  if (!checkExportRateLimit(user.id)) {
+    return NextResponse.json(
+      { error: "Terlalu banyak permintaan ekspor. Coba lagi beberapa menit lagi." },
+      { status: 429 }
+    );
   }
 
   const url = new URL(request.url);
@@ -29,7 +36,7 @@ export async function GET(request: Request) {
   if (type === "transactions") {
     const rows = await prisma.transaction.findMany({
       orderBy: { createdAt: "desc" },
-      take: 2000,
+      take: 5000,
       include: {
         user: { select: { name: true } },
         booking: {
@@ -60,7 +67,7 @@ export async function GET(request: Request) {
   } else if (type === "users") {
     const rows = await prisma.user.findMany({
       orderBy: { createdAt: "desc" },
-      take: 2000,
+      take: 5000,
       select: {
         id: true,
         name: true,
@@ -85,7 +92,7 @@ export async function GET(request: Request) {
   } else {
     const rows = await prisma.report.findMany({
       orderBy: { createdAt: "desc" },
-      take: 2000,
+      take: 5000,
       include: {
         reporter: { select: { name: true } },
       },

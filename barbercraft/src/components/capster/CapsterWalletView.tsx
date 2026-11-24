@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import { TrendingUp, Clock, CheckCircle2, Info } from "lucide-react";
 import { StatCard } from "@/components/shared/StatCard";
 import { EmptyState } from "@/components/shared/EmptyState";
@@ -29,11 +30,19 @@ export function CapsterWalletView({ metrics, transactions }: CapsterWalletViewPr
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div>
-        <h1 className="text-2xl font-bold text-[#1B1B1B]">{copy.capsterWallet.title}</h1>
-        <p className="text-sm text-[#5C5C5C] mt-1">
-          Pantau riwayat pendapatan kerja shift dan status pembayaran dari owner.
-        </p>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold text-[#1B1B1B]">{copy.capsterWallet.title}</h1>
+          <p className="text-sm text-[#5C5C5C] mt-1">
+            Pantau riwayat pendapatan kerja shift dan status pembayaran dari owner.
+          </p>
+        </div>
+        <Link
+          href="/capster/analitik"
+          className="border border-[#E6DFD3] bg-white hover:border-[#1B1B1B] text-[#1B1B1B] font-bold px-4 py-2 rounded-[10px] text-xs sm:text-sm inline-flex items-center"
+        >
+          Lihat Analitik Lengkap
+        </Link>
       </div>
 
       {/* Banner Edukasi */}

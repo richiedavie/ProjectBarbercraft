@@ -161,5 +161,32 @@ describe("Phase 16 Automated Tests: Schedule & Review Reminders", () => {
     });
     expect(count).toBe(1);
   });
+
+  it("6. Akun tersuspend tidak menerima pengingat jadwal H-24 maupun H-3", async () => {
+    const owner = await createTestOwner();
+    const capster = await createTestCapster();
+    const now = new Date();
+
+    await testPrisma.user.update({
+      where: { id: capster.user.id },
+      data: { suspendedAt: now },
+    });
+
+    const shift2h = await createTestShift({
+      shopId: owner.profile.id,
+      status: "BOOKED",
+      startAt: new Date(now.getTime() + 2 * 60 * 60 * 1000),
+      endAt: new Date(now.getTime() + 6 * 60 * 60 * 1000),
+    });
+    await createTestBooking({
+      shiftId: shift2h.id,
+      capsterId: capster.profile.id,
+      status: "ACCEPTED",
+    });
+
+    const res = await processShiftReminders(now);
+    expect(res.sent3h).toBe(0);
+    expect(res.sent24h).toBe(0);
+  });
 });
 

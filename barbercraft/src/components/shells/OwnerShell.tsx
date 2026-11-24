@@ -11,6 +11,7 @@ import {
   LogOut,
   Scissors,
   UserSearch,
+  BarChart3,
 } from "lucide-react";
 import { NavItem, BottomNavItem } from "@/components/shared/NavItem";
 import { AccountMenu } from "@/components/shared/AccountMenu";
@@ -69,6 +70,12 @@ export function OwnerShell({
       label: copy.ownerNav.barbershop,
       icon: <Store className="w-5 h-5" strokeWidth={1.5} />,
       isActive: pathname.startsWith("/owner/barbershop"),
+    },
+    {
+      href: "/owner/analitik",
+      label: "Analitik",
+      icon: <BarChart3 className="w-5 h-5" strokeWidth={1.5} />,
+      isActive: pathname.startsWith("/owner/analitik"),
     },
   ];
 
@@ -165,9 +172,9 @@ export function OwnerShell({
         </main>
       </div>
 
-      {/* Mobile Bottom Nav */}
+      {/* Mobile Bottom Nav (4 menu utama) */}
       <nav className="md:hidden fixed bottom-0 left-0 right-0 h-16 bg-white border-t border-[#E6DFD3] flex items-center justify-around z-40 px-2">
-        {navItems.map((item) => (
+        {navItems.slice(0, 4).map((item) => (
           <BottomNavItem
             key={item.href}
             href={item.href}
