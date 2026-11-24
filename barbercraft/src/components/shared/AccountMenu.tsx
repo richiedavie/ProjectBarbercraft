@@ -115,7 +115,20 @@ export function AccountMenu({
           {/* Logout Action */}
           <form
             action={async () => {
-              await logoutAction(redirectToOnLogout);
+              let pushEndpoint: string | undefined;
+              try {
+                if (typeof navigator !== "undefined" && "serviceWorker" in navigator) {
+                  const reg = await navigator.serviceWorker.getRegistration();
+                  const sub = await reg?.pushManager?.getSubscription();
+                  if (sub) {
+                    pushEndpoint = sub.endpoint;
+                    await sub.unsubscribe().catch(() => {});
+                  }
+                }
+              } catch {
+                // ignore push cleanup errors on client logout
+              }
+              await logoutAction(redirectToOnLogout, pushEndpoint);
             }}
             className="w-full"
           >

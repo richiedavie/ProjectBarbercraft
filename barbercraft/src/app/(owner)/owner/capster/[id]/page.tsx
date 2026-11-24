@@ -131,7 +131,7 @@ export default async function OwnerCapsterDetailPage({ params }: PageProps) {
       </div>
 
       {/* Ringkasan Statistik */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div className="bg-white border border-[#E6DFD3] rounded-[12px] p-5">
           <p className="text-xs text-[#5C5C5C] font-medium">
             {copy.publicProfile.completedShiftsLabel}
@@ -150,6 +150,22 @@ export default async function OwnerCapsterDetailPage({ params }: PageProps) {
               ? `${profile.attendanceRate}%`
               : copy.publicProfile.attendanceNotEnough}
           </p>
+        </div>
+
+        <div className="bg-white border border-[#E6DFD3] rounded-[12px] p-5">
+          <p className="text-xs text-[#5C5C5C] font-medium">
+            {copy.reliability.label}
+          </p>
+          <p className="text-2xl font-bold text-[#1B1B1B] mt-1">
+            {profile.isNewPartner
+              ? copy.reliability.newPartnerBadge
+              : `${profile.reliabilityScore}%`}
+          </p>
+          {profile.avgResponseMinutes !== null && (
+            <p className="text-[11px] text-[#5C5C5C] mt-1">
+              {copy.reliability.avgResponseLabel(profile.avgResponseMinutes)}
+            </p>
+          )}
         </div>
       </div>
 

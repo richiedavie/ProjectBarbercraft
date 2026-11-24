@@ -89,3 +89,68 @@ self.addEventListener("fetch", (event) => {
   }
 });
 
+// Native Web Push Notifications (Phase 18)
+self.addEventListener("push", (event) => {
+  let payload = {
+    title: "BarberCraft",
+    body: "Anda memiliki pembaruan jadwal shift baru.",
+    url: "/",
+    tag: "barbercraft-notif",
+    icon: "/icons/icon-192.png",
+  };
+
+  if (event.data) {
+    try {
+      const parsed = event.data.json();
+      payload = {
+        title: parsed.title || payload.title,
+        body: parsed.body || payload.body,
+        url: typeof parsed.url === "string" && parsed.url.startsWith("/") ? parsed.url : "/",
+        tag: parsed.tag || payload.tag,
+        icon: parsed.icon || payload.icon,
+      };
+    } catch {
+      const text = event.data.text();
+      if (text) payload.body = text;
+    }
+  }
+
+  event.waitUntil(
+    self.registration.showNotification(payload.title, {
+      body: payload.body,
+      icon: payload.icon,
+      badge: "/icons/icon-192.png",
+      tag: payload.tag,
+      data: { url: payload.url },
+    })
+  );
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const targetUrl =
+    event.notification &&
+    event.notification.data &&
+    typeof event.notification.data.url === "string" &&
+    event.notification.data.url.startsWith("/")
+      ? event.notification.data.url
+      : "/";
+
+  event.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((clientList) => {
+      for (const client of clientList) {
+        if ("focus" in client && client.url.startsWith(self.location.origin)) {
+          if ("navigate" in client) {
+            client.navigate(targetUrl);
+          }
+          return client.focus();
+        }
+      }
+      if (self.clients.openWindow) {
+        return self.clients.openWindow(targetUrl);
+      }
+      return undefined;
+    })
+  );
+});
+

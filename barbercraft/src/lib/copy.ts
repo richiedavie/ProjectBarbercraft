@@ -489,5 +489,32 @@ export const copy = {
     templateAppliedMsg: (name: string) => `Template "${name}" diterapkan ke formulir.`,
     deleteTemplateBtn: "Hapus",
   },
+  webPush: {
+    cardTitle: "Notifikasi Push Perangkat Ini",
+    cardHint:
+      "Terima pengingat shift, tawaran kerja, dan status lamaran langsung di layar kunci HP tanpa perlu membuka browser.",
+    statusActive: "Aktif di perangkat ini",
+    statusInactive: "Belum aktif",
+    statusUnsupported: "Browser atau perangkat ini belum mendukung Web Push.",
+    statusDenied:
+      "Izin notifikasi diblokir browser. Aktifkan kembali di pengaturan situs browser Anda.",
+    statusUnconfigured: "Layanan notifikasi push belum dikonfigurasi di server.",
+    enableBtn: "Aktifkan Notifikasi",
+    disableBtn: "Nonaktifkan",
+    enablingBtn: "Mengaktifkan...",
+    disablingBtn: "Menonaktifkan...",
+    enabledMsg: "Notifikasi push berhasil diaktifkan untuk perangkat ini.",
+    disabledMsg: "Notifikasi push pada perangkat ini telah dinonaktifkan.",
+  },
+  reliability: {
+    label: "Skor Keandalan",
+    newPartnerBadge: "Mitra Baru",
+    scoreBadge: (score: number) => `Keandalan ${score}%`,
+    avgResponseLabel: (minutes: number) => `Rata-rata respons ${minutes} menit`,
+  },
+  matchmaking: {
+    bestMatchLabel: "Paling Cocok",
+    matchScoreBadge: (score: number) => `Cocok ${Math.round(score)}%`,
+  },
 } as const;
 

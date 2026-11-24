@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import type { Prisma, NotificationType } from "@prisma/client";
 import { NotificationDataSchema, type NotificationData } from "@/lib/validations/notification";
+import { dispatchPushForNotification } from "./push";
 
 export type PrismaTransaction = Prisma.TransactionClient;
 
@@ -13,7 +14,8 @@ export interface CreateNotificationParams {
 /**
  * Membuat satu notifikasi di dalam transaksi:
  * - Memvalidasi schema payload data dengan Zod
- * - data HANYA boleh berisi: shiftTitle, actorName, rating, shiftId, bookingId
+ * - Tidak boleh memuat nomor telepon/WhatsApp
+ * - Memicu dispatcher Web Push non-blocking (di luar mode unit test)
  */
 export async function createNotification(
   tx: PrismaTransaction,
@@ -21,13 +23,25 @@ export async function createNotification(
 ) {
   const validatedData = NotificationDataSchema.parse(params.data);
 
-  return await tx.notification.create({
+  const created = await tx.notification.create({
     data: {
       userId: params.userId,
       type: params.type,
       data: validatedData,
     },
   });
+
+  if (!process.env.VITEST) {
+    queueMicrotask(() => {
+      void dispatchPushForNotification({
+        userId: params.userId,
+        type: params.type,
+        data: validatedData,
+      });
+    });
+  }
+
+  return created;
 }
 
 /**
@@ -45,9 +59,23 @@ export async function createManyNotifications(
     data: NotificationDataSchema.parse(item.data),
   }));
 
-  return await tx.notification.createMany({
+  const result = await tx.notification.createMany({
     data: validItems,
   });
+
+  if (!process.env.VITEST) {
+    queueMicrotask(() => {
+      for (const item of validItems) {
+        void dispatchPushForNotification({
+          userId: item.userId,
+          type: item.type,
+          data: item.data,
+        });
+      }
+    });
+  }
+
+  return result;
 }
 
 /**

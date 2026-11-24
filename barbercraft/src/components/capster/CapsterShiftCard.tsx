@@ -10,7 +10,7 @@ import { applyShiftAction } from "@/app/(capster)/capster/actions";
 import type { AvailableShiftItem } from "@/lib/queries/capster";
 
 export interface CapsterShiftCardProps {
-  shift: AvailableShiftItem & { distanceLabel?: string };
+  shift: AvailableShiftItem & { distanceLabel?: string; matchScore?: number };
 }
 
 export function CapsterShiftCard({ shift }: CapsterShiftCardProps) {
@@ -41,7 +41,7 @@ export function CapsterShiftCard({ shift }: CapsterShiftCardProps) {
       {/* Header Card: Barbershop & Tarif */}
       <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
         <div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
             <Store className="w-4 h-4 text-[#F26B21] shrink-0" />
             <Link
               href={`/capster/barbershop/${shift.shop.id}`}
@@ -49,6 +49,11 @@ export function CapsterShiftCard({ shift }: CapsterShiftCardProps) {
             >
               {shift.shop.shopName}
             </Link>
+            {typeof shift.matchScore === "number" && (
+              <span className="px-2 py-0.5 rounded-[6px] border border-[#0F5C3A] bg-[#FFF9F0] text-[#0F5C3A] text-[11px] font-bold">
+                {copy.matchmaking.matchScoreBadge(shift.matchScore)}
+              </span>
+            )}
           </div>
           <p className="text-xs text-[#5C5C5C] flex items-center gap-1 mt-1">
             <MapPin className="w-3.5 h-3.5 text-[#5C5C5C] shrink-0" />

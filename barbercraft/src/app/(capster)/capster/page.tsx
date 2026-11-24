@@ -10,6 +10,8 @@ export default async function CapsterFeedPage() {
     <CapsterFeedList
       initialShifts={shifts}
       userCity={user?.phone ? "Jakarta" : undefined}
+      capsterSkills={user?.capsterProfile?.skills ?? []}
+      capsterReliabilityScore={user?.capsterProfile?.reliabilityScore ?? 100}
     />
   );
 }

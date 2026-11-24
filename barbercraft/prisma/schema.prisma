@@ -159,6 +159,21 @@ model User {
   reportsResolved Report[]       @relation("ReportResolver")
   media          Media[]         @relation("MediaOwner")
   removedMedia   Media[]         @relation("MediaRemover")
+  pushSubscriptions PushSubscription[]
+}
+
+model PushSubscription {
+  id         String   @id @default(cuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  endpoint   String   @unique
+  p256dh     String
+  auth       String
+  userAgent  String?
+  createdAt  DateTime @default(now())
+  lastUsedAt DateTime @default(now())
+
+  @@index([userId])
 }
 
 model Session {
@@ -260,9 +275,15 @@ model CapsterProfile {
   whatsapp        String
   isAvailable     Boolean       @default(true)
   isProfileVisible Boolean      @default(true)
-  availableDays   Int[]         @default([0, 1, 2, 3, 4, 5, 6])
-  blackoutDates   String[]      @default([])
-  portfolio       String[]      // Array URL foto potong rambut
+  availableDays        Int[]         @default([0, 1, 2, 3, 4, 5, 6])
+  blackoutDates        String[]      @default([])
+  reliabilityScore     Int           @default(100)
+  completedShiftsCount Int           @default(0)
+  noShowCount          Int           @default(0)
+  lateCancelCount      Int           @default(0)
+  avgResponseMinutes   Int?
+  metricsUpdatedAt     DateTime?
+  portfolio            String[]      // Array URL foto potong rambut
   certificates    String[]      @default([]) // Array sertifikat
 
   bookings        Booking[]
@@ -327,6 +348,8 @@ model Booking {
   checkedInAt          DateTime?
   checkInMethod        CheckInMethod?
   pinAttempts          Int            @default(0)
+  invitedAt            DateTime?
+  respondedAt          DateTime?
 
   reviews     Review[]
   reports     Report[]

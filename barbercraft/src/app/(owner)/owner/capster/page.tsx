@@ -49,7 +49,12 @@ export default async function OwnerCapsterDirectoryPage({ searchParams }: PagePr
     : [];
   const minExperience = sp.minExperience ? Math.max(0, parseInt(sp.minExperience, 10) || 0) : undefined;
   const minRating = sp.minRating ? Math.max(0, parseFloat(sp.minRating) || 0) : undefined;
-  const sort = sp.sort === "experience" ? "experience" : "rating";
+  const sort =
+    sp.sort === "experience"
+      ? "experience"
+      : sp.sort === "best_match"
+      ? "best_match"
+      : "rating";
   const page = sp.page ? Math.max(1, parseInt(sp.page, 10) || 1) : 1;
 
   const result = await getCapsterDirectory(
@@ -175,6 +180,7 @@ export default async function OwnerCapsterDirectoryPage({ searchParams }: PagePr
               className="w-full h-10 px-3 rounded-[8px] border border-[#E6DFD3] bg-white text-sm text-[#1B1B1B]"
             >
               <option value="rating">{copy.directory.sortRating}</option>
+              <option value="best_match">{copy.matchmaking.bestMatchLabel}</option>
               <option value="experience">{copy.directory.sortExperience}</option>
             </select>
           </div>
@@ -253,6 +259,26 @@ export default async function OwnerCapsterDirectoryPage({ searchParams }: PagePr
                       {capster.experienceYears !== null && (
                         <span className="text-xs text-[#5C5C5C]">
                           • {capster.experienceYears} {copy.publicProfile.yearsSuffix}
+                        </span>
+                      )}
+                      <span
+                        className={`px-2 py-0.5 rounded-[6px] border text-[11px] font-bold ${
+                          capster.isNewPartner
+                            ? "border-[#E6DFD3] bg-[#FFF9F0] text-[#5C5C5C]"
+                            : capster.reliabilityScore >= 85
+                            ? "border-[#0F5C3A] bg-[#FFF9F0] text-[#0F5C3A]"
+                            : capster.reliabilityScore >= 70
+                            ? "border-[#F26B21] bg-[#FFF9F0] text-[#F26B21]"
+                            : "border-[#C0392B] bg-[#FFF9F0] text-[#C0392B]"
+                        }`}
+                      >
+                        {capster.isNewPartner
+                          ? copy.reliability.newPartnerBadge
+                          : copy.reliability.scoreBadge(capster.reliabilityScore)}
+                      </span>
+                      {typeof capster.matchScore === "number" && (
+                        <span className="px-2 py-0.5 rounded-[6px] border border-[#1B1B1B] bg-[#1B1B1B] text-white text-[11px] font-bold">
+                          {copy.matchmaking.matchScoreBadge(capster.matchScore)}
                         </span>
                       )}
                     </div>

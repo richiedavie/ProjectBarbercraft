@@ -15,6 +15,10 @@ import {
   checkCapsterAvailabilityForDate,
   type CapsterUnavailableReason,
 } from "@/lib/availability";
+import {
+  computeCapsterMatchScore,
+  NEW_PARTNER_MIN_HISTORY,
+} from "@/lib/matchmaking";
 
 export { checkCapsterAvailabilityForDate };
 
@@ -133,6 +137,9 @@ export interface CapsterPublicProfileDTO {
   isProfileVisible: boolean;
   availableDays: number[];
   blackoutDates: string[];
+  reliabilityScore: number;
+  isNewPartner: boolean;
+  avgResponseMinutes: number | null;
   whatsapp: string | null;
   averageRating: number | null;
   totalReviews: number;
@@ -174,7 +181,7 @@ export interface CapsterDirectoryFilter {
   skills?: string[];
   minExperience?: number;
   minRating?: number;
-  sort?: "rating" | "experience";
+  sort?: "rating" | "experience" | "best_match";
   page?: number;
 }
 
@@ -188,6 +195,10 @@ export interface CapsterDirectoryCardDTO {
   totalReviews: number;
   isAvailableToday: boolean;
   unavailableTodayReason: CapsterUnavailableReason;
+  reliabilityScore: number;
+  isNewPartner: boolean;
+  avgResponseMinutes: number | null;
+  matchScore?: number;
 }
 
 export interface CapsterDirectoryResult {
@@ -281,6 +292,11 @@ export async function getCapsterPublicProfile(
       isProfileVisible: true,
       availableDays: true,
       blackoutDates: true,
+      reliabilityScore: true,
+      completedShiftsCount: true,
+      noShowCount: true,
+      lateCancelCount: true,
+      avgResponseMinutes: true,
       whatsapp: true,
       user: {
         select: {
@@ -395,6 +411,11 @@ export async function getCapsterPublicProfile(
   const attendanceRate =
     totalAttendanceEvents >= 5 ? Math.round((completedCount / totalAttendanceEvents) * 100) : null;
 
+  const totalHistory =
+    (capster.completedShiftsCount ?? 0) +
+    (capster.noShowCount ?? 0) +
+    (capster.lateCancelCount ?? 0);
+
   return {
     id: capster.id,
     name: capster.user.name,
@@ -406,6 +427,9 @@ export async function getCapsterPublicProfile(
     isProfileVisible: capster.isProfileVisible,
     availableDays: capster.availableDays ?? [0, 1, 2, 3, 4, 5, 6],
     blackoutDates: capster.blackoutDates ?? [],
+    reliabilityScore: capster.reliabilityScore ?? 100,
+    isNewPartner: totalHistory < NEW_PARTNER_MIN_HISTORY,
+    avgResponseMinutes: capster.avgResponseMinutes ?? null,
     whatsapp,
     averageRating: ratingSummary.averageRating,
     totalReviews: ratingSummary.totalReviews,
@@ -585,6 +609,11 @@ export async function getCapsterDirectory(
       skills: true,
       availableDays: true,
       blackoutDates: true,
+      reliabilityScore: true,
+      completedShiftsCount: true,
+      noShowCount: true,
+      lateCancelCount: true,
+      avgResponseMinutes: true,
       user: {
         select: {
           name: true,
@@ -618,6 +647,7 @@ export async function getCapsterDirectory(
   }
 
   const nowUtc = new Date();
+  const targetSkills = filter.skills ?? [];
   const enriched: CapsterDirectoryCardDTO[] = [];
   for (const c of capsters) {
     const r = ratingMap.get(c.userId) ?? { averageRating: null, totalReviews: 0 };
@@ -627,6 +657,22 @@ export async function getCapsterDirectory(
       }
     }
     const todayCheck = checkCapsterAvailabilityForDate(c, nowUtc);
+    const totalHistory =
+      (c.completedShiftsCount ?? 0) +
+      (c.noShowCount ?? 0) +
+      (c.lateCancelCount ?? 0);
+    const reliabilityScore = c.reliabilityScore ?? 100;
+    const matchScore =
+      sort === "best_match"
+        ? computeCapsterMatchScore({
+            capsterSkills: c.skills,
+            targetSkills,
+            reliabilityScore,
+            averageRating: r.averageRating,
+            distanceKm: null,
+          })
+        : undefined;
+
     enriched.push({
       id: c.id,
       name: c.user.name,
@@ -637,10 +683,22 @@ export async function getCapsterDirectory(
       totalReviews: r.totalReviews,
       isAvailableToday: todayCheck.isAvailableOnDate,
       unavailableTodayReason: todayCheck.reason,
+      reliabilityScore,
+      isNewPartner: totalHistory < NEW_PARTNER_MIN_HISTORY,
+      avgResponseMinutes: c.avgResponseMinutes ?? null,
+      ...(matchScore !== undefined ? { matchScore } : {}),
     });
   }
 
   enriched.sort((a, b) => {
+    if (sort === "best_match") {
+      const diff = (b.matchScore ?? 0) - (a.matchScore ?? 0);
+      if (diff !== 0) return diff;
+      if (b.reliabilityScore !== a.reliabilityScore) {
+        return b.reliabilityScore - a.reliabilityScore;
+      }
+      return (b.averageRating ?? 0) - (a.averageRating ?? 0);
+    }
     if (sort === "experience") {
       return (b.experienceYears ?? 0) - (a.experienceYears ?? 0);
     }

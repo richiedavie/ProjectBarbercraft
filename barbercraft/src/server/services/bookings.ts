@@ -5,6 +5,7 @@ import { syncShiftStatus } from "./shifts";
 import { assertBookingTransition } from "../lifecycle";
 import { createNotification } from "./notifications";
 import { recordEarning } from "./wallet";
+import { recalculateCapsterReliability } from "./reliability";
 
 export type PrismaTransaction = Prisma.TransactionClient;
 
@@ -294,6 +295,7 @@ export async function cancelBookingByCapster(
 
     // Sinkronisasi status shift (bisa kembali dari BOOKED ke OPEN)
     await syncShiftStatus(client, booking.shiftId);
+    await recalculateCapsterReliability(booking.capsterId, client);
 
     return updated;
   };
@@ -519,6 +521,7 @@ export async function acceptApplicant(
     });
 
     await syncShiftStatus(client, lockedShift.id);
+    await recalculateCapsterReliability(booking.capsterId, client);
 
     return { id: bookingId };
   };
@@ -611,6 +614,7 @@ export async function rejectApplicant(
     });
 
     await syncShiftStatus(client, lockedShift.id);
+    await recalculateCapsterReliability(booking.capsterId, client);
 
     return { id: bookingId };
   };
@@ -726,6 +730,7 @@ export async function completeBooking(
     });
 
     await syncShiftStatus(client, lockedShift.id);
+    await recalculateCapsterReliability(booking.capsterId, client);
 
     return { id: bookingId };
   };
@@ -840,6 +845,7 @@ export async function markBookingNoShow(
     });
 
     await syncShiftStatus(client, lockedShift.id);
+    await recalculateCapsterReliability(booking.capsterId, client);
 
     return { id: bookingId };
   };

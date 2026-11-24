@@ -6,21 +6,29 @@ import { EmptyState } from "@/components/shared/EmptyState";
 import { CapsterShiftCard } from "@/components/capster/CapsterShiftCard";
 import { copy } from "@/lib/copy";
 import { roundCoord3 } from "@/lib/geo";
+import { computeShiftMatchScore } from "@/lib/matchmaking";
 import type { AvailableShiftItem } from "@/lib/queries/capster";
 
 type ShiftWithDistance = AvailableShiftItem & {
   distanceKm?: number;
   distanceLabel?: string;
+  matchScore?: number;
 };
 
 interface CapsterFeedListProps {
   initialShifts: AvailableShiftItem[];
   userCity?: string;
+  capsterSkills?: string[];
+  capsterReliabilityScore?: number;
 }
 
-type FilterType = "all" | "today" | "tomorrow" | "highestPay" | "nearest";
+type FilterType = "all" | "bestMatch" | "today" | "tomorrow" | "highestPay" | "nearest";
 
-export function CapsterFeedList({ initialShifts }: CapsterFeedListProps) {
+export function CapsterFeedList({
+  initialShifts,
+  capsterSkills = [],
+  capsterReliabilityScore = 100,
+}: CapsterFeedListProps) {
   const [activeFilter, setActiveFilter] = React.useState<FilterType>("all");
   const [nearestShifts, setNearestShifts] = React.useState<ShiftWithDistance[] | null>(null);
   const [loadingNearest, setLoadingNearest] = React.useState(false);
@@ -90,6 +98,35 @@ export function CapsterFeedList({ initialShifts }: CapsterFeedListProps) {
     const tomorrowStr = tomorrow.toISOString().split("T")[0];
 
     switch (activeFilter) {
+      case "bestMatch": {
+        const distanceById = new Map<string, { distanceKm?: number; distanceLabel?: string }>();
+        if (nearestShifts) {
+          for (const ns of nearestShifts) {
+            distanceById.set(ns.id, {
+              distanceKm: ns.distanceKm,
+              distanceLabel: ns.distanceLabel,
+            });
+          }
+        }
+        return list
+          .map((s) => {
+            const distInfo = distanceById.get(s.id);
+            const matchScore = computeShiftMatchScore({
+              capsterSkills,
+              shiftRequiredSkills: s.requiredSkills ?? [],
+              shopRating: s.shopRating ?? null,
+              capsterReliabilityScore,
+              distanceKm: distInfo?.distanceKm ?? null,
+            });
+            return {
+              ...s,
+              distanceKm: distInfo?.distanceKm,
+              distanceLabel: distInfo?.distanceLabel,
+              matchScore,
+            };
+          })
+          .sort((a, b) => (b.matchScore ?? 0) - (a.matchScore ?? 0));
+      }
       case "today":
         return list.filter((s) => new Date(s.date).toISOString().split("T")[0] === todayStr);
       case "tomorrow":
@@ -99,7 +136,7 @@ export function CapsterFeedList({ initialShifts }: CapsterFeedListProps) {
       default:
         return list;
     }
-  }, [initialShifts, activeFilter, nearestShifts]);
+  }, [initialShifts, activeFilter, nearestShifts, capsterSkills, capsterReliabilityScore]);
 
   return (
     <div className="space-y-6">
@@ -115,6 +152,11 @@ export function CapsterFeedList({ initialShifts }: CapsterFeedListProps) {
           label="Semua Shift"
           active={activeFilter === "all"}
           onClick={() => handleSelectFilter("all")}
+        />
+        <FilterChip
+          label={copy.matchmaking.bestMatchLabel}
+          active={activeFilter === "bestMatch"}
+          onClick={() => handleSelectFilter("bestMatch")}
         />
         <FilterChip
           label={loadingNearest ? copy.map.locatingBtn : copy.capsterFeed.filters.nearest}

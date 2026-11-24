@@ -17,6 +17,7 @@ import {
   cleanupOldNotifications,
 } from "./notifications";
 import { recordEarning } from "./wallet";
+import { recalculateCapsterReliability } from "./reliability";
 
 export type PrismaTransaction = Prisma.TransactionClient;
 
@@ -861,6 +862,8 @@ export async function autoCompleteOverdueBookings(limit: number = 100) {
                 bookingId: b.id,
               },
             });
+
+            await recalculateCapsterReliability(b.capsterId, tx);
           }
 
           await syncShiftStatus(tx, shift.id);

@@ -3,6 +3,7 @@ import type { Shift, BarberProfile, Booking } from "@prisma/client";
 
 export type AvailableShiftItem = Shift & {
   shop: BarberProfile;
+  shopRating: number | null;
   bookings: { id: string; capsterId: string; status: string }[];
   isApplied: boolean;
   userBookingId?: string;
@@ -38,6 +39,28 @@ export async function getCapsterFeedShifts(capsterId?: string): Promise<Availabl
       },
     });
 
+    const shopUserIds = Array.from(new Set(shifts.map((s) => s.shop.userId)));
+    const ratingMap = new Map<string, number>();
+
+    if (shopUserIds.length > 0) {
+      const grouped = await prisma.review.groupBy({
+        by: ["revieweeId"],
+        where: {
+          revieweeId: { in: shopUserIds },
+          hiddenAt: null,
+          reviewer: { role: "CAPSTER" },
+        },
+        _avg: { rating: true },
+        _count: { rating: true },
+      });
+
+      for (const g of grouped) {
+        if (g._avg.rating !== null && g._count.rating > 0) {
+          ratingMap.set(g.revieweeId, Number(g._avg.rating.toFixed(1)));
+        }
+      }
+    }
+
     return shifts.map((s) => {
       const userBooking = capsterId
         ? s.bookings.find((b) => b.capsterId === capsterId && b.status !== "CANCELLED" && b.status !== "REJECTED")
@@ -45,6 +68,7 @@ export async function getCapsterFeedShifts(capsterId?: string): Promise<Availabl
 
       return {
         ...s,
+        shopRating: ratingMap.get(s.shop.userId) ?? null,
         isApplied: Boolean(userBooking),
         userBookingId: userBooking?.id,
         userBookingStatus: userBooking?.status,

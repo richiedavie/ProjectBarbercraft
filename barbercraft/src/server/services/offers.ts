@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { DomainError } from "../errors";
 import { assertBookingTransition } from "../lifecycle";
 import { createNotification } from "./notifications";
+import { recalculateCapsterReliability } from "./reliability";
 import {
   checkCapsterAvailabilityForDate,
   type CapsterUnavailableReason,
@@ -171,6 +172,8 @@ export async function inviteCapsterToShift(params: {
             cancelReason: null,
             cancelledAt: null,
             cancelledBy: null,
+            invitedAt: now,
+            respondedAt: null,
           },
         })
       : await tx.booking.create({
@@ -179,6 +182,8 @@ export async function inviteCapsterToShift(params: {
             capsterId: params.capsterProfileId,
             status: "INVITED",
             notes: params.notes?.trim() || null,
+            invitedAt: now,
+            respondedAt: null,
           },
         });
 
@@ -250,7 +255,7 @@ export async function respondToShiftOffer(params: {
       assertBookingTransition(booking.status, "REJECTED");
       const updated = await tx.booking.update({
         where: { id: booking.id },
-        data: { status: "REJECTED" },
+        data: { status: "REJECTED", respondedAt: now },
       });
 
       await createNotification(tx, {
@@ -304,8 +309,10 @@ export async function respondToShiftOffer(params: {
     assertBookingTransition(booking.status, "ACCEPTED");
     const updated = await tx.booking.update({
       where: { id: booking.id },
-      data: { status: "ACCEPTED" },
+      data: { status: "ACCEPTED", respondedAt: now },
     });
+
+    await recalculateCapsterReliability(params.capsterProfileId, tx);
 
     await createNotification(tx, {
       userId: shift.shop.userId,

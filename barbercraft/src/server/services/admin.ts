@@ -5,6 +5,7 @@ import { recordAuditLog } from "./audit";
 import { createNotification } from "./notifications";
 import { recordEarning } from "./wallet";
 import { syncShiftStatus } from "./shifts";
+import { recalculateCapsterReliability } from "./reliability";
 import { assertBookingTransition } from "../lifecycle";
 
 export type PrismaTransaction = Prisma.TransactionClient;
@@ -148,8 +149,9 @@ export async function reverseNoShowToCompleted(
       },
     });
 
-    // 4. Sinkronkan status shift
+    // 4. Sinkronkan status shift & hitung ulang skor keandalan capster
     await syncShiftStatus(client, booking.shiftId);
+    await recalculateCapsterReliability(booking.capsterId, client);
 
     // 5. Catat earning untuk capster (idempotent)
     await recordEarning(client, {
@@ -295,8 +297,9 @@ export async function suspendUser(
       },
     });
 
-    // 1b. Cabut semua sesi aktif agar pengguna langsung keluar
+    // 1b. Cabut semua sesi aktif & langganan Web Push agar pengguna langsung keluar
     await client.session.deleteMany({ where: { userId: targetUserId } });
+    await client.pushSubscription.deleteMany({ where: { userId: targetUserId } });
 
     // 2. Batalkan masa depan jika Capster
     if (targetUser.role === "CAPSTER" && targetUser.capsterProfile) {

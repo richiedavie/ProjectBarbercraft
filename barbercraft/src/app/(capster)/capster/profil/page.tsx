@@ -3,7 +3,9 @@ import { CapsterProfileForm } from "@/components/forms/CapsterProfileForm";
 import { VisibilityToggleCard } from "@/components/capster/VisibilityToggleCard";
 import { AvailabilityScheduleCard } from "@/components/capster/AvailabilityScheduleCard";
 import { MediaUploader } from "@/components/shared/MediaUploader";
+import { PushNotificationToggle } from "@/components/shared/PushNotificationToggle";
 import { ReceivedReviewsSection } from "@/components/shared/ReceivedReviewsSection";
+import { NEW_PARTNER_MIN_HISTORY } from "@/lib/matchmaking";
 import { getCapsterProfileSummary } from "@/lib/queries/capster";
 import { getReceivedReviewsWithReportStatus } from "@/lib/queries/reviews";
 import { listUserActiveMedia } from "@/server/services/media";
@@ -53,14 +55,33 @@ export default async function CapsterProfilePage() {
             </span>
             <span>•</span>
             <span>{completedShiftsCount} Shift Selesai</span>
+            {user?.capsterProfile && (() => {
+              const cp = user.capsterProfile;
+              const totalHist =
+                (cp.completedShiftsCount ?? 0) +
+                (cp.noShowCount ?? 0) +
+                (cp.lateCancelCount ?? 0);
+              const isNew = totalHist < NEW_PARTNER_MIN_HISTORY;
+              return (
+                <>
+                  <span>•</span>
+                  <span className="font-bold text-[#0F5C3A]">
+                    {isNew
+                      ? copy.reliability.newPartnerBadge
+                      : copy.reliability.scoreBadge(cp.reliabilityScore ?? 100)}
+                  </span>
+                </>
+              );
+            })()}
           </div>
         </div>
       </div>
 
-      {/* Toggle Visibilitas Direktori & Jadwal Ketersediaan */}
+      {/* Toggle Visibilitas Direktori, Web Push & Jadwal Ketersediaan */}
       {user?.capsterProfile && (
         <>
           <VisibilityToggleCard initialVisible={user.capsterProfile.isProfileVisible} />
+          <PushNotificationToggle />
           <AvailabilityScheduleCard
             initialAvailableDays={user.capsterProfile.availableDays ?? [0, 1, 2, 3, 4, 5, 6]}
             initialBlackoutDates={user.capsterProfile.blackoutDates ?? []}

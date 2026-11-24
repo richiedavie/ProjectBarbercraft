@@ -5,6 +5,10 @@ import { auth } from "@/lib/auth/better-auth";
 import { runAction } from "@/server/action-helper";
 import { DomainError } from "@/server/errors";
 import { revokeSessionsIfSuspended } from "@/server/services/account-status";
+import {
+  removePushSubscription,
+  removeAllUserPushSubscriptions,
+} from "@/server/services/push";
 import type { ActionResult } from "@/server/types";
 
 export interface LoginInput {
@@ -62,9 +66,25 @@ export async function loginAction(
  * Server Action untuk logout:
  * Memanggil signOut Better Auth untuk menginvalidasi session di database dan menghapus cookie.
  */
-export async function logoutAction(redirectTo?: string) {
+export async function logoutAction(
+  redirectTo?: string,
+  pushEndpointOrFormData?: string | FormData
+) {
+  const pushEndpoint =
+    typeof pushEndpointOrFormData === "string" ? pushEndpointOrFormData : undefined;
   try {
     const h = await headers();
+    const session = await auth.api.getSession({ headers: h }).catch(() => null);
+    if (session?.user?.id) {
+      if (pushEndpoint) {
+        await removePushSubscription({
+          userId: session.user.id,
+          endpoint: pushEndpoint,
+        }).catch(() => {});
+      } else {
+        await removeAllUserPushSubscriptions(session.user.id).catch(() => {});
+      }
+    }
     await auth.api.signOut({
       headers: h,
     });

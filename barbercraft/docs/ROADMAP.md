@@ -4,7 +4,7 @@
 
 ---
 
-## Phase yang Sudah Selesai (Phase 1–20)
+## Phase yang Sudah Selesai (Phase 1–21)
 
 - **Phase 1–8:** Fondasi Next.js + Prisma + PostgreSQL, autentikasi Better Auth & peran (Owner/Capster/Admin), profil barbershop & capster, buat/lamar shift, terima/tolak pelamar, dan sistem desain UI datar (`#FFF9F0`, `#FFFFFF`, `#E6DFD3`, `#1B1B1B`, `#F26B21`, `#0F5C3A`, `#C0392B`, tanpa shadow/gradient/emoji, teks terpusat di `src/lib/copy.ts`).
 - **Phase 9:** *State machine* shift & booking, validasi kuota & jadwal bentrok, pembatalan, serta cron *expire* & *auto-complete*.
@@ -17,15 +17,16 @@
 - **Phase 15:** Penawaran kerja langsung (*Direct Shift Offer*, status `INVITED`), concurrency lock (`SELECT ... FOR UPDATE`), modal tawaran Owner, dan tab respon undangan Capster.
 - **Phase 16:** Cron pengingat jadwal (`/api/cron/shift-reminders`) untuk pengingat otomatis H-24 jam, H-3 jam, dan H+2 jam ulasan dengan *idempotency timestamps* & filter akun suspend.
 - **Phase 17:** Dashboard analitik performa (`/owner/analitik`, `/capster/analitik`, `/admin/analitik`) dengan `SimpleBarChart` datar, bucket 6 bulan WIB, dan ekspor CSV aman (anti-formula injection, batas 5.000 baris, rate limit, `AuditLog`).
-- **Phase 18 (Bagian PWA Ringkas — commit `340351f`):** `src/app/manifest.ts`, ikon PNG datar di `public/icons/`, halaman `/offline`, Service Worker aman (`public/sw.js`) dengan aturan *Network-Only* untuk data sensitif & `_rsc`, header `no-cache` untuk `/sw.js`, dan `PwaInstallBanner.tsx`.
+- **Phase 18 (Lengkap — PWA Ringkas & Native Web Push VAPID):** `src/app/manifest.ts`, ikon PNG datar di `public/icons/`, halaman `/offline`, `public/sw.js` (isolasi cache aman + event `push` & `notificationclick`), `PwaInstallBanner.tsx`, model `PushSubscription`, endpoint `/api/push/subscribe` & `/unsubscribe`, dispatcher `web-push` dengan sanitasi nomor WA + auto-cleanup `404`/`410`/logout/suspend, dan toggle `PushNotificationToggle.tsx`.
 - **Phase 19:** Verifikasi kehadiran shift (*Geo-Check-In* <= 150m tanpa simpan koordinat & PIN gerai 4 digit anti brute-force 5x), jendela H-30 menit s.d. `endAt`, integrasi cron `complete-shifts` (`SHIFT_CHECKIN_MISSING`), serta bukti kehadiran & `ADMIN_OVERRIDE` pada sengketa Admin.
 - **Phase 20:** Kalender ketersediaan rutin (`availableDays`) & tanggal libur khusus (`blackoutDates` WIB) Capster, badge ketersediaan direktori & peringatan jadwal tawaran langsung, serta mode buat *bulk shift* multi-tanggal (2–14 tanggal atomik WIB) & CRUD `ShiftTemplate` terisolasi per barbershop.
+- **Phase 21:** Skor keandalan deterministik (`recalculateCapsterReliability`, perlindungan *Mitra Baru* `< 3` shift, penalti `NO_SHOW` & batal mendadak `< 6` jam, bonus selesai & respons cepat `<= 60` menit) serta *Smart Matchmaking* ("Paling Cocok" 40% skill, 35% keandalan/rating, 25% jarak Haversine) pada feed Capster dan direktori Owner.
 
 ---
 
 ## Urutan Eksekusi Berikutnya
 
-`18 (Web Push VAPID)` → `21` → `22` → `23`
+`22` → `23`
 
 ---
 

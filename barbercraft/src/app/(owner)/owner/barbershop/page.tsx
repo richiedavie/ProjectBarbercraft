@@ -1,6 +1,7 @@
 import { getCurrentUser } from "@/lib/auth";
 import { BarberProfileForm } from "@/components/forms/BarberProfileForm";
 import { MediaUploader } from "@/components/shared/MediaUploader";
+import { PushNotificationToggle } from "@/components/shared/PushNotificationToggle";
 import { ReceivedReviewsSection } from "@/components/shared/ReceivedReviewsSection";
 import { getReceivedReviewsWithReportStatus } from "@/lib/queries/reviews";
 import { listUserActiveMedia } from "@/server/services/media";
@@ -41,6 +42,8 @@ export default async function OwnerBarbershopPage() {
         initialData={initialData}
         userEmail={user?.email ?? ""}
       />
+
+      {user && <PushNotificationToggle />}
 
       {user && (
         <div className="space-y-6">
