@@ -383,5 +383,18 @@ export const copy = {
     repeatCapstersTitle: "Repeat Capster Teratas",
     repeatCapstersEmpty: "Belum ada capster yang menyelesaikan shift.",
   },
+  pwa: {
+    offlineTitle: "Koneksi Internet Terputus",
+    offlineDesc:
+      "BarberCraft membutuhkan koneksi internet untuk memuat jadwal shift dan data terbaru.",
+    retryBtn: "Coba Lagi",
+    installTitle: "Pasang BarberCraft",
+    installDesc:
+      "Akses jadwal shift lebih cepat langsung dari layar utama ponsel Anda.",
+    installBtn: "Pasang Aplikasi",
+    dismissBtn: "Nanti",
+    iosHint:
+      "Di Safari iOS, ketuk tombol Bagikan lalu pilih \"Tambah ke Layar Utama\".",
+  },
 } as const;
 
