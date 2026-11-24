@@ -163,7 +163,7 @@ export const copy = {
       nearest: "Terdekat",
       today: "Hari ini",
       tomorrow: "Besok",
-      highestPay: "Gaji tertinggi",
+      highestPay: "Tarif tertinggi",
     },
     perShift: "/ shift",
     applyBtn: "Lamar Shift",

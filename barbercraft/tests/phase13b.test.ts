@@ -171,7 +171,7 @@ describe("Phase 13b Automated Tests: Profiles, Privacy & Capster Directory", () 
       data: { email: "admin-rate@test.com", name: "Admin", role: "ADMIN" },
     });
     const owner = await createTestOwner({ shopName: "Barber Keren" });
-    const capster = await createTestCapster();
+    const capster = await createTestCapster({ name: "Budi Santoso" });
 
     // Buat 3 shift selesai dan 3 ulasan dari owner + 1 ulasan balik dari capster (tidak boleh tercampur)
     const reviewIds: string[] = [];
@@ -209,6 +209,8 @@ describe("Phase 13b Automated Tests: Profiles, Privacy & Capster Directory", () 
     const shopView = await getBarbershopPublicProfile(owner.profile.id, { userId: capster.user.id, role: "CAPSTER" });
     expect(shopView.averageRating).toBe(1.0);
     expect(shopView.totalReviews).toBe(3);
+    expect(shopView.reviews[0].capsterFirstName).toBe("Budi");
+    expect(JSON.stringify(shopView.reviews)).not.toContain("Santoso");
 
     // Sembunyikan 1 ulasan (rating 3) -> sisa 2 ulasan (5, 4) -> profil 4.5, direktori < 3 jadi null ("Belum ada ulasan")
     await hideReview({ adminUserId: admin.id, reviewId: reviewIds[2], reason: "Tidak sesuai pedoman" });
@@ -392,6 +394,46 @@ describe("Phase 13b Automated Tests: Profiles, Privacy & Capster Directory", () 
       expect(payload).not.toContain("noShowCount");
     }
     expect(dirJson).not.toContain("whatsapp");
+  });
+
+  it("8. Filter minRating di direktori konsisten dengan ambang 3 ulasan dan urutan rating tertinggi", async () => {
+    const owner = await createTestOwner();
+    const capsterHigh = await createTestCapster({ name: "Capster Tinggi" });
+    const capsterLow = await createTestCapster({ name: "Capster Rendah" });
+    const capsterFew = await createTestCapster({ name: "Capster Sedikit" });
+
+    const giveOwnerReviews = async (capsterProfileId: string, capsterUserId: string, ratings: number[]) => {
+      for (const r of ratings) {
+        const s = await createTestShift({ shopId: owner.profile.id, status: "COMPLETED" });
+        const b = await createTestBooking({ shiftId: s.id, capsterProfileId, status: "COMPLETED" });
+        await testPrisma.review.create({
+          data: { bookingId: b.id, reviewerId: owner.user.id, revieweeId: capsterUserId, rating: r },
+        });
+      }
+    };
+
+    // High: 3 ulasan rata-rata 4.7; Low: 3 ulasan rata-rata 3.0; Few: 2 ulasan rata-rata 5.0 (< 3 -> null)
+    await giveOwnerReviews(capsterHigh.profile.id, capsterHigh.user.id, [5, 5, 4]);
+    await giveOwnerReviews(capsterLow.profile.id, capsterLow.user.id, [3, 3, 3]);
+    await giveOwnerReviews(capsterFew.profile.id, capsterFew.user.id, [5, 5]);
+
+    const filtered = await getCapsterDirectory(
+      { userId: owner.user.id, role: "OWNER", barberProfileId: owner.profile.id },
+      { minRating: 4, sort: "rating" }
+    );
+    expect(filtered.items.map((i) => i.id)).toEqual([capsterHigh.profile.id]);
+    expect(filtered.items[0].averageRating).toBe(4.7);
+
+    const allSorted = await getCapsterDirectory(
+      { userId: owner.user.id, role: "OWNER", barberProfileId: owner.profile.id },
+      { sort: "rating" }
+    );
+    expect(allSorted.items.map((i) => i.id)).toEqual([
+      capsterHigh.profile.id,
+      capsterLow.profile.id,
+      capsterFew.profile.id,
+    ]);
+    expect(allSorted.items[2].averageRating).toBeNull();
   });
 });
 

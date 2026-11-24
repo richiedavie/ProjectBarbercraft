@@ -75,7 +75,7 @@ export function AdminUsersList({ users }: { users: UserItem[] }) {
                 <th className="px-4 py-3 text-left font-medium text-neutral-500">Pengguna</th>
                 <th className="px-4 py-3 text-left font-medium text-neutral-500">Peran</th>
                 <th className="px-4 py-3 text-left font-medium text-neutral-500">Status</th>
-                <th className="px-4 py-3 text-left font-medium text-neutral-500">Laporan Gaji Belum Dibayar</th>
+                <th className="px-4 py-3 text-left font-medium text-neutral-500">Laporan Belum Dibayar</th>
                 <th className="px-4 py-3 text-right font-medium text-neutral-500">Aksi</th>
               </tr>
             </thead>
@@ -184,7 +184,7 @@ export function AdminUsersList({ users }: { users: UserItem[] }) {
                   onChange={(e) => setReason(e.target.value)}
                   rows={3}
                   className="w-full text-sm border border-neutral-300 rounded p-2 focus:outline-none focus:border-neutral-900"
-                  placeholder="Misal: Indikasi wanprestasi pembayaran gaji capster berulang kali..."
+                  placeholder="Misal: Indikasi wanprestasi pembayaran capster berulang kali..."
                   required
                 />
               </div>
