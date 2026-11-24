@@ -1,5 +1,6 @@
 import { getCurrentUser } from "@/lib/auth";
 import { CapsterProfileForm } from "@/components/forms/CapsterProfileForm";
+import { VisibilityToggleCard } from "@/components/capster/VisibilityToggleCard";
 import { ReceivedReviewsSection } from "@/components/shared/ReceivedReviewsSection";
 import { getCapsterProfileSummary } from "@/lib/queries/capster";
 import { getReceivedReviewsWithReportStatus } from "@/lib/queries/reviews";
@@ -45,6 +46,11 @@ export default async function CapsterProfilePage() {
           </div>
         </div>
       </div>
+
+      {/* Toggle Visibilitas Direktori */}
+      {user?.capsterProfile && (
+        <VisibilityToggleCard initialVisible={user.capsterProfile.isProfileVisible} />
+      )}
 
       {/* Main Profile Form */}
       <CapsterProfileForm

@@ -10,6 +10,7 @@ import {
   Store,
   LogOut,
   Scissors,
+  UserSearch,
 } from "lucide-react";
 import { NavItem, BottomNavItem } from "@/components/shared/NavItem";
 import { AccountMenu } from "@/components/shared/AccountMenu";
@@ -56,6 +57,12 @@ export function OwnerShell({
       label: copy.ownerNav.applicants,
       icon: <Users className="w-5 h-5" strokeWidth={1.5} />,
       isActive: pathname.startsWith("/owner/pelamar"),
+    },
+    {
+      href: "/owner/capster",
+      label: copy.ownerNav.capsters,
+      icon: <UserSearch className="w-5 h-5" strokeWidth={1.5} />,
+      isActive: pathname.startsWith("/owner/capster"),
     },
     {
       href: "/owner/barbershop",

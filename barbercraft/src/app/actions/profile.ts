@@ -3,7 +3,11 @@
 import { revalidatePath } from "next/cache";
 import { runAction } from "@/server/action-helper";
 import { requireOwner, requireCapster } from "@/server/auth";
-import { updateBarberProfile, updateCapsterProfile } from "@/server/services/profiles";
+import {
+  updateBarberProfile,
+  updateCapsterProfile,
+  toggleCapsterProfileVisibility,
+} from "@/server/services/profiles";
 import {
   barberProfileSchema,
   capsterProfileSchema,
@@ -54,5 +58,18 @@ export async function updateCapsterProfileAction(
 
     revalidatePath("/capster/profil");
     revalidatePath("/capster");
+  });
+}
+
+// 3. Toggle Visibilitas Profil Capster di Direktori
+export async function toggleProfileVisibilityAction(
+  isProfileVisible: boolean
+): Promise<ActionResult<{ isProfileVisible: boolean }>> {
+  return runAction(async () => {
+    const { user } = await requireCapster();
+    const updated = await toggleCapsterProfileVisibility(user.id, Boolean(isProfileVisible));
+    revalidatePath("/capster/profil");
+    revalidatePath("/owner/capster");
+    return { isProfileVisible: updated.isProfileVisible };
   });
 }

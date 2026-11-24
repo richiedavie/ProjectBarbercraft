@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import { Store, MapPin, Calendar, Clock, AlertCircle } from "lucide-react";
 import { SkillChip } from "@/components/shared/Chips";
 import { formatDateId, formatRupiah, formatTimeRange } from "@/lib/format";
@@ -42,7 +43,12 @@ export function CapsterShiftCard({ shift }: CapsterShiftCardProps) {
         <div>
           <div className="flex items-center gap-2">
             <Store className="w-4 h-4 text-[#F26B21] shrink-0" />
-            <h2 className="text-base sm:text-lg font-bold text-[#1B1B1B]">{shift.shop.shopName}</h2>
+            <Link
+              href={`/capster/barbershop/${shift.shop.id}`}
+              className="text-base sm:text-lg font-bold text-[#1B1B1B] hover:underline"
+            >
+              {shift.shop.shopName}
+            </Link>
           </div>
           <p className="text-xs text-[#5C5C5C] flex items-center gap-1 mt-1">
             <MapPin className="w-3.5 h-3.5 text-[#5C5C5C] shrink-0" />

@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import { Store, MapPin, Calendar, Clock, Map, MessageSquare, AlertCircle, X, Ban } from "lucide-react";
 import { formatDateId, formatRupiah, formatTimeRange } from "@/lib/format";
 import { copy } from "@/lib/copy";
@@ -86,7 +87,12 @@ export function ApplicationCard({ application }: ApplicationCardProps) {
         <div>
           <div className="flex items-center gap-2">
             <Store className="w-4 h-4 text-[#F26B21] shrink-0" />
-            <h2 className="text-base sm:text-lg font-bold text-[#1B1B1B]">{shop.shopName}</h2>
+            <Link
+              href={`/capster/barbershop/${shop.id}`}
+              className="text-base sm:text-lg font-bold text-[#1B1B1B] hover:underline"
+            >
+              {shop.shopName}
+            </Link>
           </div>
           <p className="text-xs text-[#5C5C5C] flex items-center gap-1 mt-1">
             <MapPin className="w-3.5 h-3.5 text-[#5C5C5C] shrink-0" />

@@ -157,14 +157,36 @@ import { visibleReviewWhere } from "@/lib/queries/review-helpers";
 export { visibleReviewWhere };
 
 /**
- * Mendapatkan rata-rata rating dan jumlah review untuk Capster:
- * Dihitung dari semua review yang revieweeId-nya adalah userId milik Capster dan tidak disembunyikan.
+ * Fungsi bersama untuk menghitung ringkasan rating dari hasil agregasi Prisma.
+ * Dipakai oleh halaman profil (minReviews = 1) dan direktori capster (minReviews = 3).
  */
-export async function getCapsterRating(capsterUserId: string) {
+export function computeRatingFromAggregate(
+  avgRating: number | null | undefined,
+  totalReviews: number,
+  minReviews: number = 1
+): { averageRating: number | null; totalReviews: number } {
+  if (avgRating === null || avgRating === undefined || totalReviews < minReviews) {
+    return {
+      averageRating: null,
+      totalReviews,
+    };
+  }
+  return {
+    averageRating: Number(avgRating.toFixed(1)),
+    totalReviews,
+  };
+}
+
+/**
+ * Mendapatkan rata-rata rating dan jumlah review untuk Capster:
+ * Dihitung dari semua review yang ditulis oleh OWNER untuk capster tersebut dan tidak disembunyikan.
+ */
+export async function getCapsterRating(capsterUserId: string, minReviews: number = 1) {
   const aggregate = await prisma.review.aggregate({
     where: {
       revieweeId: capsterUserId,
       ...visibleReviewWhere,
+      reviewer: { role: "OWNER" },
     },
     _avg: {
       rating: true,
@@ -174,17 +196,14 @@ export async function getCapsterRating(capsterUserId: string) {
     },
   });
 
-  return {
-    averageRating: aggregate._avg.rating !== null ? Number(aggregate._avg.rating.toFixed(1)) : null,
-    totalReviews: aggregate._count.rating,
-  };
+  return computeRatingFromAggregate(aggregate._avg.rating, aggregate._count.rating, minReviews);
 }
 
 /**
  * Mendapatkan rata-rata rating dan jumlah review untuk Barbershop:
  * Dihitung dari review yang ditulis oleh Capster untuk shift milik barbershop tersebut dan tidak disembunyikan.
  */
-export async function getBarbershopRating(shopId: string) {
+export async function getBarbershopRating(shopId: string, minReviews: number = 1) {
   const shop = await prisma.barberProfile.findUnique({
     where: { id: shopId },
     select: { userId: true },
@@ -198,6 +217,7 @@ export async function getBarbershopRating(shopId: string) {
     where: {
       revieweeId: shop.userId,
       ...visibleReviewWhere,
+      reviewer: { role: "CAPSTER" },
       booking: {
         shift: {
           shopId,
@@ -212,9 +232,6 @@ export async function getBarbershopRating(shopId: string) {
     },
   });
 
-  return {
-    averageRating: aggregate._avg.rating !== null ? Number(aggregate._avg.rating.toFixed(1)) : null,
-    totalReviews: aggregate._count.rating,
-  };
+  return computeRatingFromAggregate(aggregate._avg.rating, aggregate._count.rating, minReviews);
 }
 

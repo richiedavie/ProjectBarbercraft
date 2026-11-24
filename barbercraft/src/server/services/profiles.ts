@@ -1,6 +1,9 @@
 import { prisma } from "@/lib/prisma";
-import type { Prisma } from "@prisma/client";
+import type { Prisma, Role } from "@prisma/client";
 import { normalizeWhatsApp, type BarberProfileInput, type CapsterProfileInput } from "@/lib/validations/profile";
+import { DomainError } from "@/server/errors";
+import { visibleReviewWhere } from "@/lib/queries/review-helpers";
+import { computeRatingFromAggregate, getBarbershopRating, getCapsterRating } from "./reviews";
 
 export type PrismaTransaction = Prisma.TransactionClient;
 
@@ -85,5 +88,472 @@ export async function updateCapsterProfile(
   } else {
     return await prisma.$transaction(execute);
   }
+}
+
+export interface ProfileViewerContext {
+  userId: string;
+  role: Role;
+  barberProfileId?: string | null;
+}
+
+export interface CapsterPublicReview {
+  id: string;
+  rating: number;
+  comment: string | null;
+  createdAt: Date;
+  shiftTitle: string;
+  shopName: string;
+}
+
+export interface CapsterPublicProfileDTO {
+  id: string;
+  name: string;
+  avatarUrl: string | null;
+  experienceYears: number | null;
+  skills: string[];
+  certificates: string[];
+  isProfileVisible: boolean;
+  whatsapp: string | null;
+  averageRating: number | null;
+  totalReviews: number;
+  completedShiftsCount: number;
+  attendanceRate: number | null;
+  reviews: CapsterPublicReview[];
+}
+
+export interface BarbershopPublicReview {
+  id: string;
+  rating: number;
+  comment: string | null;
+  createdAt: Date;
+  shiftTitle: string;
+  capsterFirstName: string;
+}
+
+export interface BarbershopPublicProfileDTO {
+  id: string;
+  shopName: string;
+  address: string;
+  city: string;
+  chairCount: number;
+  openTime: string | null;
+  closeTime: string | null;
+  openDays: number[];
+  sop: string | null;
+  whatsapp: string | null;
+  averageRating: number | null;
+  totalReviews: number;
+  completedShiftsCount: number;
+  reviews: BarbershopPublicReview[];
+}
+
+export interface CapsterDirectoryFilter {
+  skills?: string[];
+  minExperience?: number;
+  minRating?: number;
+  sort?: "rating" | "experience";
+  page?: number;
+}
+
+export interface CapsterDirectoryCardDTO {
+  id: string;
+  name: string;
+  avatarUrl: string | null;
+  experienceYears: number | null;
+  skills: string[];
+  averageRating: number | null;
+  totalReviews: number;
+}
+
+export interface CapsterDirectoryResult {
+  items: CapsterDirectoryCardDTO[];
+  total: number;
+  page: number;
+  totalPages: number;
+}
+
+/**
+ * Mengubah visibilitas profil capster di direktori owner.
+ */
+export async function toggleCapsterProfileVisibility(
+  userId: string,
+  isProfileVisible: boolean,
+  client: PrismaTransaction = prisma
+) {
+  return await client.capsterProfile.update({
+    where: { userId },
+    data: { isProfileVisible },
+    select: { id: true, isProfileVisible: true },
+  });
+}
+
+/**
+ * Mengambil profil publik Capster untuk Owner/Admin (atau capster pemilik profil itu sendiri).
+ * - Capster lain dan anonim ditolak.
+ * - Jika isProfileVisible = false: hanya boleh dilihat owner yang punya booking PENDING/ACCEPTED/COMPLETED
+ *   dengan capster itu, capster pemiliknya sendiri, atau admin.
+ * - Nomor WhatsApp HANYA disertakan jika viewer adalah OWNER dengan booking ACCEPTED aktif bersama capster.
+ * - Persentase kehadiran dihitung hanya jika (COMPLETED + NO_SHOW aktif) >= 5.
+ * - Tidak pernah menyertakan pendapatan, rekening, alasan batal, atau jumlah NO_SHOW mentah.
+ */
+export async function getCapsterPublicProfile(
+  capsterProfileId: string,
+  viewer: ProfileViewerContext,
+  client: PrismaTransaction = prisma
+): Promise<CapsterPublicProfileDTO> {
+  if (!viewer?.userId) {
+    throw new DomainError("UNAUTHORIZED");
+  }
+
+  const capster = await client.capsterProfile.findUnique({
+    where: { id: capsterProfileId },
+    select: {
+      id: true,
+      userId: true,
+      experienceYears: true,
+      skills: true,
+      certificates: true,
+      isProfileVisible: true,
+      whatsapp: true,
+      user: {
+        select: {
+          name: true,
+          avatarUrl: true,
+          phone: true,
+          suspendedAt: true,
+        },
+      },
+    },
+  });
+
+  if (!capster || capster.user.suspendedAt !== null) {
+    throw new DomainError("NOT_FOUND", "Profil capster tidak ditemukan.");
+  }
+
+  const isSelfCapster = viewer.role === "CAPSTER" && viewer.userId === capster.userId;
+  if (viewer.role !== "OWNER" && viewer.role !== "ADMIN" && !isSelfCapster) {
+    throw new DomainError("FORBIDDEN", "Anda tidak memiliki izin untuk melihat profil capster ini.");
+  }
+
+  if (!capster.isProfileVisible && viewer.role === "OWNER") {
+    if (!viewer.barberProfileId) {
+      throw new DomainError("NOT_FOUND", "Profil capster tidak ditemukan.");
+    }
+    const relationCount = await client.booking.count({
+      where: {
+        capsterId: capsterProfileId,
+        status: { in: ["PENDING", "ACCEPTED", "COMPLETED"] },
+        shift: { shopId: viewer.barberProfileId },
+      },
+    });
+    if (relationCount === 0) {
+      throw new DomainError("NOT_FOUND", "Profil capster tidak ditemukan.");
+    }
+  }
+
+  // WhatsApp HANYA jika owner punya booking ACCEPTED dengan capster ini
+  let whatsapp: string | null = null;
+  if (viewer.role === "OWNER" && viewer.barberProfileId) {
+    const acceptedCount = await client.booking.count({
+      where: {
+        capsterId: capsterProfileId,
+        status: "ACCEPTED",
+        shift: { shopId: viewer.barberProfileId },
+      },
+    });
+    if (acceptedCount > 0) {
+      whatsapp = capster.whatsapp || capster.user.phone || null;
+    }
+  }
+
+  // Kehadiran & jumlah shift selesai (NO_SHOW yang dibalik ke COMPLETED sudah berstatus COMPLETED)
+  const [completedCount, noShowCount, ratingSummary, rawReviews] = await Promise.all([
+    client.booking.count({
+      where: { capsterId: capsterProfileId, status: "COMPLETED" },
+    }),
+    client.booking.count({
+      where: { capsterId: capsterProfileId, status: "NO_SHOW" },
+    }),
+    getCapsterRating(capster.userId, 1),
+    client.review.findMany({
+      where: {
+        revieweeId: capster.userId,
+        ...visibleReviewWhere,
+        reviewer: { role: "OWNER" },
+      },
+      select: {
+        id: true,
+        rating: true,
+        comment: true,
+        createdAt: true,
+        booking: {
+          select: {
+            shift: {
+              select: {
+                title: true,
+                shop: { select: { shopName: true } },
+              },
+            },
+          },
+        },
+      },
+      orderBy: { createdAt: "desc" },
+      take: 10,
+    }),
+  ]);
+
+  const totalAttendanceEvents = completedCount + noShowCount;
+  const attendanceRate =
+    totalAttendanceEvents >= 5 ? Math.round((completedCount / totalAttendanceEvents) * 100) : null;
+
+  return {
+    id: capster.id,
+    name: capster.user.name,
+    avatarUrl: capster.user.avatarUrl,
+    experienceYears: capster.experienceYears,
+    skills: capster.skills,
+    certificates: capster.certificates,
+    isProfileVisible: capster.isProfileVisible,
+    whatsapp,
+    averageRating: ratingSummary.averageRating,
+    totalReviews: ratingSummary.totalReviews,
+    completedShiftsCount: completedCount,
+    attendanceRate,
+    reviews: rawReviews.map((r) => ({
+      id: r.id,
+      rating: r.rating,
+      comment: r.comment,
+      createdAt: r.createdAt,
+      shiftTitle: r.booking.shift.title,
+      shopName: r.booking.shift.shop.shopName,
+    })),
+  };
+}
+
+/**
+ * Mengambil profil barbershop untuk Capster (dan Admin).
+ * - Owner tidak dapat melihat profil barbershop milik owner lain.
+ * - Nomor WhatsApp toko HANYA disertakan jika capster memiliki booking ACCEPTED di toko tersebut.
+ */
+export async function getBarbershopPublicProfile(
+  shopId: string,
+  viewer: ProfileViewerContext,
+  client: PrismaTransaction = prisma
+): Promise<BarbershopPublicProfileDTO> {
+  if (!viewer?.userId) {
+    throw new DomainError("UNAUTHORIZED");
+  }
+
+  const shop = await client.barberProfile.findUnique({
+    where: { id: shopId },
+    select: {
+      id: true,
+      userId: true,
+      shopName: true,
+      address: true,
+      city: true,
+      chairCount: true,
+      openTime: true,
+      closeTime: true,
+      openDays: true,
+      sop: true,
+      whatsapp: true,
+      user: {
+        select: { suspendedAt: true },
+      },
+    },
+  });
+
+  if (!shop || shop.user.suspendedAt !== null) {
+    throw new DomainError("NOT_FOUND", "Profil barbershop tidak ditemukan.");
+  }
+
+  const isOwnShop = viewer.role === "OWNER" && viewer.userId === shop.userId;
+  if (viewer.role !== "CAPSTER" && viewer.role !== "ADMIN" && !isOwnShop) {
+    throw new DomainError("FORBIDDEN", "Anda tidak memiliki izin untuk melihat profil barbershop ini.");
+  }
+
+  let whatsapp: string | null = null;
+  if (viewer.role === "CAPSTER") {
+    const acceptedCount = await client.booking.count({
+      where: {
+        status: "ACCEPTED",
+        capster: { userId: viewer.userId },
+        shift: { shopId },
+      },
+    });
+    if (acceptedCount > 0) {
+      whatsapp = shop.whatsapp;
+    }
+  }
+
+  const [completedShiftsCount, ratingSummary, rawReviews] = await Promise.all([
+    client.booking.count({
+      where: { shift: { shopId }, status: "COMPLETED" },
+    }),
+    getBarbershopRating(shopId, 1),
+    client.review.findMany({
+      where: {
+        revieweeId: shop.userId,
+        ...visibleReviewWhere,
+        reviewer: { role: "CAPSTER" },
+        booking: { shift: { shopId } },
+      },
+      select: {
+        id: true,
+        rating: true,
+        comment: true,
+        createdAt: true,
+        reviewer: { select: { name: true } },
+        booking: { select: { shift: { select: { title: true } } } },
+      },
+      orderBy: { createdAt: "desc" },
+      take: 10,
+    }),
+  ]);
+
+  return {
+    id: shop.id,
+    shopName: shop.shopName,
+    address: shop.address,
+    city: shop.city,
+    chairCount: shop.chairCount,
+    openTime: shop.openTime,
+    closeTime: shop.closeTime,
+    openDays: shop.openDays,
+    sop: shop.sop,
+    whatsapp,
+    averageRating: ratingSummary.averageRating,
+    totalReviews: ratingSummary.totalReviews,
+    completedShiftsCount,
+    reviews: rawReviews.map((r) => ({
+      id: r.id,
+      rating: r.rating,
+      comment: r.comment,
+      createdAt: r.createdAt,
+      shiftTitle: r.booking.shift.title,
+      capsterFirstName: (r.reviewer.name || "Capster").trim().split(/\s+/)[0],
+    })),
+  };
+}
+
+/**
+ * Mengambil daftar direktori capster untuk Owner/Admin (20 per halaman, paginasi nomor halaman).
+ * - Hanya profil dengan isProfileVisible = true dan akun tidak ditangguhkan.
+ * - Agregasi rating menggunakan SATU query terkelompok (groupBy pada revieweeId) sehingga jumlah query
+ *   konstan (2 query) terlepas dari jumlah kartu.
+ * - Rating di direktori hanya ditampilkan jika total ulasan >= 3 (fungsi bersama computeRatingFromAggregate).
+ */
+export async function getCapsterDirectory(
+  viewer: ProfileViewerContext,
+  filter: CapsterDirectoryFilter = {},
+  client: PrismaTransaction = prisma
+): Promise<CapsterDirectoryResult> {
+  if (!viewer?.userId) {
+    throw new DomainError("UNAUTHORIZED");
+  }
+  if (viewer.role !== "OWNER" && viewer.role !== "ADMIN") {
+    throw new DomainError("FORBIDDEN", "Hanya pemilik barbershop yang dapat mengakses direktori capster.");
+  }
+
+  const page = Math.max(1, filter.page ?? 1);
+  const limit = 20;
+  const sort = filter.sort ?? "rating";
+
+  const where: Prisma.CapsterProfileWhereInput = {
+    isProfileVisible: true,
+    user: { suspendedAt: null },
+    ...(filter.skills && filter.skills.length > 0 ? { skills: { hasSome: filter.skills } } : {}),
+    ...(filter.minExperience !== undefined && filter.minExperience > 0
+      ? { experienceYears: { gte: filter.minExperience } }
+      : {}),
+  };
+
+  // Query 1: Ambil profil capster yang lolos filter dasar
+  const capsters = await client.capsterProfile.findMany({
+    where,
+    select: {
+      id: true,
+      userId: true,
+      experienceYears: true,
+      skills: true,
+      user: {
+        select: {
+          name: true,
+          avatarUrl: true,
+        },
+      },
+    },
+    orderBy: { createdAt: "desc" },
+  });
+
+  if (capsters.length === 0) {
+    return { items: [], total: 0, page: 1, totalPages: 1 };
+  }
+
+  // Query 2: SATU query terkelompok untuk agregasi rating seluruh capster (memakai index revieweeId)
+  const userIds = capsters.map((c) => c.userId);
+  const groupedReviews = await client.review.groupBy({
+    by: ["revieweeId"],
+    where: {
+      revieweeId: { in: userIds },
+      ...visibleReviewWhere,
+      reviewer: { role: "OWNER" },
+    },
+    _avg: { rating: true },
+    _count: { rating: true },
+  });
+
+  const ratingMap = new Map<string, { averageRating: number | null; totalReviews: number }>();
+  for (const g of groupedReviews) {
+    ratingMap.set(g.revieweeId, computeRatingFromAggregate(g._avg.rating, g._count.rating, 3));
+  }
+
+  const enriched: CapsterDirectoryCardDTO[] = [];
+  for (const c of capsters) {
+    const r = ratingMap.get(c.userId) ?? { averageRating: null, totalReviews: 0 };
+    if (filter.minRating !== undefined && filter.minRating > 0) {
+      if (r.averageRating === null || r.averageRating < filter.minRating) {
+        continue;
+      }
+    }
+    enriched.push({
+      id: c.id,
+      name: c.user.name,
+      avatarUrl: c.user.avatarUrl,
+      experienceYears: c.experienceYears,
+      skills: c.skills,
+      averageRating: r.averageRating,
+      totalReviews: r.totalReviews,
+    });
+  }
+
+  enriched.sort((a, b) => {
+    if (sort === "experience") {
+      return (b.experienceYears ?? 0) - (a.experienceYears ?? 0);
+    }
+    // Urut berdasarkan rating (yang punya rating >= 3 ulasan di atas, sisanya di bawah)
+    if (a.averageRating !== null && b.averageRating === null) return -1;
+    if (a.averageRating === null && b.averageRating !== null) return 1;
+    if (a.averageRating !== null && b.averageRating !== null && b.averageRating !== a.averageRating) {
+      return b.averageRating - a.averageRating;
+    }
+    if (b.totalReviews !== a.totalReviews) {
+      return b.totalReviews - a.totalReviews;
+    }
+    return (b.experienceYears ?? 0) - (a.experienceYears ?? 0);
+  });
+
+  const total = enriched.length;
+  const totalPages = Math.max(1, Math.ceil(total / limit));
+  const safePage = Math.min(page, totalPages);
+  const items = enriched.slice((safePage - 1) * limit, safePage * limit);
+
+  return {
+    items,
+    total,
+    page: safePage,
+    totalPages,
+  };
 }
 

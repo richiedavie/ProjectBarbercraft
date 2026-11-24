@@ -258,6 +258,7 @@ export async function getCapsterProfileSummary(capsterProfileId: string) {
       where: {
         booking: { capsterId: capsterProfileId },
         hiddenAt: null,
+        reviewer: { role: "OWNER" },
       },
       select: { rating: true },
     });

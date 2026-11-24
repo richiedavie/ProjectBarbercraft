@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import { Star, Check, MessageSquare, Clock, Calendar, X, AlertCircle, Ban } from "lucide-react";
 import { SkillChip } from "@/components/shared/Chips";
 import { formatDateId, formatRupiah, formatTimeRange, formatWhatsAppLink, getInitials } from "@/lib/format";
@@ -91,7 +92,10 @@ export function ApplicantCard({ applicant }: ApplicantCardProps) {
         {/* Capster Info & Avatar */}
         <div className="flex items-start gap-3.5">
           {/* Avatar */}
-          <div className="w-12 h-12 rounded-full bg-[#FDE8D8] text-[#F26B21] border border-[#F26B21]/30 flex items-center justify-center font-bold text-sm shrink-0 overflow-hidden">
+          <Link
+            href={`/owner/capster/${capster.id}`}
+            className="w-12 h-12 rounded-full bg-[#FDE8D8] text-[#F26B21] border border-[#F26B21]/30 flex items-center justify-center font-bold text-sm shrink-0 overflow-hidden hover:opacity-90 transition-opacity"
+          >
             {capster.avatarUrl ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img
@@ -102,12 +106,17 @@ export function ApplicantCard({ applicant }: ApplicantCardProps) {
             ) : (
               <span>{getInitials(capster.name)}</span>
             )}
-          </div>
+          </Link>
 
           {/* Details */}
           <div>
             <div className="flex items-center gap-2 flex-wrap">
-              <h3 className="text-base font-bold text-[#1B1B1B]">{capster.name}</h3>
+              <Link
+                href={`/owner/capster/${capster.id}`}
+                className="text-base font-bold text-[#1B1B1B] hover:underline"
+              >
+                {capster.name}
+              </Link>
               {capster.experienceYears && (
                 <span className="text-[11px] font-semibold px-2 py-0.5 rounded-[6px] bg-[#FFF9F0] border border-[#E6DFD3] text-[#5C5C5C]">
                   {capster.experienceYears} thn exp
