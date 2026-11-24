@@ -1,5 +1,7 @@
-import { describe, it, expect, beforeEach } from "vitest";
+import { describe, it, expect, beforeEach, vi } from "vitest";
+import { spawnSync } from "child_process";
 import { testPrisma, clearTestDatabase } from "./setup";
+import { createTestOwner, createTestCapster, createTestShift, createTestBooking } from "./helpers";
 import { createReport, updateReportStatus } from "@/server/services/reports";
 import {
   reverseNoShowToCompleted,
@@ -9,12 +11,25 @@ import {
   unhideReview,
 } from "@/server/services/admin";
 import { recordAuditLog } from "@/server/services/audit";
-import { getCapsterRating, getBarbershopRating } from "@/server/services/reviews";
+import * as auditService from "@/server/services/audit";
+import { getCapsterRating } from "@/server/services/reviews";
+import { revokeSessionsIfSuspended } from "@/server/services/account-status";
+import { requireUser } from "@/server/auth";
+import * as adminActions from "@/app/(admin)/admin/actions";
 import { DomainError } from "@/server/errors";
+
+// Sesi palsu: getCurrentUser dikendalikan oleh tes (tidak menyentuh Better Auth / headers)
+const authState = vi.hoisted(() => ({ currentUser: null as unknown }));
+vi.mock("@/lib/auth", () => ({
+  getCurrentUser: async () => authState.currentUser,
+}));
+vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
 
 describe("Phase 13 Automated Tests: Admin, Reports, Review Moderation & Audit Log", () => {
   beforeEach(async () => {
     await clearTestDatabase();
+    vi.restoreAllMocks();
+    authState.currentUser = null;
   });
 
   it("1. AuditLog bersifat append-only: INSERT diizinkan, namun UPDATE, DELETE, dan TRUNCATE ditolak oleh PostgreSQL trigger", async () => {
@@ -443,4 +458,255 @@ describe("Phase 13 Automated Tests: Admin, Reports, Review Moderation & Audit Lo
     expect(ratingData.averageRating).toBe(3);
     expect(ratingData.totalReviews).toBe(2);
   });
+
+  // ---------------------------------------------------------------------
+  // BAGIAN 0: Celah Phase 13
+  // ---------------------------------------------------------------------
+
+  async function createAdmin(email: string) {
+    return testPrisma.user.create({ data: { email, name: email.split("@")[0], role: "ADMIN" } });
+  }
+
+  async function createNoShowDispute() {
+    const owner = await createTestOwner();
+    const capster = await createTestCapster();
+    const past = new Date(Date.now() - 2 * 24 * 3600 * 1000);
+    const shift = await createTestShift({
+      shopId: owner.profile.id,
+      startAt: past,
+      endAt: new Date(past.getTime() + 8 * 3600 * 1000),
+      payAmount: 175000,
+      status: "COMPLETED",
+    });
+    const booking = await testPrisma.booking.create({
+      data: { shiftId: shift.id, capsterId: capster.profile.id, status: "NO_SHOW", noShowAt: past },
+    });
+    const report = await createReport({
+      reporterUserId: capster.user.id,
+      type: "NO_SHOW_DISPUTE",
+      bookingId: booking.id,
+      message: "Saya hadir dan punya bukti percakapan dengan owner.",
+    });
+    return { owner, capster, shift, booking, report };
+  }
+
+  it("7. Dua admin membalik NO_SHOW yang sama bersamaan: tepat satu berhasil, satu earning, satu audit", async () => {
+    const admin1 = await createAdmin("admin-a@test.com");
+    const admin2 = await createAdmin("admin-b@test.com");
+    const { booking, report } = await createNoShowDispute();
+
+    const results = await Promise.allSettled([
+      reverseNoShowToCompleted({ reportId: report.id, adminUserId: admin1.id, resolutionNote: "Bukti valid dari admin A." }),
+      reverseNoShowToCompleted({ reportId: report.id, adminUserId: admin2.id, resolutionNote: "Bukti valid dari admin B." }),
+    ]);
+
+    expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+    const rejected = results.filter((r) => r.status === "rejected") as PromiseRejectedResult[];
+    expect(rejected).toHaveLength(1);
+    expect(rejected[0].reason).toBeInstanceOf(DomainError);
+
+    expect(await testPrisma.transaction.count({ where: { bookingId: booking.id, type: "EARNING" } })).toBe(1);
+    expect(await testPrisma.auditLog.count({ where: { action: "NO_SHOW_REVERSED", entityId: booking.id } })).toBe(1);
+    expect(await testPrisma.notification.count({ where: { type: "NO_SHOW_REVERSED" } })).toBe(1);
+    const finalBooking = await testPrisma.booking.findUnique({ where: { id: booking.id } });
+    expect(finalBooking?.status).toBe("COMPLETED");
+  });
+
+  it("8. Setiap server action admin (diambil dari ekspor modul) menolak anonim, OWNER, CAPSTER, dan ADMIN tersuspend tanpa efek samping", async () => {
+    const { owner, report } = await createNoShowDispute();
+    const reviewTarget = await createTestCapster();
+    const doneShift = await createTestShift({ shopId: owner.profile.id, status: "COMPLETED" });
+    const doneBooking = await createTestBooking({ shiftId: doneShift.id, capsterProfileId: reviewTarget.profile.id, status: "COMPLETED" });
+    const review = await testPrisma.review.create({
+      data: { bookingId: doneBooking.id, reviewerId: owner.user.id, revieweeId: reviewTarget.user.id, rating: 2 },
+    });
+    const suspendedAdmin = await testPrisma.user.create({
+      data: { email: "admin-sus@test.com", name: "Admin Sus", role: "ADMIN", suspendedAt: new Date(), suspendedReason: "Uji coba" },
+    });
+
+    const actionEntries = Object.entries(adminActions).filter(
+      ([, v]) => typeof v === "function"
+    ) as unknown as [
+      string,
+      (p: Record<string, unknown>) => Promise<{ ok: boolean; code?: string }>,
+    ][];
+    // Daftar diambil dari kode; pastikan semua action yang dikenal ikut teruji
+    expect(actionEntries.map(([n]) => n).sort()).toEqual(
+      [
+        "hideReviewAction",
+        "reverseNoShowAction",
+        "suspendUserAction",
+        "unhideReviewAction",
+        "unsuspendUserAction",
+        "updateReportStatusAction",
+      ].sort()
+    );
+
+    const params = {
+      reportId: report.id,
+      resolutionNote: "Catatan resolusi yang cukup panjang.",
+      action: "RESOLVED",
+      targetUserId: owner.user.id,
+      reason: "Alasan yang cukup panjang.",
+      reviewId: review.id,
+    };
+
+    const actors: { label: string; user: unknown; expectedCode: string }[] = [
+      { label: "anonim", user: null, expectedCode: "UNAUTHORIZED" },
+      { label: "owner", user: { ...owner.user, suspendedAt: null }, expectedCode: "FORBIDDEN" },
+      { label: "capster", user: { ...reviewTarget.user, suspendedAt: null }, expectedCode: "FORBIDDEN" },
+      { label: "admin tersuspend", user: suspendedAdmin, expectedCode: "FORBIDDEN" },
+    ];
+
+    for (const actor of actors) {
+      authState.currentUser = actor.user;
+      for (const [name, fn] of actionEntries) {
+        const res = await fn(params);
+        expect(res.ok, `${name} oleh ${actor.label} seharusnya ditolak`).toBe(false);
+        expect(res.code, `${name} oleh ${actor.label}`).toBe(actor.expectedCode);
+      }
+    }
+
+    // Tidak ada efek samping
+    expect((await testPrisma.report.findUnique({ where: { id: report.id } }))?.status).toBe("OPEN");
+    expect((await testPrisma.user.findUnique({ where: { id: owner.user.id } }))?.suspendedAt).toBeNull();
+    expect((await testPrisma.review.findUnique({ where: { id: review.id } }))?.hiddenAt).toBeNull();
+    expect(await testPrisma.auditLog.count()).toBe(0);
+  });
+
+  it("9. Penyelesaian laporan atomik: jika penulisan audit gagal, laporan tetap OPEN dan tidak ada notifikasi", async () => {
+    const admin = await createAdmin("admin-atomic@test.com");
+    const capster = await createTestCapster();
+    const report = await createReport({
+      reporterUserId: capster.user.id,
+      type: "OTHER",
+      message: "Laporan umum untuk pengujian atomisitas transaksi.",
+    });
+
+    vi.spyOn(auditService, "recordAuditLog").mockRejectedValueOnce(new Error("Simulasi audit gagal"));
+
+    await expect(
+      updateReportStatus({ reportId: report.id, adminUserId: admin.id, action: "RESOLVED", resolutionNote: "Sudah ditindaklanjuti." })
+    ).rejects.toThrow("Simulasi audit gagal");
+
+    const after = await testPrisma.report.findUnique({ where: { id: report.id } });
+    expect(after?.status).toBe("OPEN");
+    expect(after?.resolvedAt).toBeNull();
+    expect(after?.resolvedById).toBeNull();
+    expect(await testPrisma.auditLog.count()).toBe(0);
+    expect(await testPrisma.notification.count({ where: { type: "REPORT_RESOLVED" } })).toBe(0);
+  });
+
+  it("10. Pengguna tersuspend: requireUser menolak, sesi dicabut (termasuk sesi login baru), shift/booking masa depan dibatalkan", async () => {
+    const admin = await createAdmin("admin-sus2@test.com");
+    const owner = await createTestOwner();
+    const capster = await createTestCapster();
+    const otherCapster = await createTestCapster();
+
+    // Sesi aktif sebelum suspend
+    const expiresAt = new Date(Date.now() + 7 * 24 * 3600 * 1000);
+    await testPrisma.session.createMany({
+      data: [
+        { token: "tok-owner-1", userId: owner.user.id, expiresAt },
+        { token: "tok-capster-1", userId: capster.user.id, expiresAt },
+      ],
+    });
+
+    // Shift masa depan owner dengan pelamar PENDING (capster lain)
+    const ownerShift = await createTestShift({ shopId: owner.profile.id });
+    const pendingOnOwnerShift = await createTestBooking({ shiftId: ownerShift.id, capsterProfileId: otherCapster.profile.id, status: "PENDING" });
+
+    // Booking masa depan capster (ACCEPTED) di shop lain
+    const otherOwner = await createTestOwner();
+    const otherShift = await createTestShift({ shopId: otherOwner.profile.id, status: "BOOKED" });
+    const capsterBooking = await createTestBooking({ shiftId: otherShift.id, capsterProfileId: capster.profile.id, status: "ACCEPTED" });
+
+    await suspendUser({ adminUserId: admin.id, targetUserId: owner.user.id, reason: "Laporan pembayaran berulang." });
+    await suspendUser({ adminUserId: admin.id, targetUserId: capster.user.id, reason: "Pelanggaran ketentuan layanan." });
+
+    // Sesi dicabut
+    expect(await testPrisma.session.count({ where: { userId: { in: [owner.user.id, capster.user.id] } } })).toBe(0);
+
+    // Shift owner dibatalkan, pelamar PENDING ditolak + notifikasi
+    const s = await testPrisma.shift.findUnique({ where: { id: ownerShift.id } });
+    expect(s?.status).toBe("CANCELLED");
+    expect(s?.cancelledBy).toBe("SYSTEM");
+    expect(s?.cancelReason).toBe("Akun ditangguhkan");
+    expect((await testPrisma.booking.findUnique({ where: { id: pendingOnOwnerShift.id } }))?.status).toBe("REJECTED");
+    expect(await testPrisma.notification.count({ where: { userId: otherCapster.user.id, type: "SHIFT_CANCELLED" } })).toBe(1);
+
+    // Booking capster dibatalkan + notifikasi ke owner lain, shift kembali OPEN
+    const b = await testPrisma.booking.findUnique({ where: { id: capsterBooking.id } });
+    expect(b?.status).toBe("CANCELLED");
+    expect(b?.cancelReason).toBe("Akun ditangguhkan");
+    expect(await testPrisma.notification.count({ where: { userId: otherOwner.user.id, type: "BOOKING_CANCELLED" } })).toBe(1);
+    expect((await testPrisma.shift.findUnique({ where: { id: otherShift.id } }))?.status).toBe("OPEN");
+
+    // Login baru: sesi yang baru dibuat Better Auth langsung dicabut
+    await testPrisma.session.create({ data: { token: "tok-owner-relogin", userId: owner.user.id, expiresAt } });
+    expect(await revokeSessionsIfSuspended(owner.user.id)).toEqual({ suspended: true });
+    expect(await testPrisma.session.count({ where: { userId: owner.user.id } })).toBe(0);
+
+    // Pengguna aktif tidak terpengaruh
+    await testPrisma.session.create({ data: { token: "tok-other", userId: otherOwner.user.id, expiresAt } });
+    expect(await revokeSessionsIfSuspended(otherOwner.user.id)).toEqual({ suspended: false });
+    expect(await testPrisma.session.count({ where: { userId: otherOwner.user.id } })).toBe(1);
+
+    // requireUser menolak pengguna tersuspend
+    authState.currentUser = await testPrisma.user.findUnique({ where: { id: capster.user.id } });
+    await expect(requireUser()).rejects.toMatchObject({ code: "FORBIDDEN" });
+  });
+
+  it("11. CHECK constraint Report menolak referensi tidak valid per tipe dan status RESOLVED tanpa resolvedAt", async () => {
+    const capster = await createTestCapster();
+    const insert = (type: string, extra = "", extraVal = "") =>
+      testPrisma.$executeRawUnsafe(
+        `INSERT INTO "Report" ("id","reporterId","type","message","updatedAt"${extra})
+         VALUES (gen_random_uuid()::text, '${capster.user.id}', '${type}'::"ReportType", 'Pesan laporan yang valid panjangnya.', now()${extraVal})`
+      );
+
+    await expect(insert("NO_SHOW_DISPUTE")).rejects.toThrow(/Report_type_reference_check/);
+    await expect(insert("PAYMENT_NOT_RECEIVED")).rejects.toThrow(/Report_type_reference_check/);
+    await expect(insert("REVIEW_ABUSE")).rejects.toThrow(/Report_type_reference_check/);
+    await expect(insert("OTHER", `,"status"`, `,'RESOLVED'::"ReportStatus"`)).rejects.toThrow(/Report_resolved_consistency_check/);
+    await expect(
+      testPrisma.$executeRawUnsafe(
+        `INSERT INTO "Report" ("id","reporterId","type","message","updatedAt")
+         VALUES (gen_random_uuid()::text, '${capster.user.id}', 'OTHER'::"ReportType", 'pendek', now())`
+      )
+    ).rejects.toThrow(/Report_message_length_check/);
+
+    // Kontrol positif: OTHER valid diterima
+    await expect(insert("OTHER")).resolves.toBe(1);
+  });
+
+  it("12. scripts/create-admin.ts tidak mencetak password ke stdout/stderr dan menolak tanpa argumen email", () => {
+    const password = "RahasiaSangatUnik-93xQ!";
+    const run = (args: string[]) =>
+      spawnSync("npx", ["--yes", "tsx", "scripts/create-admin.ts", ...args], {
+        env: { ...process.env, ADMIN_PASSWORD: password },
+        encoding: "utf-8",
+        timeout: 60000,
+      });
+
+    const ok = run(["cli-admin@test.com", "CLI Admin"]);
+    const combined = `${ok.stdout}\n${ok.stderr}`;
+    expect(ok.status, combined).toBe(0);
+    expect(combined).not.toContain(password);
+
+    const noArg = run([]);
+    expect(noArg.status).toBe(1);
+    expect(`${noArg.stdout}\n${noArg.stderr}`).not.toContain(password);
+  }, 90000);
+
+  it("13. create-admin menghasilkan akun ADMIN di database tes", async () => {
+    const res = spawnSync("npx", ["--yes", "tsx", "scripts/create-admin.ts", "cli-admin2@test.com"], {
+      env: { ...process.env, ADMIN_PASSWORD: "PasswordAdminTes-123" },
+      encoding: "utf-8",
+      timeout: 60000,
+    });
+    expect(res.status, `${res.stdout}\n${res.stderr}`).toBe(0);
+    const u = await testPrisma.user.findUnique({ where: { email: "cli-admin2@test.com" } });
+    expect(u?.role).toBe("ADMIN");
+  }, 90000);
 });

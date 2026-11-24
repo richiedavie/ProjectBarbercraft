@@ -7,6 +7,7 @@ import { EmptyState } from "@/components/shared/EmptyState";
 import { formatRupiah, formatDateId } from "@/lib/format";
 import { copy } from "@/lib/copy";
 import { ReportModal } from "@/components/shared/ReportModal";
+import { ReportStatusBadge } from "@/components/shared/ReportStatusBadge";
 import type { WalletMetrics, WalletTransactionItem } from "@/lib/queries/capster";
 
 interface CapsterWalletViewProps {
@@ -128,7 +129,8 @@ export function CapsterWalletView({ metrics, transactions }: CapsterWalletViewPr
                       {formatRupiah(tx.amount)}
                     </div>
 
-                    <div className="mt-1 flex items-center justify-end text-xs font-semibold gap-2">
+                    <div className="mt-1 flex items-center justify-end text-xs font-semibold gap-2 flex-wrap">
+                      <ReportStatusBadge status={tx.latestReportStatus} />
                       {isPaid ? (
                         <span className="text-[#0F5C3A]">
                           {copy.capsterWallet.statusPaid}
@@ -138,21 +140,23 @@ export function CapsterWalletView({ metrics, transactions }: CapsterWalletViewPr
                           <span className="text-[#5C5C5C]">
                             {copy.capsterWallet.statusPending}
                           </span>
-                          {/* Tombol lapor jika pending > 3 hari */}
-                          {nowTimestamp - new Date(tx.createdAt).getTime() >= 3 * 24 * 60 * 60 * 1000 && (
-                            <button
-                              onClick={() =>
-                                setReportModalData({
-                                  isOpen: true,
-                                  transactionId: tx.id,
-                                  shiftTitle: tx.booking?.shift.title ?? "Shift",
-                                })
-                              }
-                              className="text-xs text-red-600 hover:underline font-medium"
-                            >
-                              Laporkan Belum Dibayar
-                            </button>
-                          )}
+                          {/* Tombol lapor jika pending > 3 hari sejak completedAt dan belum ada laporan OPEN */}
+                          {tx.latestReportStatus !== "OPEN" &&
+                            nowTimestamp - new Date(tx.booking?.completedAt ?? tx.createdAt).getTime() >=
+                              3 * 24 * 60 * 60 * 1000 && (
+                              <button
+                                onClick={() =>
+                                  setReportModalData({
+                                    isOpen: true,
+                                    transactionId: tx.id,
+                                    shiftTitle: tx.booking?.shift.title ?? "Shift",
+                                  })
+                                }
+                                className="text-xs text-[#C0392B] hover:underline font-medium"
+                              >
+                                {copy.reports.reportPaymentBtn}
+                              </button>
+                            )}
                         </>
                       )}
                     </div>

@@ -1,17 +1,20 @@
-import { getCurrentUser } from "@/lib/auth";
+import Link from "next/link";
 import { redirect } from "next/navigation";
+import { getCurrentUser } from "@/lib/auth";
 import { logoutAction } from "@/app/actions/auth";
+import { copy } from "@/lib/copy";
 
+/**
+ * Halaman untuk akun yang ditangguhkan.
+ * Saat login, sesi akun tersuspend langsung dicabut, sehingga halaman ini
+ * umumnya dibuka TANPA sesi. Halaman tidak pernah redirect ke /login
+ * (mencegah loop), cukup menampilkan pesan dan tautan.
+ */
 export default async function SuspendedPage() {
   const user = await getCurrentUser();
 
-  // Jika tidak login, arahkan ke login
-  if (!user) {
-    redirect("/login");
-  }
-
-  // Jika tidak ditangguhkan, arahkan ke halaman utama sesuai role
-  if (!user.suspendedAt) {
+  // Pengguna aktif yang tidak tersuspend tidak perlu berada di sini
+  if (user && !user.suspendedAt) {
     if (user.role === "OWNER") redirect("/owner");
     if (user.role === "CAPSTER") redirect("/capster");
     if (user.role === "ADMIN") redirect("/admin");
@@ -20,45 +23,39 @@ export default async function SuspendedPage() {
 
   return (
     <div className="min-h-screen bg-[#FFF9F0] text-[#1B1B1B] flex items-center justify-center p-4">
-      <div className="w-full max-w-md bg-white border border-neutral-200 rounded-lg p-6 sm:p-8 space-y-6">
-        <div className="w-12 h-12 rounded-full bg-red-100 text-red-600 flex items-center justify-center mx-auto">
-          <span className="material-symbols-outlined text-2xl" data-icon="block">
-            block
-          </span>
-        </div>
-
+      <div className="w-full max-w-md bg-white border border-[#E6DFD3] rounded-[12px] p-6 sm:p-8 space-y-5">
         <div className="text-center space-y-2">
-          <h1 className="text-xl font-bold tracking-tight text-[#1B1B1B]">
-            Akun Ditangguhkan
-          </h1>
-          <p className="text-sm text-neutral-600">
-            Akses ke akun Anda telah dinonaktifkan sementara oleh administrator BarberCraft.
-          </p>
+          <h1 className="text-xl font-bold text-[#1B1B1B]">{copy.suspended.title}</h1>
+          <p className="text-sm text-[#5C5C5C]">{copy.suspended.description}</p>
         </div>
 
-        {user.suspendedReason && (
-          <div className="p-4 bg-neutral-50 rounded-md border border-neutral-200">
-            <p className="text-xs font-semibold text-neutral-500 uppercase tracking-wider mb-1">
-              Alasan Penangguhan:
-            </p>
-            <p className="text-sm text-neutral-700 whitespace-pre-wrap">
-              {user.suspendedReason}
-            </p>
+        {user?.suspendedReason && (
+          <div className="p-4 bg-[#FFF9F0] rounded-[8px] border border-[#E6DFD3]">
+            <p className="text-xs font-semibold text-[#5C5C5C] mb-1">{copy.suspended.reasonLabel}</p>
+            <p className="text-sm text-[#1B1B1B] whitespace-pre-wrap">{user.suspendedReason}</p>
           </div>
         )}
 
-        <div className="pt-2">
+        <p className="text-xs text-[#5C5C5C] text-center">{copy.suspended.contactHint}</p>
+
+        {user ? (
           <form action={logoutAction.bind(null, "/login")}>
             <button
               type="submit"
-              className="w-full py-2.5 px-4 bg-[#1B1B1B] text-white font-medium text-sm rounded-md hover:bg-neutral-800 transition-colors"
+              className="w-full py-2.5 px-4 bg-[#1B1B1B] text-white font-semibold text-sm rounded-[8px]"
             >
-              Keluar dari Akun
+              {copy.suspended.logoutBtn}
             </button>
           </form>
-        </div>
+        ) : (
+          <Link
+            href="/"
+            className="block w-full text-center py-2.5 px-4 border border-[#E6DFD3] text-[#1B1B1B] font-semibold text-sm rounded-[8px]"
+          >
+            {copy.suspended.backHomeBtn}
+          </Link>
+        )}
       </div>
     </div>
   );
 }
-

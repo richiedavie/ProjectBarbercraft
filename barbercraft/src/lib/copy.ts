@@ -52,6 +52,32 @@ export const copy = {
     reportPaymentBtn: "Laporkan Belum Dibayar",
     reportReviewBtn: "Laporkan Ulasan",
     successMsg: "Laporan Anda berhasil dikirim dan sedang menunggu tinjauan admin.",
+    statusOpen: "Laporan sedang ditinjau",
+    statusResolved: "Laporan diselesaikan",
+    statusRejected: "Laporan ditolak",
+    reviewAbuseTitle: "Laporkan Ulasan",
+    reviewAbuseHelper:
+      "Laporkan ulasan yang berisi kata kasar, fitnah, atau tidak berkaitan dengan pekerjaan. Admin akan meninjau dan dapat menyembunyikan ulasan tersebut.",
+    noShowHelper:
+      "Ajukan sanggahan jika Anda sebenarnya hadir atau ada kesepakatan lain dengan owner. Batas waktu sanggahan 14 hari sejak ketidakhadiran dicatat.",
+    paymentHelper:
+      "Ajukan laporan jika owner belum membayar lebih dari 3 hari setelah shift selesai. Admin akan meninjau akun owner terkait.",
+  },
+
+  reviewsAboutMe: {
+    capsterTitle: "Ulasan tentang Anda",
+    ownerTitle: "Ulasan tentang barbershop Anda",
+    empty: "Belum ada ulasan.",
+    noComment: "Tanpa komentar",
+  },
+
+  suspended: {
+    title: "Akun Ditangguhkan",
+    description: "Akses ke akun Anda dinonaktifkan sementara oleh administrator BarberCraft.",
+    reasonLabel: "Alasan penangguhan",
+    contactHint: "Jika menurut Anda ini keliru, hubungi tim BarberCraft.",
+    logoutBtn: "Keluar dari Akun",
+    backHomeBtn: "Kembali ke Beranda",
   },
 
   ownerSummary: {

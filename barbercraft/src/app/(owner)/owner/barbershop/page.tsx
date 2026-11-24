@@ -1,9 +1,15 @@
 import { getCurrentUser } from "@/lib/auth";
 import { BarberProfileForm } from "@/components/forms/BarberProfileForm";
+import { ReceivedReviewsSection } from "@/components/shared/ReceivedReviewsSection";
+import { getReceivedReviewsWithReportStatus } from "@/lib/queries/reviews";
 import { copy } from "@/lib/copy";
 
 export default async function OwnerBarbershopPage() {
   const user = await getCurrentUser();
+
+  const receivedReviews = user
+    ? await getReceivedReviewsWithReportStatus(user.id, "OWNER")
+    : [];
 
   const initialData = user?.barberProfile ?? {
     shopName: "",
@@ -26,6 +32,12 @@ export default async function OwnerBarbershopPage() {
       <BarberProfileForm
         initialData={initialData}
         userEmail={user?.email ?? ""}
+      />
+
+      {/* Ulasan tentang Barbershop + tombol Laporkan Ulasan */}
+      <ReceivedReviewsSection
+        title={copy.reviewsAboutMe.ownerTitle}
+        reviews={receivedReviews}
       />
     </div>
   );

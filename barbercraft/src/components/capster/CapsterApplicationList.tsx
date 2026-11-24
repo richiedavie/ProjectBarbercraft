@@ -17,7 +17,9 @@ export function CapsterApplicationList({ applications }: CapsterApplicationListP
   const processingList = applications.filter((a) => a.status === "PENDING");
   const acceptedList = applications.filter((a) => a.status === "ACCEPTED");
   const completedList = applications.filter((a) => a.status === "COMPLETED");
-  const cancelledList = applications.filter((a) => a.status === "CANCELLED" || a.status === "REJECTED");
+  const cancelledList = applications.filter(
+    (a) => a.status === "CANCELLED" || a.status === "REJECTED" || a.status === "NO_SHOW"
+  );
 
   const tabs = [
     { id: "processing", label: copy.capsterApplications.tabs.processing, count: processingList.length },

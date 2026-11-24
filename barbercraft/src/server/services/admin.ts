@@ -93,6 +93,15 @@ export async function reverseNoShowToCompleted(
       throw new DomainError("NOT_FOUND", "Booking tidak ditemukan.");
     }
 
+    // 3. KUNCI REPORT KETIGA dan periksa ulang status setelah semua kunci didapat.
+    // Mencegah dua admin memproses laporan yang sama secara bersamaan.
+    const lockedReport = await client.$queryRaw<{ id: string; status: string }[]>`
+      SELECT id, status::text AS status FROM "Report" WHERE id = ${report.id} FOR UPDATE
+    `;
+    if (!lockedReport.length || lockedReport[0].status !== "OPEN") {
+      throw new DomainError("ALREADY_PROCESSED", "Laporan ini sudah diproses oleh admin lain.");
+    }
+
     const booking = await client.booking.findUnique({
       where: { id: report.bookingId },
       include: {
@@ -278,6 +287,9 @@ export async function suspendUser(
         suspendedReason: trimmedReason,
       },
     });
+
+    // 1b. Cabut semua sesi aktif agar pengguna langsung keluar
+    await client.session.deleteMany({ where: { userId: targetUserId } });
 
     // 2. Batalkan masa depan jika Capster
     if (targetUser.role === "CAPSTER" && targetUser.capsterProfile) {

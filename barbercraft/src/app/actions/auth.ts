@@ -4,6 +4,7 @@ import { headers } from "next/headers";
 import { auth } from "@/lib/auth/better-auth";
 import { runAction } from "@/server/action-helper";
 import { DomainError } from "@/server/errors";
+import { revokeSessionsIfSuspended } from "@/server/services/account-status";
 import type { ActionResult } from "@/server/types";
 
 export interface LoginInput {
@@ -18,7 +19,7 @@ export interface LoginInput {
  */
 export async function loginAction(
   input: LoginInput
-): Promise<ActionResult<{ role: string; suspendedReason?: string }>> {
+): Promise<ActionResult<{ role: string }>> {
   return runAction(async () => {
     const email = input.email.trim().toLowerCase();
     const password = input.password || "";
@@ -41,19 +42,10 @@ export async function loginAction(
         throw new DomainError("UNAUTHORIZED", "Email atau kata sandi tidak valid.");
       }
 
-      // Periksa apakah akun ditangguhkan
-      const dbUser = await import("@/lib/prisma").then((m) =>
-        m.prisma.user.findUnique({
-          where: { id: res.user.id },
-          select: { role: true, suspendedAt: true, suspendedReason: true },
-        })
-      );
-
-      if (dbUser?.suspendedAt) {
-        return {
-          role: "SUSPENDED",
-          suspendedReason: dbUser.suspendedReason || "Akun Anda telah ditangguhkan.",
-        };
+      // Akun ditangguhkan: cabut sesi yang baru dibuat, arahkan ke /ditangguhkan
+      const { suspended } = await revokeSessionsIfSuspended(res.user.id);
+      if (suspended) {
+        return { role: "SUSPENDED" };
       }
 
       const role = (res.user as { role?: string }).role || "UNASSIGNED";

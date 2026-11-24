@@ -35,6 +35,7 @@ export async function submitReportAction(
 
     revalidatePath("/capster/dompet");
     revalidatePath("/capster/lamaran");
+    revalidatePath("/capster/profil");
     revalidatePath("/owner/barbershop");
     return { reportId: report.id };
   });

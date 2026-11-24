@@ -59,6 +59,11 @@ export type CapsterApplicationItem = Booking & {
   shift: Shift & {
     shop: BarberProfile;
   };
+  reports: {
+    id: string;
+    status: "OPEN" | "RESOLVED" | "REJECTED";
+    type: string;
+  }[];
 };
 
 export async function getCapsterApplications(capsterId: string): Promise<CapsterApplicationItem[]> {
@@ -66,12 +71,22 @@ export async function getCapsterApplications(capsterId: string): Promise<Capster
     return await prisma.booking.findMany({
       where: {
         capsterId,
-        status: { in: ["PENDING", "ACCEPTED", "COMPLETED", "CANCELLED", "REJECTED"] },
+        status: { in: ["PENDING", "ACCEPTED", "COMPLETED", "CANCELLED", "REJECTED", "NO_SHOW"] },
       },
       include: {
         shift: {
           include: {
             shop: true,
+          },
+        },
+        reports: {
+          where: { type: "NO_SHOW_DISPUTE" },
+          orderBy: { createdAt: "desc" },
+          take: 1,
+          select: {
+            id: true,
+            status: true,
+            type: true,
           },
         },
       },
@@ -97,6 +112,7 @@ export type WalletTransactionItem = {
   status: "PENDING" | "COMPLETED" | "FAILED";
   paidAt: Date | null;
   createdAt: Date;
+  latestReportStatus: "OPEN" | "RESOLVED" | "REJECTED" | null;
   booking?: {
     id: string;
     completedAt: Date | null;
@@ -129,6 +145,18 @@ export async function getCapsterWalletData(userId: string): Promise<{
                 shop: true,
               },
             },
+          },
+        },
+        reports: {
+          where: {
+            reporterId: userId,
+            type: "PAYMENT_NOT_RECEIVED",
+          },
+          orderBy: { createdAt: "desc" },
+          take: 1,
+          select: {
+            id: true,
+            status: true,
           },
         },
       },
@@ -187,6 +215,7 @@ export async function getCapsterWalletData(userId: string): Promise<{
         status: t.status,
         paidAt: t.paidAt,
         createdAt: t.createdAt,
+        latestReportStatus: t.reports[0]?.status ?? null,
         booking: t.booking
           ? {
               id: t.booking.id,

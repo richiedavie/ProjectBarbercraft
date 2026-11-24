@@ -32,7 +32,11 @@ export async function createReport(
   tx?: PrismaTransaction
 ) {
   const execute = async (client: PrismaTransaction) => {
-    const { reporterUserId, type, bookingId, transactionId, reviewId } = params;
+    const { reporterUserId, type } = params;
+    // Laporan OTHER tidak boleh menempel ke entitas apa pun (referensi hanya untuk tipe yang divalidasi)
+    const bookingId = type === "NO_SHOW_DISPUTE" ? params.bookingId : undefined;
+    const transactionId = type === "PAYMENT_NOT_RECEIVED" ? params.transactionId : undefined;
+    const reviewId = type === "REVIEW_ABUSE" ? params.reviewId : undefined;
     const message = params.message?.trim() || "";
 
     if (message.length < 10 || message.length > 500) {

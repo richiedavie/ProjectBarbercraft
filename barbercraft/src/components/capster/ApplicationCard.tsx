@@ -7,6 +7,7 @@ import { copy } from "@/lib/copy";
 import { cancelApplicationAction } from "@/app/(capster)/capster/actions";
 import { CancelReasonModal } from "@/components/shared/CancelReasonModal";
 import { ReportModal } from "@/components/shared/ReportModal";
+import { ReportStatusBadge } from "@/components/shared/ReportStatusBadge";
 import type { CapsterApplicationItem } from "@/lib/queries/capster";
 
 interface ApplicationCardProps {
@@ -18,9 +19,14 @@ export function ApplicationCard({ application }: ApplicationCardProps) {
   const [error, setError] = React.useState<string | null>(null);
   const [isCancelModalOpen, setIsCancelModalOpen] = React.useState(false);
   const [isDisputeModalOpen, setIsDisputeModalOpen] = React.useState(false);
+  const [nowTimestamp] = React.useState(() => Date.now());
 
   const { shift, status } = application;
   const shop = shift.shop;
+  const latestDispute = application.reports?.[0] ?? null;
+  const isWithinDisputeWindow =
+    !application.noShowAt ||
+    nowTimestamp - new Date(application.noShowAt).getTime() <= 14 * 24 * 60 * 60 * 1000;
 
   const handleCancelPending = () => {
     if (!confirm("Apakah Anda yakin ingin membatalkan lamaran ini?")) return;
@@ -139,9 +145,24 @@ export function ApplicationCard({ application }: ApplicationCardProps) {
           )}
 
           {status === "COMPLETED" && (
-            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#5C5C5C] bg-neutral-100 px-2.5 py-1 rounded-[6px] border border-[#E6DFD3]">
-              Selesai Dikerjakan
-            </span>
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#5C5C5C] bg-neutral-100 px-2.5 py-1 rounded-[6px] border border-[#E6DFD3]">
+                Selesai Dikerjakan
+              </span>
+              {latestDispute?.status === "RESOLVED" && (
+                <ReportStatusBadge status="RESOLVED" />
+              )}
+            </div>
+          )}
+
+          {status === "NO_SHOW" && (
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#C0392B] bg-[#C0392B]/10 px-2.5 py-1 rounded-[6px] border border-[#C0392B]/20">
+                <AlertCircle className="w-3 h-3" />
+                Ditandai Tidak Hadir
+              </span>
+              <ReportStatusBadge status={latestDispute?.status} />
+            </div>
           )}
 
           {status === "REJECTED" && (
@@ -223,14 +244,14 @@ export function ApplicationCard({ application }: ApplicationCardProps) {
             </>
           )}
 
-          {status === "NO_SHOW" && (
+          {status === "NO_SHOW" && latestDispute?.status !== "OPEN" && isWithinDisputeWindow && (
             <button
               type="button"
               onClick={() => setIsDisputeModalOpen(true)}
-              className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-[8px] bg-red-600 hover:bg-red-700 text-white text-xs font-bold transition-all"
+              className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-[8px] bg-[#C0392B] hover:opacity-90 text-white text-xs font-bold transition-all"
             >
               <AlertCircle className="w-3.5 h-3.5" />
-              <span>Sanggah Ketidakhadiran</span>
+              <span>{copy.reports.disputeNoShowBtn}</span>
             </button>
           )}
         </div>
