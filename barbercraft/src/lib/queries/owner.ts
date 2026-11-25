@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import type { Shift, Booking, CapsterProfile, User } from "@prisma/client";
+import { getFavoriteCapsterIdsSet } from "@/server/services/favorites";
 
 export type ShiftWithBookings = Shift & {
   bookings: (Booking & {
@@ -7,6 +8,7 @@ export type ShiftWithBookings = Shift & {
       user: User;
     };
   })[];
+  favoriteCapsterIds?: string[];
 };
 
 export async function getOwnerMetrics(shopId: string) {
@@ -59,9 +61,33 @@ export async function getOwnerMetrics(shopId: string) {
   }
 }
 
+async function attachFavoritesToShifts(
+  shopId: string,
+  shifts: (Shift & {
+    bookings: (Booking & {
+      capster: CapsterProfile & {
+        user: User;
+      };
+    })[];
+  })[]
+): Promise<ShiftWithBookings[]> {
+  const favoriteSet = await getFavoriteCapsterIdsSet(shopId);
+  const favoriteIds = Array.from(favoriteSet);
+  return shifts.map((s) => ({
+    ...s,
+    favoriteCapsterIds: favoriteIds,
+    bookings: [...s.bookings].sort((a, b) => {
+      const aFav = favoriteSet.has(a.capsterId) ? 1 : 0;
+      const bFav = favoriteSet.has(b.capsterId) ? 1 : 0;
+      if (bFav !== aFav) return bFav - aFav;
+      return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+    }),
+  }));
+}
+
 export async function getOwnerUpcomingShifts(shopId: string): Promise<ShiftWithBookings[]> {
   try {
-    return await prisma.shift.findMany({
+    const shifts = await prisma.shift.findMany({
       where: {
         shopId,
         status: { in: ["OPEN", "BOOKED"] },
@@ -82,6 +108,7 @@ export async function getOwnerUpcomingShifts(shopId: string): Promise<ShiftWithB
       },
       take: 5,
     });
+    return await attachFavoritesToShifts(shopId, shifts);
   } catch {
     return [];
   }
@@ -89,7 +116,7 @@ export async function getOwnerUpcomingShifts(shopId: string): Promise<ShiftWithB
 
 export async function getOwnerAllShifts(shopId: string): Promise<ShiftWithBookings[]> {
   try {
-    return await prisma.shift.findMany({
+    const shifts = await prisma.shift.findMany({
       where: { shopId },
       include: {
         bookings: {
@@ -106,6 +133,7 @@ export async function getOwnerAllShifts(shopId: string): Promise<ShiftWithBookin
         date: "desc",
       },
     });
+    return await attachFavoritesToShifts(shopId, shifts);
   } catch {
     return [];
   }
@@ -141,6 +169,11 @@ export type ApplicantItem = {
     experienceYears: number | null;
     rating: number | null;
     completedShiftsCount: number;
+    isFavorite: boolean;
+    isProfileVisible: boolean;
+    isSuspended: boolean;
+    availableDays: number[];
+    blackoutDates: string[];
   };
   shift: {
     id: string;
@@ -199,30 +232,33 @@ export async function getOwnerApplicantCounts(shopId: string): Promise<Applicant
 
 export async function getOwnerApplicants(shopId: string): Promise<ApplicantItem[]> {
   try {
-    const bookings = await prisma.booking.findMany({
-      where: {
-        shift: { shopId },
-      },
-      include: {
-        shift: true,
-        transaction: {
-          select: {
-            id: true,
-            amount: true,
-            status: true,
-            paidAt: true,
+    const [bookings, favoriteSet] = await Promise.all([
+      prisma.booking.findMany({
+        where: {
+          shift: { shopId },
+        },
+        include: {
+          shift: true,
+          transaction: {
+            select: {
+              id: true,
+              amount: true,
+              status: true,
+              paidAt: true,
+            },
+          },
+          capster: {
+            include: {
+              user: true,
+            },
           },
         },
-        capster: {
-          include: {
-            user: true,
-          },
+        orderBy: {
+          createdAt: "desc",
         },
-      },
-      orderBy: {
-        createdAt: "desc",
-      },
-    });
+      }),
+      getFavoriteCapsterIdsSet(shopId),
+    ]);
 
     const capsterIds = Array.from(new Set(bookings.map((b) => b.capsterId)));
 
@@ -284,7 +320,7 @@ export async function getOwnerApplicants(shopId: string): Promise<ApplicantItem[
       completedMap[c.capsterId] = c._count.id;
     }
 
-    return bookings.map((b) => {
+    const mapped = bookings.map((b) => {
       const rData = ratingAggMap[b.capsterId];
       const avgRating = rData && rData.count > 0 ? Number((rData.sum / rData.count).toFixed(1)) : null;
 
@@ -305,6 +341,11 @@ export async function getOwnerApplicants(shopId: string): Promise<ApplicantItem[
           experienceYears: b.capster.experienceYears,
           rating: avgRating,
           completedShiftsCount: completedMap[b.capsterId] ?? 0,
+          isFavorite: favoriteSet.has(b.capsterId),
+          isProfileVisible: b.capster.isProfileVisible,
+          isSuspended: b.capster.user.suspendedAt !== null,
+          availableDays: b.capster.availableDays ?? [0, 1, 2, 3, 4, 5, 6],
+          blackoutDates: b.capster.blackoutDates ?? [],
         },
         shift: {
           id: b.shift.id,
@@ -319,6 +360,13 @@ export async function getOwnerApplicants(shopId: string): Promise<ApplicantItem[
           status: b.shift.status,
         },
       };
+    });
+
+    return mapped.sort((a, b) => {
+      if (a.capster.isFavorite !== b.capster.isFavorite) {
+        return a.capster.isFavorite ? -1 : 1;
+      }
+      return b.appliedAt.getTime() - a.appliedAt.getTime();
     });
   } catch {
     return [];

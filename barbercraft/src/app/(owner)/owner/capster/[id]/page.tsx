@@ -8,6 +8,7 @@ import { DomainError } from "@/server/errors";
 import { StarRatingDisplay } from "@/components/shared/StarRating";
 import { SkillChip } from "@/components/shared/Chips";
 import { OfferShiftModal, type InvitableShiftOption } from "@/components/owner/OfferShiftModal";
+import { FavoriteCapsterButton } from "@/components/owner/FavoriteCapsterButton";
 import { getInvitableShiftsWithAvailability } from "@/server/services/offers";
 import { formatDateId, formatWhatsAppLink, getInitials } from "@/lib/format";
 import { copy } from "@/lib/copy";
@@ -83,7 +84,14 @@ export default async function OwnerCapsterDetailPage({ params }: PageProps) {
           </div>
 
           <div className="space-y-1.5">
-            <h1 className="text-2xl font-bold text-[#1B1B1B]">{profile.name}</h1>
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="text-2xl font-bold text-[#1B1B1B]">{profile.name}</h1>
+              {profile.isFavorite && (
+                <span className="px-2.5 py-0.5 rounded-[6px] border border-[#F26B21] bg-[#FFF9F0] text-[#F26B21] text-[11px] font-bold">
+                  {copy.favorites.favoriteBadge}
+                </span>
+              )}
+            </div>
             <div className="flex flex-wrap items-center gap-3 text-xs text-[#5C5C5C]">
               <StarRatingDisplay
                 rating={profile.averageRating}
@@ -106,10 +114,16 @@ export default async function OwnerCapsterDetailPage({ params }: PageProps) {
 
         <div className="flex flex-col sm:items-end gap-2">
           {user.role === "OWNER" && profile.isProfileVisible && (
-            <OfferShiftModal
-              capsterProfileId={profile.id}
-              availableShifts={invitableShifts}
-            />
+            <div className="flex flex-wrap items-center gap-2 sm:justify-end">
+              <FavoriteCapsterButton
+                capsterProfileId={profile.id}
+                initialIsFavorite={profile.isFavorite}
+              />
+              <OfferShiftModal
+                capsterProfileId={profile.id}
+                availableShifts={invitableShifts}
+              />
+            </div>
           )}
 
           {waUrl ? (

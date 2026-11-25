@@ -67,6 +67,7 @@ export function CreateShiftForm({ initialTemplates = [] }: CreateShiftFormProps)
   const [minExperienceYears, setMinExperienceYears] = React.useState<number | null>(null);
   const [selectedSkills, setSelectedSkills] = React.useState<string[]>(["Skin Fade", "Classic Cut"]);
   const [notes, setNotes] = React.useState("");
+  const [notifyFavorites, setNotifyFavorites] = React.useState(false);
 
   const toggleSkill = (skill: string) => {
     setSelectedSkills((prev) =>
@@ -174,6 +175,7 @@ export function CreateShiftForm({ initialTemplates = [] }: CreateShiftFormProps)
         minExperienceYears,
         requiredSkills: selectedSkills,
         notes: notes.trim(),
+        notifyFavorites,
       });
 
       setIsPending(false);
@@ -196,6 +198,7 @@ export function CreateShiftForm({ initialTemplates = [] }: CreateShiftFormProps)
       minExperienceYears,
       requiredSkills: selectedSkills,
       notes: notes.trim(),
+      notifyFavorites,
     });
 
     setIsPending(false);
@@ -543,6 +546,23 @@ export function CreateShiftForm({ initialTemplates = [] }: CreateShiftFormProps)
                 className="w-full p-3.5 bg-white border border-[#E6DFD3] rounded-[10px] text-sm text-[#1B1B1B] outline-none focus:border-[#F26B21] transition-colors resize-none placeholder:text-[#5C5C5C]/60"
               />
             </div>
+
+            <label className="flex items-start gap-3 p-4 rounded-[10px] border border-[#E6DFD3] bg-[#FFF9F0] cursor-pointer">
+              <input
+                type="checkbox"
+                checked={notifyFavorites}
+                onChange={(e) => setNotifyFavorites(e.target.checked)}
+                className="mt-0.5 h-4 w-4 accent-[#F26B21] cursor-pointer"
+              />
+              <span className="space-y-0.5">
+                <span className="block text-xs font-bold text-[#1B1B1B]">
+                  {copy.favorites.notifyFavoritesCheckbox}
+                </span>
+                <span className="block text-xs text-[#5C5C5C]">
+                  {copy.favorites.notifyFavoritesHint}
+                </span>
+              </span>
+            </label>
           </FormSection>
         </div>
 

@@ -4,8 +4,9 @@ import { revalidatePath } from "next/cache";
 import { runAction } from "@/server/action-helper";
 import { requireOwner } from "@/server/auth";
 import { DomainError } from "@/server/errors";
-import { inviteCapsterSchema } from "@/lib/validations/offer";
+import { inviteCapsterSchema, type RebookFavoriteCapsterInput } from "@/lib/validations/offer";
 import { cancelShiftOffer, inviteCapsterToShift } from "@/server/services/offers";
+import { rebookFavoriteCapster } from "@/server/services/favorites";
 import type { ActionResult } from "@/server/types";
 
 export async function inviteCapsterToShiftAction(input: {
@@ -52,6 +53,28 @@ export async function cancelShiftOfferAction(
     revalidatePath("/owner/shift");
     revalidatePath("/capster/lamaran");
     return { success: true };
+  });
+}
+
+export async function rebookFavoriteCapsterAction(
+  input: RebookFavoriteCapsterInput
+): Promise<ActionResult<{ shiftId: string; bookingId: string }>> {
+  return runAction(async () => {
+    const { user, profile: barberProfile } = await requireOwner();
+    const res = await rebookFavoriteCapster({
+      ownerUserId: user.id,
+      barberProfileId: barberProfile.id,
+      input,
+    });
+
+    revalidatePath("/owner");
+    revalidatePath("/owner/shift");
+    revalidatePath("/owner/pelamar");
+    revalidatePath("/owner/capster");
+    revalidatePath(`/owner/capster/${input.capsterProfileId}`);
+    revalidatePath("/capster");
+    revalidatePath("/capster/lamaran");
+    return { shiftId: res.shift.id, bookingId: res.booking.id };
   });
 }
 

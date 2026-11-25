@@ -297,6 +297,17 @@ export function renderNotificationContent(
         message: copy.escrow.notifPayoutHeldMsg(data.shiftTitle ?? ""),
         link: "/capster/dompet",
       };
+    case "FAVORITE_SHOP_NEW_SHIFT":
+      return {
+        title: copy.favorites.notifNewShiftTitle,
+        message: copy.favorites.notifNewShiftMsg(
+          data.shopName ?? "Barbershop langganan Anda",
+          data.shiftTitle ?? "",
+          data.shiftCount ?? 1,
+          data.startDateWib
+        ),
+        link: "/capster",
+      };
     default:
       return {
         title: "Pemberitahuan",

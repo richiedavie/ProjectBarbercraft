@@ -19,6 +19,7 @@ import {
   computeCapsterMatchScore,
   NEW_PARTNER_MIN_HISTORY,
 } from "@/lib/matchmaking";
+import { getFavoriteCapsterIdsSet } from "./favorites";
 
 export { checkCapsterAvailabilityForDate };
 
@@ -140,6 +141,7 @@ export interface CapsterPublicProfileDTO {
   reliabilityScore: number;
   isNewPartner: boolean;
   avgResponseMinutes: number | null;
+  isFavorite: boolean;
   whatsapp: string | null;
   averageRating: number | null;
   totalReviews: number;
@@ -182,6 +184,7 @@ export interface CapsterDirectoryFilter {
   minExperience?: number;
   minRating?: number;
   sort?: "rating" | "experience" | "best_match";
+  onlyFavorites?: boolean;
   page?: number;
 }
 
@@ -198,6 +201,7 @@ export interface CapsterDirectoryCardDTO {
   reliabilityScore: number;
   isNewPartner: boolean;
   avgResponseMinutes: number | null;
+  isFavorite: boolean;
   matchScore?: number;
 }
 
@@ -336,17 +340,30 @@ export async function getCapsterPublicProfile(
 
   // WhatsApp HANYA jika owner punya booking ACCEPTED dengan capster ini
   let whatsapp: string | null = null;
+  let isFavorite = false;
   if (viewer.role === "OWNER" && viewer.barberProfileId) {
-    const acceptedCount = await client.booking.count({
-      where: {
-        capsterId: capsterProfileId,
-        status: "ACCEPTED",
-        shift: { shopId: viewer.barberProfileId },
-      },
-    });
+    const [acceptedCount, favoriteRow] = await Promise.all([
+      client.booking.count({
+        where: {
+          capsterId: capsterProfileId,
+          status: "ACCEPTED",
+          shift: { shopId: viewer.barberProfileId },
+        },
+      }),
+      client.favoriteCapster.findUnique({
+        where: {
+          shopId_capsterId: {
+            shopId: viewer.barberProfileId,
+            capsterId: capsterProfileId,
+          },
+        },
+        select: { id: true },
+      }),
+    ]);
     if (acceptedCount > 0) {
       whatsapp = capster.whatsapp || capster.user.phone || null;
     }
+    isFavorite = Boolean(favoriteRow);
   }
 
   // Kehadiran & jumlah shift selesai (NO_SHOW yang dibalik ke COMPLETED sudah berstatus COMPLETED)
@@ -430,6 +447,7 @@ export async function getCapsterPublicProfile(
     reliabilityScore: capster.reliabilityScore ?? 100,
     isNewPartner: totalHistory < NEW_PARTNER_MIN_HISTORY,
     avgResponseMinutes: capster.avgResponseMinutes ?? null,
+    isFavorite,
     whatsapp,
     averageRating: ratingSummary.averageRating,
     totalReviews: ratingSummary.totalReviews,
@@ -590,9 +608,20 @@ export async function getCapsterDirectory(
   const limit = 20;
   const sort = filter.sort ?? "rating";
 
+  if (filter.onlyFavorites && !viewer.barberProfileId) {
+    return { items: [], total: 0, page: 1, totalPages: 1 };
+  }
+
+  const favoriteIds = viewer.barberProfileId
+    ? await getFavoriteCapsterIdsSet(viewer.barberProfileId, client)
+    : new Set<string>();
+
   const where: Prisma.CapsterProfileWhereInput = {
     isProfileVisible: true,
     user: { suspendedAt: null },
+    ...(filter.onlyFavorites && viewer.barberProfileId
+      ? { favoritedBy: { some: { shopId: viewer.barberProfileId } } }
+      : {}),
     ...(filter.skills && filter.skills.length > 0 ? { skills: { hasSome: filter.skills } } : {}),
     ...(filter.minExperience !== undefined && filter.minExperience > 0
       ? { experienceYears: { gte: filter.minExperience } }
@@ -662,6 +691,7 @@ export async function getCapsterDirectory(
       (c.noShowCount ?? 0) +
       (c.lateCancelCount ?? 0);
     const reliabilityScore = c.reliabilityScore ?? 100;
+    const isFavorite = favoriteIds.has(c.id);
     const matchScore =
       sort === "best_match"
         ? computeCapsterMatchScore({
@@ -670,6 +700,7 @@ export async function getCapsterDirectory(
             reliabilityScore,
             averageRating: r.averageRating,
             distanceKm: null,
+            isFavorite,
           })
         : undefined;
 
@@ -686,6 +717,7 @@ export async function getCapsterDirectory(
       reliabilityScore,
       isNewPartner: totalHistory < NEW_PARTNER_MIN_HISTORY,
       avgResponseMinutes: c.avgResponseMinutes ?? null,
+      isFavorite,
       ...(matchScore !== undefined ? { matchScore } : {}),
     });
   }
@@ -694,6 +726,9 @@ export async function getCapsterDirectory(
     if (sort === "best_match") {
       const diff = (b.matchScore ?? 0) - (a.matchScore ?? 0);
       if (diff !== 0) return diff;
+      if (b.isFavorite !== a.isFavorite) {
+        return b.isFavorite ? 1 : -1;
+      }
       if (b.reliabilityScore !== a.reliabilityScore) {
         return b.reliabilityScore - a.reliabilityScore;
       }

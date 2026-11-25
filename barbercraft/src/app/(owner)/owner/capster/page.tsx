@@ -5,6 +5,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { getCapsterDirectory } from "@/server/services/profiles";
 import { StarRatingDisplay } from "@/components/shared/StarRating";
 import { SkillChip } from "@/components/shared/Chips";
+import { FavoriteCapsterButton } from "@/components/owner/FavoriteCapsterButton";
 import { getInitials } from "@/lib/format";
 import { copy } from "@/lib/copy";
 
@@ -29,6 +30,7 @@ interface PageProps {
     minExperience?: string;
     minRating?: string;
     sort?: string;
+    tab?: string;
     page?: string;
   }>;
 }
@@ -55,6 +57,7 @@ export default async function OwnerCapsterDirectoryPage({ searchParams }: PagePr
       : sp.sort === "best_match"
       ? "best_match"
       : "rating";
+  const onlyFavorites = sp.tab === "favorites" && user.role === "OWNER";
   const page = sp.page ? Math.max(1, parseInt(sp.page, 10) || 1) : 1;
 
   const result = await getCapsterDirectory(
@@ -68,12 +71,25 @@ export default async function OwnerCapsterDirectoryPage({ searchParams }: PagePr
       minExperience,
       minRating,
       sort,
+      onlyFavorites,
       page,
     }
   );
 
+  const buildTabHref = (favoritesMode: boolean) => {
+    const q = new URLSearchParams();
+    if (favoritesMode) q.set("tab", "favorites");
+    selectedSkills.forEach((s) => q.append("skills", s));
+    if (minExperience) q.set("minExperience", String(minExperience));
+    if (minRating) q.set("minRating", String(minRating));
+    if (sort !== "rating") q.set("sort", sort);
+    const str = q.toString();
+    return str ? `/owner/capster?${str}` : "/owner/capster";
+  };
+
   const buildPageHref = (targetPage: number) => {
     const q = new URLSearchParams();
+    if (onlyFavorites) q.set("tab", "favorites");
     selectedSkills.forEach((s) => q.append("skills", s));
     if (minExperience) q.set("minExperience", String(minExperience));
     if (minRating) q.set("minRating", String(minRating));
@@ -90,12 +106,39 @@ export default async function OwnerCapsterDirectoryPage({ searchParams }: PagePr
         <p className="text-sm text-[#5C5C5C] mt-1">{copy.directory.subtitle}</p>
       </div>
 
+      {/* Tab Semua Capster vs Capster Langganan Saya */}
+      {user.role === "OWNER" && (
+        <div className="flex flex-wrap gap-2">
+          <Link
+            href={buildTabHref(false)}
+            className={`px-4 py-2 rounded-[8px] border text-xs font-bold transition-colors ${
+              !onlyFavorites
+                ? "bg-[#1B1B1B] text-white border-[#1B1B1B]"
+                : "bg-white text-[#1B1B1B] border-[#E6DFD3] hover:border-[#1B1B1B]"
+            }`}
+          >
+            {copy.favorites.directoryTabAll}
+          </Link>
+          <Link
+            href={buildTabHref(true)}
+            className={`px-4 py-2 rounded-[8px] border text-xs font-bold transition-colors ${
+              onlyFavorites
+                ? "bg-[#F26B21] text-white border-[#F26B21]"
+                : "bg-white text-[#1B1B1B] border-[#E6DFD3] hover:border-[#F26B21]"
+            }`}
+          >
+            {copy.favorites.directoryTabFavorites}
+          </Link>
+        </div>
+      )}
+
       {/* Filter Bar */}
       <form
         method="GET"
         action="/owner/capster"
         className="bg-white border border-[#E6DFD3] rounded-[12px] p-5 space-y-4"
       >
+        {onlyFavorites && <input type="hidden" name="tab" value="favorites" />}
         <div>
           <label className="block text-xs font-bold text-[#1B1B1B] uppercase mb-2">
             {copy.directory.filterSkillLabel}
@@ -205,8 +248,12 @@ export default async function OwnerCapsterDirectoryPage({ searchParams }: PagePr
       {/* Grid Kartu Capster */}
       {result.items.length === 0 ? (
         <div className="bg-white border border-[#E6DFD3] rounded-[12px] p-10 text-center space-y-2">
-          <p className="text-base font-bold text-[#1B1B1B]">{copy.directory.emptyHeading}</p>
-          <p className="text-xs text-[#5C5C5C]">{copy.directory.emptyHelper}</p>
+          <p className="text-base font-bold text-[#1B1B1B]">
+            {onlyFavorites ? copy.favorites.emptyFavoritesHeading : copy.directory.emptyHeading}
+          </p>
+          <p className="text-xs text-[#5C5C5C]">
+            {onlyFavorites ? copy.favorites.emptyFavoritesHelper : copy.directory.emptyHelper}
+          </p>
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -281,6 +328,11 @@ export default async function OwnerCapsterDirectoryPage({ searchParams }: PagePr
                           {copy.matchmaking.matchScoreBadge(capster.matchScore)}
                         </span>
                       )}
+                      {capster.isFavorite && (
+                        <span className="px-2 py-0.5 rounded-[6px] border border-[#F26B21] bg-[#FFF9F0] text-[#F26B21] text-[11px] font-bold">
+                          {copy.favorites.favoriteBadge}
+                        </span>
+                      )}
                     </div>
                   </div>
                 </div>
@@ -294,7 +346,16 @@ export default async function OwnerCapsterDirectoryPage({ searchParams }: PagePr
                 )}
               </div>
 
-              <div className="pt-3 border-t border-[#E6DFD3] flex justify-end">
+              <div className="pt-3 border-t border-[#E6DFD3] flex items-center justify-between gap-2 flex-wrap">
+                {user.role === "OWNER" ? (
+                  <FavoriteCapsterButton
+                    capsterProfileId={capster.id}
+                    initialIsFavorite={capster.isFavorite}
+                    compact
+                  />
+                ) : (
+                  <span />
+                )}
                 <Link
                   href={`/owner/capster/${capster.id}`}
                   className="px-4 py-2 rounded-[8px] border border-[#E6DFD3] text-[#1B1B1B] hover:border-[#1B1B1B] text-xs font-bold"

@@ -19,6 +19,7 @@ export const createShiftSchema = z.object({
   minExperienceYears: z.number().nullable().optional(),
   requiredSkills: z.array(z.string()).default([]),
   notes: z.string().max(500, "Catatan maksimal 500 karakter").optional(),
+  notifyFavorites: z.boolean().optional(),
 });
 
 export type CreateShiftInput = z.infer<typeof createShiftSchema>;
@@ -48,6 +49,7 @@ export const createBulkShiftsSchema = z.object({
   minExperienceYears: z.number().nullable().optional(),
   requiredSkills: z.array(z.string()).default([]),
   notes: z.string().max(500, "Catatan maksimal 500 karakter").optional(),
+  notifyFavorites: z.boolean().optional(),
 });
 
 export type CreateBulkShiftsInput = z.infer<typeof createBulkShiftsSchema>;

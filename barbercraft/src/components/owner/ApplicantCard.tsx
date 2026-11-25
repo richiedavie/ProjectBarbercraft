@@ -9,6 +9,8 @@ import { formatDateId, formatRupiah, formatTimeRange, formatWhatsAppLink, getIni
 import { copy } from "@/lib/copy";
 import { acceptApplicantAction, rejectApplicantAction, cancelBookingOwnerAction, markEarningPaidAction } from "@/app/(owner)/owner/pelamar/actions";
 import { CancelReasonModal } from "@/components/shared/CancelReasonModal";
+import { FavoriteCapsterButton } from "@/components/owner/FavoriteCapsterButton";
+import { RebookCapsterModal } from "@/components/owner/RebookCapsterModal";
 import type { ApplicantItem } from "@/lib/queries/owner";
 
 interface ApplicantCardProps {
@@ -121,6 +123,11 @@ export function ApplicantCard({ applicant }: ApplicantCardProps) {
               >
                 {capster.name}
               </Link>
+              {capster.isFavorite && (
+                <span className="text-[11px] font-bold px-2 py-0.5 rounded-[6px] bg-[#FFF9F0] border border-[#F26B21] text-[#F26B21]">
+                  {copy.favorites.favoriteBadge}
+                </span>
+              )}
               {capster.experienceYears && (
                 <span className="text-[11px] font-semibold px-2 py-0.5 rounded-[6px] bg-[#FFF9F0] border border-[#E6DFD3] text-[#5C5C5C]">
                   {capster.experienceYears} thn exp
@@ -183,9 +190,18 @@ export function ApplicantCard({ applicant }: ApplicantCardProps) {
 
       {/* Action Footer */}
       <div className="flex items-center justify-between flex-wrap gap-3">
-        <span className="text-xs text-[#5C5C5C]">
-          Diajukan pada {formatDateId(applicant.appliedAt)}
-        </span>
+        <div className="flex items-center gap-2.5 flex-wrap">
+          <span className="text-xs text-[#5C5C5C]">
+            Diajukan pada {formatDateId(applicant.appliedAt)}
+          </span>
+          {capster.isProfileVisible && !capster.isSuspended && (
+            <FavoriteCapsterButton
+              capsterProfileId={capster.id}
+              initialIsFavorite={capster.isFavorite}
+              compact
+            />
+          )}
+        </div>
 
         {/* Action Buttons based on status */}
         <div className="flex items-center gap-2 w-full sm:w-auto">
@@ -305,6 +321,22 @@ export function ApplicantCard({ applicant }: ApplicantCardProps) {
                 <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[8px] bg-neutral-100 text-[#5C5C5C] text-xs font-bold border border-[#E6DFD3]">
                   <span>Selesai</span>
                 </div>
+              )}
+              {capster.isProfileVisible && !capster.isSuspended && (
+                <RebookCapsterModal
+                  capsterProfileId={capster.id}
+                  capsterName={capster.name}
+                  capsterAvailableDays={capster.availableDays}
+                  capsterBlackoutDates={capster.blackoutDates}
+                  compact
+                  defaultShift={{
+                    title: shift.title,
+                    startTime: shift.startTime,
+                    endTime: shift.endTime,
+                    payAmount: shift.payAmount,
+                    requiredSkills: [],
+                  }}
+                />
               )}
             </div>
           )}

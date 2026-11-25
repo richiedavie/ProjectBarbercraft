@@ -584,5 +584,45 @@ export const copy = {
     notifPayoutHeldMsg: (shiftTitle: string) =>
       `Pencairan dana untuk shift ${shiftTitle} ditahan sementara karena terdapat laporan sengketa aktif.`,
   },
+  favorites: {
+    saveBtn: "Simpan ke Langganan",
+    savedBtn: "Tersimpan di Langganan",
+    savingBtn: "Memproses...",
+    directoryTabAll: "Semua Capster",
+    directoryTabFavorites: "Capster Langganan Saya",
+    favoriteBadge: "Langganan Toko Anda",
+    emptyFavoritesHeading: "Belum ada capster langganan yang sesuai dengan filter.",
+    emptyFavoritesHelper:
+      "Simpan capster dari direktori atau riwayat shift agar mudah dipanggil kembali.",
+    rebookBtn: "Panggil Lagi",
+    rebookModalTitle: "Panggil Lagi Capster (1-Click Rebook)",
+    rebookCapsterLabel: "Capster Tujuan",
+    rebookTitleLabel: "Judul Shift",
+    rebookDateLabel: "Tanggal Shift Baru (WIB)",
+    rebookStartTimeLabel: "Jam Mulai (WIB)",
+    rebookEndTimeLabel: "Jam Selesai (WIB)",
+    rebookPayAmountLabel: "Tarif per Shift",
+    rebookSkillsLabel: "Keahlian Dibutuhkan",
+    rebookNotesLabel: "Catatan Tambahan (Opsional)",
+    rebookNotesPlaceholder: "Contoh: Jam dan perlengkapan sama seperti shift sebelumnya. Dilarang mencantumkan nomor HP/WA.",
+    rebookSendBtn: "Kirim Tawaran Panggil Lagi",
+    rebookSendingBtn: "Mengirim Tawaran...",
+    rebookCancelBtn: "Batal",
+    rebookSuccessMsg: "Tawaran shift baru berhasil dikirim ke capster langganan.",
+    rebookAvailableMsg: "Kalender capster menunjukkan jadwal tersedia pada tanggal ini.",
+    notifyFavoritesCheckbox: "Beritahu Capster Langganan Saya",
+    notifyFavoritesHint:
+      "Kirim 1 notifikasi ringkasan ke capster langganan aktif yang tidak sedang libur pada tanggal shift.",
+    notifNewShiftTitle: "Shift Baru dari Barbershop Langganan",
+    notifNewShiftMsg: (
+      shopName: string,
+      shiftTitle: string,
+      shiftCount: number,
+      startDateWib?: string
+    ) =>
+      shiftCount > 1
+        ? `${shopName} membuka ${shiftCount} shift baru${startDateWib ? ` mulai ${startDateWib}` : ""}.`
+        : `${shopName} membuka shift baru: ${shiftTitle}${startDateWib ? ` (${startDateWib})` : ""}.`,
+  },
 } as const;
 

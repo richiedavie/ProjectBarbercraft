@@ -24,6 +24,8 @@ export const NotificationDataSchema = z
     shopName: z.string().optional(),
     checkInMethod: z.enum(["GEO", "PIN", "ADMIN_OVERRIDE"]).optional(),
     checkedInTimeWib: z.string().optional(),
+    shiftCount: z.number().int().positive().optional(),
+    startDateWib: z.string().optional(),
   })
   .strict()
   .superRefine((val, ctx) => {
@@ -34,6 +36,7 @@ export const NotificationDataSchema = z
       val.resolutionNote,
       val.reason,
       val.shopName,
+      val.startDateWib,
     ];
     for (const text of textFields) {
       if (text && PHONE_LEAK_REGEX.test(text.replace(/[\s-]/g, ""))) {

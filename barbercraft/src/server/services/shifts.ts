@@ -19,6 +19,7 @@ import {
 import { recordEarning } from "./wallet";
 import { recalculateCapsterReliability } from "./reliability";
 import { expireOverduePaymentOrders } from "./payments";
+import { notifyFavoriteCapstersForNewShifts } from "./favorites";
 
 export type PrismaTransaction = Prisma.TransactionClient;
 
@@ -195,23 +196,41 @@ export async function createShift(
     throw new DomainError("VALIDATION_ERROR", "Jam selesai shift harus lebih akhir dari jam mulai.");
   }
 
+  const shiftData = {
+    shopId,
+    title: data.title,
+    date: shiftDate,
+    startTime: data.startTime,
+    endTime: data.endTime,
+    startAt,
+    endAt,
+    payAmount: data.payAmount,
+    checkInPin: generateCheckInPin(),
+    capsterCount: data.capsterCount,
+    minExperienceYears: data.minExperienceYears ?? null,
+    requiredSkills: data.requiredSkills,
+    notes: data.notes || null,
+    status: "OPEN" as const,
+  };
+
+  if (data.notifyFavorites) {
+    const runWithTx = async (tx: PrismaTransaction) => {
+      const created = await tx.shift.create({ data: shiftData });
+      await notifyFavoriteCapstersForNewShifts(tx, {
+        shopId,
+        shifts: [created],
+      });
+      return created;
+    };
+
+    if (client === prisma) {
+      return await prisma.$transaction(runWithTx);
+    }
+    return await runWithTx(client);
+  }
+
   return await client.shift.create({
-    data: {
-      shopId,
-      title: data.title,
-      date: shiftDate,
-      startTime: data.startTime,
-      endTime: data.endTime,
-      startAt,
-      endAt,
-      payAmount: data.payAmount,
-      checkInPin: generateCheckInPin(),
-      capsterCount: data.capsterCount,
-      minExperienceYears: data.minExperienceYears ?? null,
-      requiredSkills: data.requiredSkills,
-      notes: data.notes || null,
-      status: "OPEN",
-    },
+    data: shiftData,
   });
 }
 
@@ -277,6 +296,12 @@ export async function createBulkShifts(params: CreateBulkShiftsParams) {
     for (const row of preparedRows) {
       const shift = await tx.shift.create({ data: row });
       created.push(shift);
+    }
+    if (valid.notifyFavorites && created.length > 0) {
+      await notifyFavoriteCapstersForNewShifts(tx, {
+        shopId: params.shopId,
+        shifts: created,
+      });
     }
     return created;
   });

@@ -12,6 +12,7 @@ export const COMPLETED_BONUS = 2;
 export const FAST_RESPONSE_BONUS = 3;
 export const FAST_RESPONSE_MAX_MINUTES = 60;
 export const MAX_DISTANCE_SCORE_KM = 25;
+export const FAVORITE_CAPSTER_MATCH_BONUS = 15;
 
 export interface ReliabilityScoreInput {
   completedShiftsCount: number;
@@ -98,6 +99,7 @@ export function computeCapsterMatchScore(params: {
   reliabilityScore: number;
   averageRating: number | null;
   distanceKm: number | null;
+  isFavorite?: boolean;
 }): number {
   const skillRatio = computeSkillMatchRatio(params.capsterSkills, params.targetSkills);
   const reliabilityRatio = Math.max(0, Math.min(1, params.reliabilityScore / 100));
@@ -108,7 +110,11 @@ export function computeCapsterMatchScore(params: {
   const trustRatio = reliabilityRatio * 0.6 + ratingRatio * 0.4;
   const distanceRatio = computeDistanceProximityRatio(params.distanceKm);
 
-  const total = skillRatio * 40 + trustRatio * 35 + distanceRatio * 25;
+  const baseTotal = skillRatio * 40 + trustRatio * 35 + distanceRatio * 25;
+  const total = Math.min(
+    100,
+    baseTotal + (params.isFavorite ? FAVORITE_CAPSTER_MATCH_BONUS : 0)
+  );
   return Math.round(total * 10) / 10;
 }
 

@@ -139,6 +139,7 @@ enum NotificationType {
   PAYOUT_SUCCEEDED
   PAYOUT_FAILED
   PAYOUT_HELD
+  FAVORITE_SHOP_NEW_SHIFT
 }
 
 enum CheckInMethod {
@@ -272,10 +273,25 @@ model BarberProfile {
   openDays    Int[]    @default([1, 2, 3, 4, 5, 6, 7])
   sop         String?
 
-  shifts         Shift[]
-  shiftTemplates ShiftTemplate[]
-  createdAt      DateTime        @default(now())
-  updatedAt      DateTime        @updatedAt
+  shifts           Shift[]
+  shiftTemplates   ShiftTemplate[]
+  favoriteCapsters FavoriteCapster[]
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+}
+
+model FavoriteCapster {
+  id        String         @id @default(cuid())
+  shopId    String
+  shop      BarberProfile  @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  capsterId String
+  capster   CapsterProfile @relation(fields: [capsterId], references: [id], onDelete: Cascade)
+  note      String?
+  createdAt DateTime       @default(now())
+
+  @@unique([shopId, capsterId])
+  @@index([shopId])
+  @@index([capsterId])
 }
 
 model ShiftTemplate {
@@ -323,6 +339,7 @@ model CapsterProfile {
   certificates    String[]      @default([]) // Array sertifikat
 
   bookings        Booking[]
+  favoritedBy     FavoriteCapster[]
   createdAt       DateTime      @default(now())
   updatedAt       DateTime      @updatedAt
 
