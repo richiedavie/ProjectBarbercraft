@@ -538,7 +538,9 @@ describe("Phase 13 Automated Tests: Admin, Reports, Review Moderation & Audit Lo
     // Daftar diambil dari kode; pastikan semua action yang dikenal ikut teruji
     expect(actionEntries.map(([n]) => n).sort()).toEqual(
       [
+        "approveKycAction",
         "hideReviewAction",
+        "rejectKycAction",
         "removeMediaAction",
         "reverseNoShowAction",
         "suspendUserAction",
@@ -553,6 +555,7 @@ describe("Phase 13 Automated Tests: Admin, Reports, Review Moderation & Audit Lo
       resolutionNote: "Catatan resolusi yang cukup panjang.",
       action: "RESOLVED",
       targetUserId: owner.user.id,
+      capsterProfileId: reviewTarget.profile.id,
       reason: "Alasan yang cukup panjang.",
       reviewId: review.id,
     };

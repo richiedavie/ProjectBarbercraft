@@ -10,11 +10,13 @@ export async function getAdminDashboardStats() {
     totalUsersCount,
     suspendedUsersCount,
     hiddenReviewsCount,
+    pendingKycCount,
   ] = await Promise.all([
     prisma.report.count({ where: { status: "OPEN" } }),
     prisma.user.count(),
     prisma.user.count({ where: { suspendedAt: { not: null } } }),
     prisma.review.count({ where: { hiddenAt: { not: null } } }),
+    prisma.capsterProfile.count({ where: { kycStatus: "PENDING" } }),
   ]);
 
   return {
@@ -22,6 +24,7 @@ export async function getAdminDashboardStats() {
     totalUsersCount,
     suspendedUsersCount,
     hiddenReviewsCount,
+    pendingKycCount,
   };
 }
 
@@ -338,4 +341,35 @@ export async function getAdminAuditLogs(filter: AdminAuditLogsFilter = {}) {
     page,
     totalPages: Math.ceil(total / limit),
   };
+}
+
+/**
+ * Mengambil daftar pengajuan KYC KTP capster berstatus PENDING untuk ditinjau Admin.
+ */
+export async function getAdminPendingKycList() {
+  return await prisma.capsterProfile.findMany({
+    where: {
+      kycStatus: "PENDING",
+      kycMediaId: { not: null },
+    },
+    select: {
+      id: true,
+      userId: true,
+      kycStatus: true,
+      kycMediaId: true,
+      kycSubmittedAt: true,
+      tier: true,
+      completedShiftsCount: true,
+      reliabilityScore: true,
+      user: {
+        select: {
+          id: true,
+          name: true,
+          email: true,
+          createdAt: true,
+        },
+      },
+    },
+    orderBy: { kycSubmittedAt: "asc" },
+  });
 }

@@ -1,6 +1,6 @@
 import { getAdminDashboardStats } from "@/lib/queries/admin";
 import Link from "next/link";
-import { AlertCircle, MessageSquare, Users, ShieldAlert } from "lucide-react";
+import { AlertCircle, MessageSquare, Users, ShieldAlert, ShieldCheck } from "lucide-react";
 
 export default async function AdminDashboardPage() {
   const stats = await getAdminDashboardStats();
@@ -29,6 +29,14 @@ export default async function AdminDashboardPage() {
       href: "/admin/ulasan",
       icon: <MessageSquare className="w-5 h-5 text-purple-600" />,
       bg: "bg-purple-50",
+    },
+    {
+      title: "Verifikasi KYC",
+      value: stats.pendingKycCount,
+      desc: "Pengajuan KTP menunggu tinjauan",
+      href: "/admin/kyc",
+      icon: <ShieldCheck className="w-5 h-5 text-emerald-700" />,
+      bg: "bg-emerald-50",
     },
     {
       title: "Log Audit Sistem",

@@ -13,6 +13,51 @@ export const FAST_RESPONSE_BONUS = 3;
 export const FAST_RESPONSE_MAX_MINUTES = 60;
 export const MAX_DISTANCE_SCORE_KM = 25;
 export const FAVORITE_CAPSTER_MATCH_BONUS = 15;
+export const KYC_VERIFIED_MATCH_BONUS = 5;
+export const TIER_MATCH_BONUS = {
+  MITRA_BARU: 0,
+  MITRA_AKTIF: 0,
+  CAPSTER_TERPERCAYA: 4,
+  MASTER_BARBER: 8,
+} as const;
+
+export type CapsterTierValue =
+  | "MITRA_BARU"
+  | "MITRA_AKTIF"
+  | "CAPSTER_TERPERCAYA"
+  | "MASTER_BARBER";
+
+/**
+ * Menghitung tier capster secara deterministik berdasarkan jumlah shift selesai,
+ * skor reliabilitas, rata-rata rating, dan status verifikasi KYC KTP.
+ */
+export function computeCapsterTier(metrics: {
+  completedShiftsCount: number;
+  reliabilityScore: number;
+  averageRating: number | null;
+  kycStatus: string;
+}): CapsterTierValue {
+  const rating = metrics.averageRating ?? 0;
+  if (
+    metrics.completedShiftsCount >= 15 &&
+    metrics.reliabilityScore >= 95 &&
+    rating >= 4.8 &&
+    metrics.kycStatus === "VERIFIED"
+  ) {
+    return "MASTER_BARBER";
+  }
+  if (
+    metrics.completedShiftsCount >= 5 &&
+    metrics.reliabilityScore >= 85 &&
+    rating >= 4.5
+  ) {
+    return "CAPSTER_TERPERCAYA";
+  }
+  if (metrics.completedShiftsCount >= 3) {
+    return "MITRA_AKTIF";
+  }
+  return "MITRA_BARU";
+}
 
 export interface ReliabilityScoreInput {
   completedShiftsCount: number;
@@ -100,6 +145,8 @@ export function computeCapsterMatchScore(params: {
   averageRating: number | null;
   distanceKm: number | null;
   isFavorite?: boolean;
+  kycStatus?: string;
+  tier?: string;
 }): number {
   const skillRatio = computeSkillMatchRatio(params.capsterSkills, params.targetSkills);
   const reliabilityRatio = Math.max(0, Math.min(1, params.reliabilityScore / 100));
@@ -111,9 +158,19 @@ export function computeCapsterMatchScore(params: {
   const distanceRatio = computeDistanceProximityRatio(params.distanceKm);
 
   const baseTotal = skillRatio * 40 + trustRatio * 35 + distanceRatio * 25;
+  const kycBonus = params.kycStatus === "VERIFIED" ? KYC_VERIFIED_MATCH_BONUS : 0;
+  const tierBonus =
+    params.tier === "MASTER_BARBER"
+      ? TIER_MATCH_BONUS.MASTER_BARBER
+      : params.tier === "CAPSTER_TERPERCAYA"
+      ? TIER_MATCH_BONUS.CAPSTER_TERPERCAYA
+      : 0;
   const total = Math.min(
     100,
-    baseTotal + (params.isFavorite ? FAVORITE_CAPSTER_MATCH_BONUS : 0)
+    baseTotal +
+      (params.isFavorite ? FAVORITE_CAPSTER_MATCH_BONUS : 0) +
+      kycBonus +
+      tierBonus
   );
   return Math.round(total * 10) / 10;
 }

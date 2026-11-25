@@ -624,5 +624,82 @@ export const copy = {
         ? `${shopName} membuka ${shiftCount} shift baru${startDateWib ? ` mulai ${startDateWib}` : ""}.`
         : `${shopName} membuka shift baru: ${shiftTitle}${startDateWib ? ` (${startDateWib})` : ""}.`,
   },
+  urgent: {
+    badge: "MENDESAK",
+    filterBtn: "Butuh Cepat (Hari Ini)",
+    escrowCreditBanner: (amountFormatted: string) =>
+      `Dana Escrow ${amountFormatted} Tersedia untuk Pengganti`,
+    notifUrgentTitle: "Shift Mendesak Dibutuhkan",
+    notifUrgentMsg: (shopName: string, shiftTitle: string, startTimeWib?: string) =>
+      `${shopName} membutuhkan capster segera untuk shift ${shiftTitle}${startTimeWib ? ` pukul ${startTimeWib} WIB` : ""}.`,
+    notifRolloverOwnerTitle: "Dana Escrow Dialihkan ke Pengganti",
+    notifRolloverOwnerMsg: (capsterName: string, shiftTitle: string, amountFormatted: string) =>
+      `Dana escrow ${amountFormatted} otomatis dialihkan ke ${capsterName} untuk shift ${shiftTitle} tanpa pembayaran ulang.`,
+    notifRolloverCapsterTitle: "Lamaran Diterima (Escrow Aktif)",
+    notifRolloverCapsterMsg: (shiftTitle: string) =>
+      `Lamaran Anda sebagai pengganti pada shift ${shiftTitle} telah diterima dengan dana escrow aktif.`,
+    notifCancelEscrowSavedMsg: (capsterName: string, shiftTitle: string, amountFormatted: string) =>
+      `${capsterName} membatalkan shift ${shiftTitle}. Dana escrow ${amountFormatted} tetap aman tersimpan di shift ini untuk capster pengganti.`,
+  },
+  kyc: {
+    sectionTitle: "Verifikasi Identitas (KTP)",
+    sectionHint:
+      "Unggah foto KTP asli Anda untuk mendapatkan lencana Identitas Terverifikasi dan membuka peluang tier Master Barber. Dokumen bersifat privat dan hanya dapat dilihat oleh Anda serta admin.",
+    statusUnverified: "Belum Diverifikasi",
+    statusPending: "Menunggu Tinjauan Admin",
+    statusVerified: "Identitas Terverifikasi",
+    statusRejected: "Verifikasi Ditolak",
+    verifiedBadge: "Identitas Terverifikasi",
+    uploadBtn: "Unggah Foto KTP",
+    uploadingBtn: "Mengunggah KTP...",
+    lockedPendingHint:
+      "Dokumen KTP Anda sedang ditinjau oleh admin. Pengunggahan ulang dikunci selama proses peninjauan.",
+    lockedVerifiedHint:
+      "Identitas Anda telah terverifikasi secara resmi dan dokumen dikunci.",
+    rejectionReasonLabel: "Alasan Penolakan",
+    adminNavLabel: "Verifikasi KYC",
+    adminPageTitle: "Verifikasi Identitas Capster (KYC KTP)",
+    adminPageSubtitle:
+      "Tinjau dokumen KTP capster secara privat. Setiap pembukaan, persetujuan, dan penolakan tercatat otomatis di Log Audit.",
+    adminEmpty: "Belum ada pengajuan verifikasi KTP yang menunggu tinjauan.",
+    approveBtn: "Setujui KYC",
+    rejectBtn: "Tolak KYC",
+    rejectReasonLabel: "Alasan Penolakan KYC",
+    rejectReasonPlaceholder:
+      "Tuliskan alasan penolakan yang jelas (minimal 5 karakter, misal: Foto KTP buram atau terpotong)...",
+    viewKtpBtn: "Lihat Foto KTP",
+    hideKtpBtn: "Tutup Foto KTP",
+    notifVerifiedTitle: "Verifikasi KTP Disetujui",
+    notifVerifiedMsg:
+      "Identitas KTP Anda telah diverifikasi oleh admin. Lencana Identitas Terverifikasi kini aktif di profil Anda.",
+    notifRejectedTitle: "Verifikasi KTP Ditolak",
+    notifRejectedMsg: (reason: string) =>
+      `Pengajuan KTP Anda ditolak: ${reason}. Silakan unggah ulang foto KTP yang jelas.`,
+  },
+  tiers: {
+    MITRA_BARU: "Mitra Baru",
+    MITRA_AKTIF: "Mitra Aktif",
+    CAPSTER_TERPERCAYA: "Capster Terpercaya",
+    MASTER_BARBER: "Master Barber",
+  },
+  chat: {
+    openBtn: "Diskusi Shift",
+    drawerTitle: "Diskusi Shift",
+    closeBtn: "Tutup",
+    antiBypassBanner:
+      "Demi keamanan transaksi, nomor kontak dan tautan disensor otomatis hingga booking aktif.",
+    readOnlyBanner:
+      "Diskusi bersifat hanya-baca karena status booking telah berakhir.",
+    emptyMessages:
+      "Belum ada pesan. Mulai diskusi mengenai detail shift di sini.",
+    inputPlaceholder: "Tulis pesan untuk koordinasi shift...",
+    sendBtn: "Kirim",
+    sendingBtn: "Mengirim...",
+    maskedNotice:
+      "Sebagian pesan disensor otomatis demi keamanan transaksi.",
+    notifNewMessageTitle: "Pesan Baru Diskusi Shift",
+    notifNewMessageMsg: (actorName: string, shiftTitle: string) =>
+      `${actorName} mengirim pesan baru pada diskusi shift ${shiftTitle}.`,
+  },
 } as const;
 

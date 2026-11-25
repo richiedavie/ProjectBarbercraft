@@ -12,6 +12,7 @@ import {
 } from "@/server/services/admin";
 import { updateReportStatus } from "@/server/services/reports";
 import { adminRemoveMedia } from "@/server/services/media";
+import { approveCapsterKyc, rejectCapsterKyc } from "@/server/services/kyc";
 import type { ActionResult } from "@/server/types";
 
 /**
@@ -159,6 +160,55 @@ export async function removeMediaAction(params: {
     revalidatePath("/admin/media");
     revalidatePath("/admin/audit");
     revalidatePath("/admin");
+    return { success: true };
+  });
+}
+
+/**
+ * Admin Action: Menyetujui pengajuan KYC KTP Capster
+ */
+export async function approveKycAction(params: {
+  capsterProfileId: string;
+}): Promise<ActionResult<{ success: boolean }>> {
+  return runAction(async () => {
+    const admin = await requireAdmin();
+
+    await approveCapsterKyc({
+      adminUserId: admin.id,
+      capsterProfileId: params.capsterProfileId,
+    });
+
+    revalidatePath("/admin/kyc");
+    revalidatePath("/admin/pengguna");
+    revalidatePath("/admin/audit");
+    revalidatePath("/admin");
+    revalidatePath("/owner/capster");
+    revalidatePath("/capster/profil");
+    return { success: true };
+  });
+}
+
+/**
+ * Admin Action: Menolak pengajuan KYC KTP Capster dengan alasan wajib
+ */
+export async function rejectKycAction(params: {
+  capsterProfileId: string;
+  reason: string;
+}): Promise<ActionResult<{ success: boolean }>> {
+  return runAction(async () => {
+    const admin = await requireAdmin();
+
+    await rejectCapsterKyc({
+      adminUserId: admin.id,
+      capsterProfileId: params.capsterProfileId,
+      reason: params.reason,
+    });
+
+    revalidatePath("/admin/kyc");
+    revalidatePath("/admin/pengguna");
+    revalidatePath("/admin/audit");
+    revalidatePath("/admin");
+    revalidatePath("/capster/profil");
     return { success: true };
   });
 }

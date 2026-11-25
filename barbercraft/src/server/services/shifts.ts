@@ -20,6 +20,8 @@ import { recordEarning } from "./wallet";
 import { recalculateCapsterReliability } from "./reliability";
 import { expireOverduePaymentOrders } from "./payments";
 import { notifyFavoriteCapstersForNewShifts } from "./favorites";
+import { broadcastUrgentShift } from "./urgent";
+import { isUrgentShift } from "@/lib/urgent";
 
 export type PrismaTransaction = Prisma.TransactionClient;
 
@@ -172,6 +174,7 @@ export async function syncShiftStatus(
 export interface CreateShiftParams {
   shopId: string;
   data: CreateShiftInput;
+  now?: Date;
 }
 
 export async function createShift(
@@ -179,6 +182,7 @@ export async function createShift(
   client: PrismaTransaction = prisma
 ) {
   const { shopId, data } = params;
+  const now = params.now ?? new Date();
 
   if (
     typeof data.payAmount !== "number" ||
@@ -213,14 +217,21 @@ export async function createShift(
     status: "OPEN" as const,
   };
 
-  if (data.notifyFavorites) {
+  const shouldUrgentBroadcast = isUrgentShift(startAt, now, "OPEN");
+
+  if (data.notifyFavorites || shouldUrgentBroadcast) {
     const runWithTx = async (tx: PrismaTransaction) => {
       const created = await tx.shift.create({ data: shiftData });
-      await notifyFavoriteCapstersForNewShifts(tx, {
-        shopId,
-        shifts: [created],
-      });
-      return created;
+      if (data.notifyFavorites) {
+        await notifyFavoriteCapstersForNewShifts(tx, {
+          shopId,
+          shifts: [created],
+        });
+      }
+      if (shouldUrgentBroadcast) {
+        await broadcastUrgentShift(tx, { shiftId: created.id, now });
+      }
+      return (await tx.shift.findUnique({ where: { id: created.id } })) ?? created;
     };
 
     if (client === prisma) {
@@ -302,6 +313,12 @@ export async function createBulkShifts(params: CreateBulkShiftsParams) {
         shopId: params.shopId,
         shifts: created,
       });
+    }
+    const now = params.now ?? new Date();
+    for (const s of created) {
+      if (isUrgentShift(s.startAt, now, "OPEN")) {
+        await broadcastUrgentShift(tx, { shiftId: s.id, now });
+      }
     }
     return created;
   });

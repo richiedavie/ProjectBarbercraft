@@ -11,6 +11,8 @@ import { acceptApplicantAction, rejectApplicantAction, cancelBookingOwnerAction,
 import { CancelReasonModal } from "@/components/shared/CancelReasonModal";
 import { FavoriteCapsterButton } from "@/components/owner/FavoriteCapsterButton";
 import { RebookCapsterModal } from "@/components/owner/RebookCapsterModal";
+import { CapsterTierBadge, KycVerifiedBadge } from "@/components/shared/CapsterBadges";
+import { BookingChatDrawer } from "@/components/shared/BookingChatDrawer";
 import type { ApplicantItem } from "@/lib/queries/owner";
 
 interface ApplicantCardProps {
@@ -128,6 +130,8 @@ export function ApplicantCard({ applicant }: ApplicantCardProps) {
                   {copy.favorites.favoriteBadge}
                 </span>
               )}
+              <CapsterTierBadge tier={capster.tier} compact />
+              <KycVerifiedBadge kycStatus={capster.kycStatus} compact />
               {capster.experienceYears && (
                 <span className="text-[11px] font-semibold px-2 py-0.5 rounded-[6px] bg-[#FFF9F0] border border-[#E6DFD3] text-[#5C5C5C]">
                   {capster.experienceYears} thn exp
@@ -201,6 +205,14 @@ export function ApplicantCard({ applicant }: ApplicantCardProps) {
               compact
             />
           )}
+          <BookingChatDrawer
+            bookingId={applicant.id}
+            bookingStatus={status}
+            shiftTitle={shift.title}
+            counterpartyName={capster.name}
+            initialUnreadCount={applicant.unreadMessagesCount ?? 0}
+            compact
+          />
         </div>
 
         {/* Action Buttons based on status */}

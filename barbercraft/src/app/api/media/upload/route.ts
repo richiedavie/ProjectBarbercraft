@@ -13,6 +13,7 @@ const ALLOWED_KINDS = new Set<MediaKind>([
   "PORTFOLIO",
   "CERTIFICATE",
   "SHOP_PHOTO",
+  "KYC_ID",
 ]);
 
 export async function POST(request: Request) {

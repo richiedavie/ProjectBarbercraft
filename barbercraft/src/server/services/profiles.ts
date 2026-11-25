@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import type { Prisma, Role } from "@prisma/client";
+import type { CapsterTier, KycStatus, Prisma, Role } from "@prisma/client";
 import {
   capsterAvailabilitySchema,
   normalizeWhatsApp,
@@ -141,6 +141,8 @@ export interface CapsterPublicProfileDTO {
   reliabilityScore: number;
   isNewPartner: boolean;
   avgResponseMinutes: number | null;
+  kycStatus: KycStatus;
+  tier: CapsterTier;
   isFavorite: boolean;
   whatsapp: string | null;
   averageRating: number | null;
@@ -201,6 +203,8 @@ export interface CapsterDirectoryCardDTO {
   reliabilityScore: number;
   isNewPartner: boolean;
   avgResponseMinutes: number | null;
+  kycStatus: KycStatus;
+  tier: CapsterTier;
   isFavorite: boolean;
   matchScore?: number;
 }
@@ -301,6 +305,8 @@ export async function getCapsterPublicProfile(
       noShowCount: true,
       lateCancelCount: true,
       avgResponseMinutes: true,
+      kycStatus: true,
+      tier: true,
       whatsapp: true,
       user: {
         select: {
@@ -447,6 +453,8 @@ export async function getCapsterPublicProfile(
     reliabilityScore: capster.reliabilityScore ?? 100,
     isNewPartner: totalHistory < NEW_PARTNER_MIN_HISTORY,
     avgResponseMinutes: capster.avgResponseMinutes ?? null,
+    kycStatus: capster.kycStatus,
+    tier: capster.tier,
     isFavorite,
     whatsapp,
     averageRating: ratingSummary.averageRating,
@@ -643,6 +651,8 @@ export async function getCapsterDirectory(
       noShowCount: true,
       lateCancelCount: true,
       avgResponseMinutes: true,
+      kycStatus: true,
+      tier: true,
       user: {
         select: {
           name: true,
@@ -701,6 +711,8 @@ export async function getCapsterDirectory(
             averageRating: r.averageRating,
             distanceKm: null,
             isFavorite,
+            kycStatus: c.kycStatus,
+            tier: c.tier,
           })
         : undefined;
 
@@ -717,6 +729,8 @@ export async function getCapsterDirectory(
       reliabilityScore,
       isNewPartner: totalHistory < NEW_PARTNER_MIN_HISTORY,
       avgResponseMinutes: c.avgResponseMinutes ?? null,
+      kycStatus: c.kycStatus,
+      tier: c.tier,
       isFavorite,
       ...(matchScore !== undefined ? { matchScore } : {}),
     });

@@ -3,6 +3,8 @@ import { CapsterProfileForm } from "@/components/forms/CapsterProfileForm";
 import { VisibilityToggleCard } from "@/components/capster/VisibilityToggleCard";
 import { AvailabilityScheduleCard } from "@/components/capster/AvailabilityScheduleCard";
 import { PayoutAccountCard } from "@/components/capster/PayoutAccountCard";
+import { KycVerificationCard } from "@/components/capster/KycVerificationCard";
+import { CapsterTierBadge, KycVerifiedBadge } from "@/components/shared/CapsterBadges";
 import { MediaUploader } from "@/components/shared/MediaUploader";
 import { PushNotificationToggle } from "@/components/shared/PushNotificationToggle";
 import { ReceivedReviewsSection } from "@/components/shared/ReceivedReviewsSection";
@@ -49,7 +51,15 @@ export default async function CapsterProfilePage() {
       {/* Header Profile Summary */}
       <div className="bg-white border border-[#E6DFD3] rounded-[12px] p-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-[#1B1B1B]">{user?.name ?? "Capster"}</h1>
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="text-2xl font-bold text-[#1B1B1B]">{user?.name ?? "Capster"}</h1>
+            {user?.capsterProfile && (
+              <>
+                <CapsterTierBadge tier={user.capsterProfile.tier} />
+                <KycVerifiedBadge kycStatus={user.capsterProfile.kycStatus} />
+              </>
+            )}
+          </div>
           <div className="flex items-center gap-3 mt-1.5 text-xs text-[#5C5C5C]">
             <span className="font-semibold text-[#1B1B1B] inline-flex items-center gap-1">
               <Star className="w-3.5 h-3.5 fill-[#1B1B1B] text-[#1B1B1B]" />
@@ -83,6 +93,12 @@ export default async function CapsterProfilePage() {
       {user?.capsterProfile && (
         <>
           <VisibilityToggleCard initialVisible={user.capsterProfile.isProfileVisible} />
+          <KycVerificationCard
+            initialStatus={user.capsterProfile.kycStatus}
+            initialMediaId={user.capsterProfile.kycMediaId}
+            initialRejectionReason={user.capsterProfile.kycRejectionReason}
+            tier={user.capsterProfile.tier}
+          />
           <PushNotificationToggle />
           <PayoutAccountCard
             initialChannel={user.capsterProfile.payoutChannel ?? null}

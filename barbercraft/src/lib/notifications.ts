@@ -65,8 +65,14 @@ export function renderNotificationContent(
       if (userRole === "OWNER") {
         return {
           title: "Pembatalan Lamaran",
-          message: `${data.actorName || "Capster"} membatalkan lamaran pada shift ${data.shiftTitle}.`,
-          link: "/owner/pelamar",
+          message: data.amount
+            ? copy.urgent.notifCancelEscrowSavedMsg(
+                data.actorName || "Capster",
+                data.shiftTitle ?? "",
+                formatRupiah(data.amount)
+              )
+            : `${data.actorName || "Capster"} membatalkan lamaran pada shift ${data.shiftTitle}.`,
+          link: data.amount ? "/owner/shift" : "/owner/pelamar",
         };
       }
       return {
@@ -307,6 +313,54 @@ export function renderNotificationContent(
           data.startDateWib
         ),
         link: "/capster",
+      };
+    case "URGENT_SHIFT_BROADCAST":
+      return {
+        title: copy.urgent.notifUrgentTitle,
+        message: copy.urgent.notifUrgentMsg(
+          data.shopName ?? "Barbershop",
+          data.shiftTitle ?? "",
+          data.startTimeWib
+        ),
+        link: "/capster",
+      };
+    case "ESCROW_ROLLOVER_APPLIED":
+      if (userRole === "OWNER") {
+        return {
+          title: copy.urgent.notifRolloverOwnerTitle,
+          message: copy.urgent.notifRolloverOwnerMsg(
+            data.actorName ?? "Capster pengganti",
+            data.shiftTitle ?? "",
+            data.amount ? formatRupiah(data.amount) : ""
+          ),
+          link: "/owner/shift",
+        };
+      }
+      return {
+        title: copy.urgent.notifRolloverCapsterTitle,
+        message: copy.urgent.notifRolloverCapsterMsg(data.shiftTitle ?? ""),
+        link: "/capster/lamaran",
+      };
+    case "KYC_VERIFIED":
+      return {
+        title: copy.kyc.notifVerifiedTitle,
+        message: copy.kyc.notifVerifiedMsg,
+        link: "/capster/profil",
+      };
+    case "KYC_REJECTED":
+      return {
+        title: copy.kyc.notifRejectedTitle,
+        message: copy.kyc.notifRejectedMsg(data.reason ?? "Dokumen belum sesuai ketentuan"),
+        link: "/capster/profil",
+      };
+    case "NEW_BOOKING_MESSAGE":
+      return {
+        title: copy.chat.notifNewMessageTitle,
+        message: copy.chat.notifNewMessageMsg(
+          data.actorName ?? "Pengguna",
+          data.shiftTitle ?? ""
+        ),
+        link: userRole === "OWNER" ? "/owner/pelamar" : "/capster/lamaran",
       };
     default:
       return {

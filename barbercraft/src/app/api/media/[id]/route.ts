@@ -22,7 +22,7 @@ export async function GET(
 
     const cacheControl =
       media.visibility === "PRIVATE"
-        ? "private, no-store"
+        ? "no-store, private"
         : "private, max-age=300";
 
     return new NextResponse(new Uint8Array(buffer), {

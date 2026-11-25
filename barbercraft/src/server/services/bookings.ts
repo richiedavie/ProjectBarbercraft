@@ -222,6 +222,8 @@ export async function cancelBookingByCapster(
     const booking = await client.booking.findUnique({
       where: { id: bookingId },
       include: {
+        paymentOrder: true,
+        transaction: true,
         shift: {
           include: {
             shop: { select: { userId: true } },
@@ -272,6 +274,11 @@ export async function cancelBookingByCapster(
       cancelReason = trimmedReason;
     }
 
+    const hasActiveEscrow =
+      booking.status === "ACCEPTED" &&
+      booking.paymentOrder?.status === "PAID" &&
+      booking.transaction?.status === "ESCROWED";
+
     const updated = await client.booking.update({
       where: { id: bookingId },
       data: {
@@ -282,6 +289,16 @@ export async function cancelBookingByCapster(
       },
     });
 
+    if (hasActiveEscrow && booking.paymentOrder) {
+      await client.shift.update({
+        where: { id: booking.shiftId },
+        data: {
+          heldPaymentOrderId: booking.paymentOrder.id,
+          escrowCreditAmount: booking.paymentOrder.shiftAmount,
+        },
+      });
+    }
+
     // Notifikasi untuk Owner bahwa capster membatalkan
     await createNotification(client, {
       userId: booking.shift.shop.userId,
@@ -291,6 +308,9 @@ export async function cancelBookingByCapster(
         actorName: booking.capster.user.name,
         shiftId: booking.shiftId,
         bookingId: booking.id,
+        ...(hasActiveEscrow && booking.paymentOrder
+          ? { amount: booking.paymentOrder.shiftAmount }
+          : {}),
       },
     });
 
@@ -426,7 +446,6 @@ export async function acceptApplicant(
   const execute = async (client: PrismaTransaction) => {
     const { bookingId, shopId } = params;
     const useEscrow = isEscrowEnabled(params.requireEscrow);
-    const targetStatus = useEscrow ? "AWAITING_PAYMENT" : "ACCEPTED";
 
     const booking = await client.booking.findUnique({
       where: { id: bookingId },
@@ -448,8 +467,6 @@ export async function acceptApplicant(
       throw new DomainError("NOT_FOUND", "Lamaran tidak ditemukan.");
     }
 
-    assertBookingTransition(booking.status, targetStatus);
-
     // Row-locking pada Shift
     const lockedShifts = await client.$queryRaw<{ id: string }[]>`
       SELECT id FROM "Shift" WHERE id = ${booking.shiftId} FOR UPDATE
@@ -470,6 +487,13 @@ export async function acceptApplicant(
     if (lockedShift.shopId !== shopId) {
       throw new DomainError("NOT_OWNER", "Anda tidak berhak mengelola lamaran ini.");
     }
+
+    const hasHeldEscrow = Boolean(
+      lockedShift.heldPaymentOrderId && lockedShift.escrowCreditAmount > 0
+    );
+    const targetStatus = useEscrow && !hasHeldEscrow ? "AWAITING_PAYMENT" : "ACCEPTED";
+
+    assertBookingTransition(booking.status, targetStatus);
 
     if (lockedShift.status !== "OPEN") {
       throw new DomainError("QUOTA_FULL", "Shift sudah tidak membuka lamaran atau kuota sudah penuh.");
@@ -521,7 +545,54 @@ export async function acceptApplicant(
       throw new DomainError("ALREADY_PROCESSED", "Lamaran sudah diproses atau statusnya telah berubah.");
     }
 
-    if (useEscrow) {
+    if (hasHeldEscrow && lockedShift.heldPaymentOrderId) {
+      const heldOrder = await client.paymentOrder.findUnique({
+        where: { id: lockedShift.heldPaymentOrderId },
+      });
+      if (heldOrder && heldOrder.status === "PAID") {
+        const oldBookingId = heldOrder.bookingId;
+        await client.paymentOrder.update({
+          where: { id: heldOrder.id },
+          data: { bookingId },
+        });
+        await client.transaction.updateMany({
+          where: { bookingId: oldBookingId, status: "ESCROWED" },
+          data: {
+            bookingId,
+            userId: booking.capster.userId,
+          },
+        });
+        await client.shift.update({
+          where: { id: lockedShift.id },
+          data: {
+            heldPaymentOrderId: null,
+            escrowCreditAmount: 0,
+          },
+        });
+
+        await createNotification(client, {
+          userId: booking.shift.shop.userId,
+          type: "ESCROW_ROLLOVER_APPLIED",
+          data: {
+            shiftId: lockedShift.id,
+            bookingId,
+            shiftTitle: lockedShift.title,
+            actorName: booking.capster.user.name,
+            amount: heldOrder.shiftAmount,
+          },
+        });
+
+        await createNotification(client, {
+          userId: booking.capster.userId,
+          type: "APPLICANT_ACCEPTED",
+          data: {
+            shiftTitle: lockedShift.title,
+            shiftId: lockedShift.id,
+            bookingId,
+          },
+        });
+      }
+    } else if (useEscrow) {
       await createNotification(client, {
         userId: booking.shift.shop.userId,
         type: "PAYMENT_REQUIRED",

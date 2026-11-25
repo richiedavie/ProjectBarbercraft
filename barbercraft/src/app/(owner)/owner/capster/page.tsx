@@ -6,6 +6,7 @@ import { getCapsterDirectory } from "@/server/services/profiles";
 import { StarRatingDisplay } from "@/components/shared/StarRating";
 import { SkillChip } from "@/components/shared/Chips";
 import { FavoriteCapsterButton } from "@/components/owner/FavoriteCapsterButton";
+import { CapsterTierBadge, KycVerifiedBadge } from "@/components/shared/CapsterBadges";
 import { getInitials } from "@/lib/format";
 import { copy } from "@/lib/copy";
 
@@ -333,6 +334,8 @@ export default async function OwnerCapsterDirectoryPage({ searchParams }: PagePr
                           {copy.favorites.favoriteBadge}
                         </span>
                       )}
+                      <CapsterTierBadge tier={capster.tier} compact />
+                      <KycVerifiedBadge kycStatus={capster.kycStatus} compact />
                     </div>
                   </div>
                 </div>

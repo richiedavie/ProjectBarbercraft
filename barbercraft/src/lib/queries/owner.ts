@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
-import type { Shift, Booking, CapsterProfile, User } from "@prisma/client";
+import type { Shift, Booking, CapsterProfile, User, KycStatus, CapsterTier } from "@prisma/client";
 import { getFavoriteCapsterIdsSet } from "@/server/services/favorites";
+import { getUnreadMessageCountsByBookingIds } from "@/server/services/chat";
 
 export type ShiftWithBookings = Shift & {
   bookings: (Booking & {
@@ -9,6 +10,7 @@ export type ShiftWithBookings = Shift & {
     };
   })[];
   favoriteCapsterIds?: string[];
+  unreadMessagesCountByBookingId?: Record<string, number>;
 };
 
 export async function getOwnerMetrics(shopId: string) {
@@ -71,11 +73,22 @@ async function attachFavoritesToShifts(
     })[];
   })[]
 ): Promise<ShiftWithBookings[]> {
-  const favoriteSet = await getFavoriteCapsterIdsSet(shopId);
+  const [favoriteSet, shop] = await Promise.all([
+    getFavoriteCapsterIdsSet(shopId),
+    prisma.barberProfile.findUnique({
+      where: { id: shopId },
+      select: { userId: true },
+    }),
+  ]);
+  const allBookingIds = shifts.flatMap((s) => s.bookings.map((b) => b.id));
+  const unreadMap = shop?.userId
+    ? await getUnreadMessageCountsByBookingIds(shop.userId, allBookingIds)
+    : {};
   const favoriteIds = Array.from(favoriteSet);
   return shifts.map((s) => ({
     ...s,
     favoriteCapsterIds: favoriteIds,
+    unreadMessagesCountByBookingId: unreadMap,
     bookings: [...s.bookings].sort((a, b) => {
       const aFav = favoriteSet.has(a.capsterId) ? 1 : 0;
       const bFav = favoriteSet.has(b.capsterId) ? 1 : 0;
@@ -154,6 +167,7 @@ export type ApplicantItem = {
   cancelReason?: string | null;
   cancelledAt?: Date | null;
   cancelledBy?: string | null;
+  unreadMessagesCount?: number;
   transaction?: {
     id: string;
     amount: number;
@@ -172,6 +186,8 @@ export type ApplicantItem = {
     isFavorite: boolean;
     isProfileVisible: boolean;
     isSuspended: boolean;
+    kycStatus: KycStatus;
+    tier: CapsterTier;
     availableDays: number[];
     blackoutDates: string[];
   };
@@ -232,7 +248,7 @@ export async function getOwnerApplicantCounts(shopId: string): Promise<Applicant
 
 export async function getOwnerApplicants(shopId: string): Promise<ApplicantItem[]> {
   try {
-    const [bookings, favoriteSet] = await Promise.all([
+    const [bookings, favoriteSet, shop] = await Promise.all([
       prisma.booking.findMany({
         where: {
           shift: { shopId },
@@ -258,7 +274,16 @@ export async function getOwnerApplicants(shopId: string): Promise<ApplicantItem[
         },
       }),
       getFavoriteCapsterIdsSet(shopId),
+      prisma.barberProfile.findUnique({
+        where: { id: shopId },
+        select: { userId: true },
+      }),
     ]);
+
+    const bookingIds = bookings.map((b) => b.id);
+    const unreadMap = shop?.userId
+      ? await getUnreadMessageCountsByBookingIds(shop.userId, bookingIds)
+      : {};
 
     const capsterIds = Array.from(new Set(bookings.map((b) => b.capsterId)));
 
@@ -331,6 +356,7 @@ export async function getOwnerApplicants(shopId: string): Promise<ApplicantItem[
         cancelReason: b.cancelReason,
         cancelledAt: b.cancelledAt,
         cancelledBy: b.cancelledBy,
+        unreadMessagesCount: unreadMap[b.id] ?? 0,
         transaction: b.transaction,
         capster: {
           id: b.capster.id,
@@ -344,6 +370,8 @@ export async function getOwnerApplicants(shopId: string): Promise<ApplicantItem[
           isFavorite: favoriteSet.has(b.capsterId),
           isProfileVisible: b.capster.isProfileVisible,
           isSuspended: b.capster.user.suspendedAt !== null,
+          kycStatus: b.capster.kycStatus,
+          tier: b.capster.tier,
           availableDays: b.capster.availableDays ?? [0, 1, 2, 3, 4, 5, 6],
           blackoutDates: b.capster.blackoutDates ?? [],
         },

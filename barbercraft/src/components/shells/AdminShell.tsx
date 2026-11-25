@@ -9,6 +9,7 @@ import {
   MessageSquare,
   Users,
   ShieldAlert,
+  ShieldCheck,
   Image as ImageIcon,
   Scissors,
   LogOut,
@@ -55,6 +56,12 @@ export function AdminShell({
       label: copy.adminNav.users,
       icon: <Users className="w-5 h-5" strokeWidth={1.5} />,
       isActive: pathname.startsWith("/admin/pengguna"),
+    },
+    {
+      href: "/admin/kyc",
+      label: copy.kyc.adminNavLabel,
+      icon: <ShieldCheck className="w-5 h-5" strokeWidth={1.5} />,
+      isActive: pathname.startsWith("/admin/kyc"),
     },
     {
       href: "/admin/media",

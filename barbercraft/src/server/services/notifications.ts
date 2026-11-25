@@ -9,6 +9,7 @@ export interface CreateNotificationParams {
   userId: string;
   type: NotificationType;
   data: NotificationData;
+  createdAt?: Date;
 }
 
 /**
@@ -28,6 +29,7 @@ export async function createNotification(
       userId: params.userId,
       type: params.type,
       data: validatedData,
+      ...(params.createdAt ? { createdAt: params.createdAt } : {}),
     },
   });
 

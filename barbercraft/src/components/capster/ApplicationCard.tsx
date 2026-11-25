@@ -10,6 +10,7 @@ import { CancelReasonModal } from "@/components/shared/CancelReasonModal";
 import { ReportModal } from "@/components/shared/ReportModal";
 import { ReportStatusBadge } from "@/components/shared/ReportStatusBadge";
 import { CheckInModal } from "@/components/capster/CheckInModal";
+import { BookingChatDrawer } from "@/components/shared/BookingChatDrawer";
 import type { CapsterApplicationItem } from "@/lib/queries/capster";
 
 interface ApplicationCardProps {
@@ -260,7 +261,14 @@ export function ApplicationCard({ application }: ApplicationCardProps) {
         </div>
 
         {/* Action Buttons */}
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
+          <BookingChatDrawer
+            bookingId={application.id}
+            bookingStatus={status}
+            shiftTitle={shift.title}
+            counterpartyName={shop.shopName}
+            initialUnreadCount={application.unreadMessagesCount ?? 0}
+          />
           {status === "INVITED" && (
             <>
               <span className="inline-flex items-center text-xs font-semibold text-[#F26B21] bg-[#FFF9F0] px-2.5 py-1 rounded-[6px] border border-[#E6DFD3]">

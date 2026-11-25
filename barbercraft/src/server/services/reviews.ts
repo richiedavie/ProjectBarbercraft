@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma";
 import type { Prisma } from "@prisma/client";
 import { DomainError } from "../errors";
 import { createNotification } from "./notifications";
+import { recalculateCapsterReliability } from "./reliability";
 
 export type PrismaTransaction = Prisma.TransactionClient;
 
@@ -114,6 +115,10 @@ export async function createReview(
           comment: trimmedComment,
         },
       });
+
+      if (reviewerUserId === ownerUserId) {
+        await recalculateCapsterReliability(booking.capsterId, client);
+      }
 
       // Notifikasi ke reviewee bahwa ulasan baru telah diterima
       await createNotification(client, {

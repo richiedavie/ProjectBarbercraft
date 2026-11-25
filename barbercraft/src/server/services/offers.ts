@@ -311,7 +311,10 @@ export async function respondToShiftOffer(params: {
       );
     }
 
-    const targetStatus = useEscrow ? "AWAITING_PAYMENT" : "ACCEPTED";
+    const hasHeldEscrow = Boolean(
+      shift.heldPaymentOrderId && shift.escrowCreditAmount > 0
+    );
+    const targetStatus = useEscrow && !hasHeldEscrow ? "AWAITING_PAYMENT" : "ACCEPTED";
     assertBookingTransition(booking.status, targetStatus);
     const updated = await tx.booking.update({
       where: { id: booking.id },
@@ -320,7 +323,43 @@ export async function respondToShiftOffer(params: {
 
     await recalculateCapsterReliability(params.capsterProfileId, tx);
 
-    if (useEscrow) {
+    if (hasHeldEscrow && shift.heldPaymentOrderId) {
+      const heldOrder = await tx.paymentOrder.findUnique({
+        where: { id: shift.heldPaymentOrderId },
+      });
+      if (heldOrder && heldOrder.status === "PAID") {
+        const oldBookingId = heldOrder.bookingId;
+        await tx.paymentOrder.update({
+          where: { id: heldOrder.id },
+          data: { bookingId: booking.id },
+        });
+        await tx.transaction.updateMany({
+          where: { bookingId: oldBookingId, status: "ESCROWED" },
+          data: {
+            bookingId: booking.id,
+            userId: booking.capster.user.id,
+          },
+        });
+        await tx.shift.update({
+          where: { id: shift.id },
+          data: {
+            heldPaymentOrderId: null,
+            escrowCreditAmount: 0,
+          },
+        });
+        await createNotification(tx, {
+          userId: shift.shop.userId,
+          type: "ESCROW_ROLLOVER_APPLIED",
+          data: {
+            shiftId: shift.id,
+            bookingId: booking.id,
+            shiftTitle: shift.title,
+            actorName: booking.capster.user.name,
+            amount: heldOrder.shiftAmount,
+          },
+        });
+      }
+    } else if (useEscrow) {
       await createNotification(tx, {
         userId: shift.shop.userId,
         type: "PAYMENT_REQUIRED",

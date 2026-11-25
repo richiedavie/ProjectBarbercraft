@@ -16,7 +16,7 @@ export const NotificationDataSchema = z
     bookingId: z.string().uuid().or(z.string().min(1)).optional(),
     reportId: z.string().uuid().or(z.string().min(1)).optional(),
     mediaId: z.string().uuid().optional(),
-    mediaKind: z.enum(["AVATAR", "PORTFOLIO", "CERTIFICATE", "SHOP_PHOTO"]).optional(),
+    mediaKind: z.enum(["AVATAR", "PORTFOLIO", "CERTIFICATE", "SHOP_PHOTO", "KYC_ID"]).optional(),
     mediaLabel: z.string().optional(),
     resolutionNote: z.string().optional(),
     reason: z.string().optional(),

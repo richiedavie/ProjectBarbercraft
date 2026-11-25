@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import type { Prisma } from "@prisma/client";
-import { computeReliabilityScore } from "@/lib/matchmaking";
+import { computeCapsterTier, computeReliabilityScore } from "@/lib/matchmaking";
+import { visibleReviewWhere } from "@/lib/queries/review-helpers";
 
 export type PrismaTransaction = Prisma.TransactionClient;
 
@@ -84,6 +85,33 @@ export async function recalculateCapsterReliability(
     avgResponseMinutes,
   });
 
+  const capsterMeta = await client.capsterProfile.findUniqueOrThrow({
+    where: { id: capsterProfileId },
+    select: { userId: true, kycStatus: true },
+  });
+
+  const ratingAgg = await client.review.aggregate({
+    where: {
+      revieweeId: capsterMeta.userId,
+      ...visibleReviewWhere,
+      reviewer: { role: "OWNER" },
+    },
+    _avg: { rating: true },
+    _count: { rating: true },
+  });
+
+  const averageRating =
+    ratingAgg._count.rating > 0 && ratingAgg._avg.rating !== null
+      ? Number(ratingAgg._avg.rating.toFixed(1))
+      : null;
+
+  const tier = computeCapsterTier({
+    completedShiftsCount,
+    reliabilityScore,
+    averageRating,
+    kycStatus: capsterMeta.kycStatus,
+  });
+
   const now = new Date();
 
   const updated = await client.capsterProfile.update({
@@ -94,6 +122,7 @@ export async function recalculateCapsterReliability(
       noShowCount,
       lateCancelCount,
       avgResponseMinutes,
+      tier,
       metricsUpdatedAt: now,
     },
     select: {
@@ -103,6 +132,7 @@ export async function recalculateCapsterReliability(
       noShowCount: true,
       lateCancelCount: true,
       avgResponseMinutes: true,
+      tier: true,
       metricsUpdatedAt: true,
     },
   });

@@ -1,11 +1,14 @@
 import { prisma } from "@/lib/prisma";
 import type { Shift, BarberProfile, Booking } from "@prisma/client";
+import { isUrgentShift } from "@/lib/urgent";
+import { getUnreadMessageCountsByBookingIds } from "@/server/services/chat";
 
 export type AvailableShiftItem = Shift & {
   shop: BarberProfile;
   shopRating: number | null;
   bookings: { id: string; capsterId: string; status: string }[];
   isApplied: boolean;
+  isUrgent: boolean;
   userBookingId?: string;
   userBookingStatus?: string;
 };
@@ -61,19 +64,28 @@ export async function getCapsterFeedShifts(capsterId?: string): Promise<Availabl
       }
     }
 
-    return shifts.map((s) => {
-      const userBooking = capsterId
-        ? s.bookings.find((b) => b.capsterId === capsterId && b.status !== "CANCELLED" && b.status !== "REJECTED")
-        : undefined;
+    return shifts
+      .map((s) => {
+        const userBooking = capsterId
+          ? s.bookings.find((b) => b.capsterId === capsterId && b.status !== "CANCELLED" && b.status !== "REJECTED")
+          : undefined;
+        const isUrgent = isUrgentShift(s.startAt, now, s.status);
 
-      return {
-        ...s,
-        shopRating: ratingMap.get(s.shop.userId) ?? null,
-        isApplied: Boolean(userBooking),
-        userBookingId: userBooking?.id,
-        userBookingStatus: userBooking?.status,
-      };
-    });
+        return {
+          ...s,
+          shopRating: ratingMap.get(s.shop.userId) ?? null,
+          isApplied: Boolean(userBooking),
+          isUrgent,
+          userBookingId: userBooking?.id,
+          userBookingStatus: userBooking?.status,
+        };
+      })
+      .sort((a, b) => {
+        if (a.isUrgent !== b.isUrgent) {
+          return a.isUrgent ? -1 : 1;
+        }
+        return new Date(a.startAt).getTime() - new Date(b.startAt).getTime();
+      });
   } catch {
     return [];
   }
@@ -88,47 +100,66 @@ export type CapsterApplicationItem = Booking & {
     status: "OPEN" | "RESOLVED" | "REJECTED";
     type: string;
   }[];
+  unreadMessagesCount?: number;
 };
 
 export async function getCapsterApplications(capsterId: string): Promise<CapsterApplicationItem[]> {
   try {
-    return await prisma.booking.findMany({
-      where: {
-        capsterId,
-        status: {
-          in: [
-            "INVITED",
-            "PENDING",
-            "AWAITING_PAYMENT",
-            "ACCEPTED",
-            "COMPLETED",
-            "CANCELLED",
-            "REJECTED",
-            "NO_SHOW",
-          ],
-        },
-      },
-      include: {
-        shift: {
-          include: {
-            shop: true,
+    const [applications, capster] = await Promise.all([
+      prisma.booking.findMany({
+        where: {
+          capsterId,
+          status: {
+            in: [
+              "INVITED",
+              "PENDING",
+              "AWAITING_PAYMENT",
+              "ACCEPTED",
+              "COMPLETED",
+              "CANCELLED",
+              "REJECTED",
+              "NO_SHOW",
+            ],
           },
         },
-        reports: {
-          where: { type: "NO_SHOW_DISPUTE" },
-          orderBy: { createdAt: "desc" },
-          take: 1,
-          select: {
-            id: true,
-            status: true,
-            type: true,
+        include: {
+          shift: {
+            include: {
+              shop: true,
+            },
+          },
+          reports: {
+            where: { type: "NO_SHOW_DISPUTE" },
+            orderBy: { createdAt: "desc" },
+            take: 1,
+            select: {
+              id: true,
+              status: true,
+              type: true,
+            },
           },
         },
-      },
-      orderBy: {
-        createdAt: "desc",
-      },
-    });
+        orderBy: {
+          createdAt: "desc",
+        },
+      }),
+      prisma.capsterProfile.findUnique({
+        where: { id: capsterId },
+        select: { userId: true },
+      }),
+    ]);
+
+    const unreadMap = capster?.userId
+      ? await getUnreadMessageCountsByBookingIds(
+          capster.userId,
+          applications.map((a) => a.id)
+        )
+      : {};
+
+    return applications.map((a) => ({
+      ...a,
+      unreadMessagesCount: unreadMap[a.id] ?? 0,
+    }));
   } catch {
     return [];
   }

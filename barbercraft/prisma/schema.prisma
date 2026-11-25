@@ -92,6 +92,9 @@ enum AuditAction {
   NO_SHOW_REVERSED
   MEDIA_REMOVED
   EXPORT_CSV
+  KYC_VIEWED
+  KYC_APPROVED
+  KYC_REJECTED
 }
 
 enum ReportType {
@@ -140,6 +143,11 @@ enum NotificationType {
   PAYOUT_FAILED
   PAYOUT_HELD
   FAVORITE_SHOP_NEW_SHIFT
+  URGENT_SHIFT_BROADCAST
+  ESCROW_ROLLOVER_APPLIED
+  KYC_VERIFIED
+  KYC_REJECTED
+  NEW_BOOKING_MESSAGE
 }
 
 enum CheckInMethod {
@@ -153,11 +161,26 @@ enum MediaKind {
   PORTFOLIO
   CERTIFICATE
   SHOP_PHOTO
+  KYC_ID
 }
 
 enum MediaVisibility {
   PUBLIC_TO_LOGGED_IN
   PRIVATE
+}
+
+enum KycStatus {
+  UNVERIFIED
+  PENDING
+  VERIFIED
+  REJECTED
+}
+
+enum CapsterTier {
+  MITRA_BARU
+  MITRA_AKTIF
+  CAPSTER_TERPERCAYA
+  MASTER_BARBER
 }
 
 // --------------------------------------
@@ -193,6 +216,7 @@ model User {
   media          Media[]         @relation("MediaOwner")
   removedMedia   Media[]         @relation("MediaRemover")
   pushSubscriptions PushSubscription[]
+  sentMessages   BookingMessage[]
 }
 
 model PushSubscription {
@@ -335,6 +359,15 @@ model CapsterProfile {
   payoutPhoneEncrypted String?
   payoutPhoneLast4     String?
   payoutAccountName    String?
+  city                 String?
+  latitude             Float?
+  longitude            Float?
+  kycStatus            KycStatus     @default(UNVERIFIED)
+  kycMediaId           String?
+  kycRejectionReason   String?
+  kycSubmittedAt       DateTime?
+  kycVerifiedAt        DateTime?
+  tier                 CapsterTier   @default(MITRA_BARU)
   portfolio            String[]      // Array URL foto potong rambut
   certificates    String[]      @default([]) // Array sertifikat
 
@@ -344,6 +377,7 @@ model CapsterProfile {
   updatedAt       DateTime      @updatedAt
 
   @@index([isProfileVisible])
+  @@index([kycStatus])
 }
 
 model Shift {
@@ -367,9 +401,12 @@ model Shift {
   minExperienceYears Int?
   capsterCount       Int           @default(1)
   notes              String?
-  cancelReason       String?
-  cancelledAt        DateTime?
-  cancelledBy        CancelActor?
+  cancelReason          String?
+  cancelledAt           DateTime?
+  cancelledBy           CancelActor?
+  urgentBroadcastSentAt DateTime?
+  heldPaymentOrderId    String?       @unique
+  escrowCreditAmount    Int           @default(0)
 
   bookings           Booking[]
   createdAt          DateTime      @default(now())
@@ -408,12 +445,28 @@ model Booking {
   reports      Report[]
   transaction  Transaction?
   paymentOrder PaymentOrder?
+  messages     BookingMessage[]
   createdAt    DateTime       @default(now())
   updatedAt   DateTime       @updatedAt
 
   @@unique([shiftId, capsterId])
   @@index([status])
   @@index([capsterId, status])
+}
+
+model BookingMessage {
+  id        String    @id @default(cuid())
+  bookingId String
+  booking   Booking   @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  senderId  String
+  sender    User      @relation(fields: [senderId], references: [id], onDelete: Cascade)
+  body      String
+  isMasked  Boolean   @default(false)
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([bookingId, createdAt])
+  @@index([senderId])
 }
 
 model Review {

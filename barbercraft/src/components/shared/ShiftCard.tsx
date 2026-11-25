@@ -7,6 +7,8 @@ import { DeleteShiftButton } from "@/components/owner/DeleteShiftButton";
 import { OwnerShiftCheckInBox } from "@/components/owner/OwnerShiftCheckInBox";
 import { FavoriteCapsterButton } from "@/components/owner/FavoriteCapsterButton";
 import { RebookCapsterModal } from "@/components/owner/RebookCapsterModal";
+import { CapsterTierBadge, KycVerifiedBadge } from "@/components/shared/CapsterBadges";
+import { BookingChatDrawer } from "@/components/shared/BookingChatDrawer";
 import { copy } from "@/lib/copy";
 import { cn } from "@/lib/utils";
 import type { ShiftWithBookings } from "@/lib/queries/owner";
@@ -30,6 +32,7 @@ export function ShiftCard({
     shift.bookings?.filter((b) => b.status === "PENDING" || b.status === "INVITED") ?? [];
   const completedBookings = shift.bookings?.filter((b) => b.status === "COMPLETED") ?? [];
   const favoriteSet = new Set(shift.favoriteCapsterIds ?? []);
+  const unreadByBooking = shift.unreadMessagesCountByBookingId ?? {};
   const acceptedCount = acceptedBookings.length;
   const isFilled = acceptedCount >= shift.capsterCount;
 
@@ -130,16 +133,40 @@ export function ShiftCard({
           </p>
         )}
 
+        {variant === "owner" &&
+          shift.heldPaymentOrderId &&
+          shift.escrowCreditAmount > 0 &&
+          shift.status === "OPEN" && (
+            <div className="mt-3 px-3 py-2 rounded-[8px] border border-[#0F5C3A] bg-[#0F5C3A]/10 text-[#0F5C3A] text-xs font-bold">
+              {copy.urgent.escrowCreditBanner(formatRupiah(shift.escrowCreditAmount))}
+            </div>
+          )}
+
         {variant === "owner" && acceptedBookings.length > 0 && shift.checkInPin && (
-          <OwnerShiftCheckInBox
-            checkInPin={shift.checkInPin}
-            acceptedBookings={acceptedBookings.map((b) => ({
-              id: b.id,
-              capsterName: b.capster?.user?.name || "Capster",
-              checkedInAt: b.checkedInAt ?? null,
-              checkInMethod: b.checkInMethod ?? null,
-            }))}
-          />
+          <div className="space-y-2">
+            <OwnerShiftCheckInBox
+              checkInPin={shift.checkInPin}
+              acceptedBookings={acceptedBookings.map((b) => ({
+                id: b.id,
+                capsterName: b.capster?.user?.name || "Capster",
+                checkedInAt: b.checkedInAt ?? null,
+                checkInMethod: b.checkInMethod ?? null,
+              }))}
+            />
+            <div className="flex flex-wrap gap-2">
+              {acceptedBookings.map((b) => (
+                <BookingChatDrawer
+                  key={b.id}
+                  bookingId={b.id}
+                  bookingStatus={b.status}
+                  shiftTitle={shift.title}
+                  counterpartyName={b.capster?.user?.name || "Capster"}
+                  initialUnreadCount={unreadByBooking[b.id] ?? 0}
+                  compact
+                />
+              ))}
+            </div>
+          </div>
         )}
 
         {variant === "owner" &&
@@ -174,6 +201,8 @@ export function ShiftCard({
                         >
                           {b.capster?.user?.name || "Capster"}
                         </Link>
+                        <CapsterTierBadge tier={b.capster?.tier} compact />
+                        <KycVerifiedBadge kycStatus={b.capster?.kycStatus} compact />
                         {isFav && (
                           <span className="px-2 py-0.5 rounded-[6px] border border-[#F26B21] bg-white text-[#F26B21] text-[10px] font-bold">
                             {copy.favorites.favoriteBadge}
@@ -183,13 +212,23 @@ export function ShiftCard({
                           • {b.status === "INVITED" ? "Diundang" : "Menunggu"}
                         </span>
                       </div>
-                      {canFavorite && (
-                        <FavoriteCapsterButton
-                          capsterProfileId={b.capsterId}
-                          initialIsFavorite={isFav}
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <BookingChatDrawer
+                          bookingId={b.id}
+                          bookingStatus={b.status}
+                          shiftTitle={shift.title}
+                          counterpartyName={b.capster?.user?.name || "Capster"}
+                          initialUnreadCount={unreadByBooking[b.id] ?? 0}
                           compact
                         />
-                      )}
+                        {canFavorite && (
+                          <FavoriteCapsterButton
+                            capsterProfileId={b.capsterId}
+                            initialIsFavorite={isFav}
+                            compact
+                          />
+                        )}
+                      </div>
                     </div>
                   );
                 })}

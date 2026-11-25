@@ -18,6 +18,7 @@ export const MEDIA_QUOTAS: Record<MediaKind, number> = {
   PORTFOLIO: 8,
   CERTIFICATE: 5,
   SHOP_PHOTO: 5,
+  KYC_ID: 1,
 };
 
 export type AllowedImageMime = "image/jpeg" | "image/png" | "image/webp";
@@ -223,7 +224,7 @@ export async function uploadUserMedia(params: UploadMediaParams) {
   const storage = params.storage ?? defaultStorageDriver;
 
   // Validasi peran per jenis media
-  if (params.kind === "PORTFOLIO" || params.kind === "CERTIFICATE") {
+  if (params.kind === "PORTFOLIO" || params.kind === "CERTIFICATE" || params.kind === "KYC_ID") {
     if (params.userRole !== "CAPSTER") {
       throw new MediaError("FORBIDDEN", "Hanya capster yang dapat mengunggah media ini.", 403);
     }
@@ -249,7 +250,9 @@ export async function uploadUserMedia(params: UploadMediaParams) {
   }
 
   const visibility: MediaVisibility =
-    params.kind === "CERTIFICATE" ? "PRIVATE" : "PUBLIC_TO_LOGGED_IN";
+    params.kind === "CERTIFICATE" || params.kind === "KYC_ID"
+      ? "PRIVATE"
+      : "PUBLIC_TO_LOGGED_IN";
 
   // Validasi & proses gambar di server sebelum masuk storage
   const processed = await validateAndProcessImage(params.buffer, params.originalFilename);
@@ -291,7 +294,38 @@ export async function uploadUserMedia(params: UploadMediaParams) {
       }
 
       // Cek kuota per jenis
-      if (params.kind === "AVATAR") {
+      if (params.kind === "KYC_ID") {
+        const capsterProfile = await tx.capsterProfile.findUnique({
+          where: { userId: params.userId },
+          select: { id: true, kycStatus: true },
+        });
+        if (!capsterProfile) {
+          throw new MediaError("NOT_FOUND", "Profil capster tidak ditemukan.", 404);
+        }
+        if (
+          capsterProfile.kycStatus === "PENDING" ||
+          capsterProfile.kycStatus === "VERIFIED"
+        ) {
+          throw new MediaError(
+            "FORBIDDEN",
+            "Dokumen KYC terkunci saat sedang ditinjau atau sudah terverifikasi.",
+            403
+          );
+        }
+
+        await tx.media.updateMany({
+          where: {
+            ownerUserId: params.userId,
+            kind: "KYC_ID",
+            removedAt: null,
+          },
+          data: {
+            removedAt: new Date(),
+            removedById: params.userId,
+            removeReason: "KYC_RESUBMITTED",
+          },
+        });
+      } else if (params.kind === "AVATAR") {
         await tx.media.updateMany({
           where: {
             ownerUserId: params.userId,
@@ -357,6 +391,18 @@ export async function uploadUserMedia(params: UploadMediaParams) {
         });
       }
 
+      if (params.kind === "KYC_ID") {
+        await tx.capsterProfile.update({
+          where: { userId: params.userId },
+          data: {
+            kycStatus: "PENDING",
+            kycMediaId: media.id,
+            kycSubmittedAt: new Date(),
+            kycRejectionReason: null,
+          },
+        });
+      }
+
       return media;
     });
 
@@ -397,6 +443,27 @@ export async function getAuthorizedMediaForServing(
   const buffer = await storage.readFinal(media.storageKey).catch(() => null);
   if (!buffer) {
     throw new MediaError("NOT_FOUND", "File media tidak tersedia di penyimpanan.", 404);
+  }
+
+  if (
+    media.kind === "KYC_ID" &&
+    viewer.role === "ADMIN" &&
+    viewer.id !== media.ownerUserId
+  ) {
+    const capsterProfile = await prisma.capsterProfile.findUnique({
+      where: { userId: media.ownerUserId },
+      select: { id: true },
+    });
+    await recordAuditLog({
+      actorId: viewer.id,
+      action: "KYC_VIEWED",
+      entityType: "KYC",
+      entityId: capsterProfile?.id ?? media.ownerUserId,
+      metadata: {
+        mediaId: media.id,
+        capsterUserId: media.ownerUserId,
+      },
+    });
   }
 
   return { media, buffer };
@@ -453,6 +520,23 @@ export async function softDeleteOwnMedia(userId: string, mediaId: string) {
     }
     if (media.ownerUserId !== userId) {
       throw new MediaError("FORBIDDEN", "Anda tidak berhak menghapus media ini.", 403);
+    }
+
+    if (media.kind === "KYC_ID") {
+      const capsterProfile = await tx.capsterProfile.findUnique({
+        where: { userId },
+        select: { kycStatus: true },
+      });
+      if (
+        capsterProfile?.kycStatus === "PENDING" ||
+        capsterProfile?.kycStatus === "VERIFIED"
+      ) {
+        throw new MediaError(
+          "FORBIDDEN",
+          "Dokumen KTP tidak dapat dihapus saat sedang ditinjau atau sudah terverifikasi.",
+          403
+        );
+      }
     }
 
     const updated = await tx.media.update({

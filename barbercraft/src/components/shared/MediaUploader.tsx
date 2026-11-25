@@ -2,11 +2,12 @@
 
 import * as React from "react";
 import { ArrowLeft, ArrowRight, Lock, Trash2, Upload } from "lucide-react";
+import type { MediaKind } from "@prisma/client";
 import { copy } from "@/lib/copy";
 
 export interface MediaItemDTO {
   id: string;
-  kind: "AVATAR" | "PORTFOLIO" | "CERTIFICATE" | "SHOP_PHOTO";
+  kind: MediaKind;
   label: string | null;
   sortOrder: number;
   visibility: "PUBLIC_TO_LOGGED_IN" | "PRIVATE";

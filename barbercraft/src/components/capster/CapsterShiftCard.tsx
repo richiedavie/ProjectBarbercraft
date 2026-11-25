@@ -49,6 +49,11 @@ export function CapsterShiftCard({ shift }: CapsterShiftCardProps) {
             >
               {shift.shop.shopName}
             </Link>
+            {shift.isUrgent && (
+              <span className="px-2 py-0.5 rounded-[6px] bg-[#C0392B] text-white text-[11px] font-bold">
+                {copy.urgent.badge}
+              </span>
+            )}
             {typeof shift.matchScore === "number" && (
               <span className="px-2 py-0.5 rounded-[6px] border border-[#0F5C3A] bg-[#FFF9F0] text-[#0F5C3A] text-[11px] font-bold">
                 {copy.matchmaking.matchScoreBadge(shift.matchScore)}

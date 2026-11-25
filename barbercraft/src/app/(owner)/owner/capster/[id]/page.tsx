@@ -9,6 +9,7 @@ import { StarRatingDisplay } from "@/components/shared/StarRating";
 import { SkillChip } from "@/components/shared/Chips";
 import { OfferShiftModal, type InvitableShiftOption } from "@/components/owner/OfferShiftModal";
 import { FavoriteCapsterButton } from "@/components/owner/FavoriteCapsterButton";
+import { CapsterTierBadge, KycVerifiedBadge } from "@/components/shared/CapsterBadges";
 import { getInvitableShiftsWithAvailability } from "@/server/services/offers";
 import { formatDateId, formatWhatsAppLink, getInitials } from "@/lib/format";
 import { copy } from "@/lib/copy";
@@ -86,6 +87,8 @@ export default async function OwnerCapsterDetailPage({ params }: PageProps) {
           <div className="space-y-1.5">
             <div className="flex flex-wrap items-center gap-2">
               <h1 className="text-2xl font-bold text-[#1B1B1B]">{profile.name}</h1>
+              <CapsterTierBadge tier={profile.tier} />
+              <KycVerifiedBadge kycStatus={profile.kycStatus} />
               {profile.isFavorite && (
                 <span className="px-2.5 py-0.5 rounded-[6px] border border-[#F26B21] bg-[#FFF9F0] text-[#F26B21] text-[11px] font-bold">
                   {copy.favorites.favoriteBadge}
