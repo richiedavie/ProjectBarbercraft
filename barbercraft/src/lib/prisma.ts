@@ -4,11 +4,19 @@ const globalForPrisma = globalThis as unknown as {
   prisma: PrismaClient | undefined;
 };
 
-export const prisma =
-  globalForPrisma.prisma ??
-  new PrismaClient({
+function createPrismaClient() {
+  return new PrismaClient({
     log: process.env.NODE_ENV === "development" ? ["warn", "error"] : ["error"],
   });
+}
+
+const existingPrisma = globalForPrisma.prisma;
+const hasLatestModels =
+  existingPrisma &&
+  typeof (existingPrisma as unknown as { favoriteCapster?: unknown }).favoriteCapster !==
+    "undefined";
+
+export const prisma = hasLatestModels ? existingPrisma : createPrismaClient();
 
 if (process.env.NODE_ENV !== "production") globalForPrisma.prisma = prisma;
 
