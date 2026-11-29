@@ -25,6 +25,8 @@ import {
 } from "@/lib/validations/payment";
 import { createManyNotifications, createNotification } from "./notifications";
 import { syncShiftStatus } from "./shifts";
+import { generatePersistentInvoiceNumber } from "@/lib/invoice";
+import { settlePaidBookingTipInTx, TIP_EXTERNAL_ID_PREFIX } from "./tips";
 
 export type PrismaTransaction = Prisma.TransactionClient;
 
@@ -83,7 +85,11 @@ async function settlePaidPaymentOrderInTx(
 
   await tx.paymentOrder.update({
     where: { id: order.id },
-    data: { status: "PAID", paidAt },
+    data: {
+      status: "PAID",
+      paidAt,
+      invoiceNumber: generatePersistentInvoiceNumber(order.bookingId, paidAt),
+    },
   });
 
   if (order.booking.status === "AWAITING_PAYMENT") {
@@ -334,7 +340,7 @@ export async function createOrSelectPaymentOrder(params: {
     );
   }
 
-  const shiftAmount = booking.shift.payAmount;
+  const shiftAmount = booking.agreedPayAmount ?? booking.shift.payAmount;
   const platformFee = calculatePlatformFee(shiftAmount);
   const totalAmount = shiftAmount + platformFee;
   const externalId = `bc_pay_${booking.id.slice(0, 8)}_${crypto.randomBytes(4).toString("hex")}`;
@@ -629,7 +635,53 @@ export async function handlePaymentWebhook(params: {
       return { ok: true, duplicate: false, ignored: true, eventId: event.eventId };
     }
 
-    // 3. Tangani webhook Payment Masuk (`PaymentOrder`)
+    // 3. Tangani webhook Payment Masuk (`BookingTip` atau `PaymentOrder`)
+    if (event.externalId.startsWith(TIP_EXTERNAL_ID_PREFIX)) {
+      const tip = await tx.bookingTip.findUnique({
+        where: { externalOrderId: event.externalId },
+        include: {
+          booking: {
+            include: {
+              shift: { select: { id: true, title: true } },
+              capster: {
+                select: {
+                  userId: true,
+                  payoutChannel: true,
+                  payoutPhoneEncrypted: true,
+                  payoutAccountName: true,
+                },
+              },
+            },
+          },
+        },
+      });
+
+      if (!tip) {
+        return { ok: true, duplicate: false, ignored: true, eventId: event.eventId };
+      }
+
+      if (event.status === "PAID") {
+        if (typeof event.amount === "number" && event.amount !== tip.amount) {
+          throw new DomainError(
+            "VALIDATION_ERROR",
+            "Nominal pembayaran tip di webhook tidak cocok."
+          );
+        }
+        await settlePaidBookingTipInTx(tx, tip, event.paidAt ?? now, driver);
+        return { ok: true, duplicate: false, eventId: event.eventId, status: "PAID" };
+      }
+
+      if (event.status === "EXPIRED" && tip.status === "PENDING") {
+        await tx.bookingTip.update({
+          where: { id: tip.id },
+          data: { status: "EXPIRED" },
+        });
+        return { ok: true, duplicate: false, eventId: event.eventId, status: "EXPIRED" };
+      }
+
+      return { ok: true, duplicate: false, ignored: true, eventId: event.eventId };
+    }
+
     const order = await tx.paymentOrder.findUnique({
       where: { externalId: event.externalId },
       include: {

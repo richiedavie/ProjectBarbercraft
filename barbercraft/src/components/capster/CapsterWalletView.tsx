@@ -46,12 +46,20 @@ export function CapsterWalletView({
             Pantau riwayat pendapatan kerja shift dan status pembayaran dari owner.
           </p>
         </div>
-        <Link
-          href="/capster/analitik"
-          className="border border-[#E6DFD3] bg-white hover:border-[#1B1B1B] text-[#1B1B1B] font-bold px-4 py-2 rounded-[10px] text-xs sm:text-sm inline-flex items-center"
-        >
-          Lihat Analitik Lengkap
-        </Link>
+        <div className="flex items-center gap-2 flex-wrap">
+          <Link
+            href="/capster/laporan-keuangan"
+            className="border border-[#E6DFD3] bg-white hover:border-[#1B1B1B] text-[#1B1B1B] font-bold px-4 py-2 rounded-[10px] text-xs sm:text-sm inline-flex items-center"
+          >
+            {copy.monthlyFinance.navLinkLabel}
+          </Link>
+          <Link
+            href="/capster/analitik"
+            className="border border-[#E6DFD3] bg-white hover:border-[#1B1B1B] text-[#1B1B1B] font-bold px-4 py-2 rounded-[10px] text-xs sm:text-sm inline-flex items-center"
+          >
+            Lihat Analitik Lengkap
+          </Link>
+        </div>
       </div>
 
       {/* Banner Akun Pencairan / Edukasi */}
@@ -72,8 +80,8 @@ export function CapsterWalletView({
         </Link>
       </div>
 
-      {/* 4 Kartu Metrik (termasuk Saldo Tertahan Escrow) */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      {/* 5 Kartu Metrik (termasuk Saldo Tertahan Escrow & Total Tip) */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
         <StatCard
           title={copy.capsterWallet.weekEarnings}
           value={formatRupiah(metrics.weekEarnings)}
@@ -93,6 +101,13 @@ export function CapsterWalletView({
           value={formatRupiah(metrics.totalPaid)}
           helper="Total yang telah cair / lunas"
           icon={<CheckCircle2 className="w-5 h-5 text-[#0F5C3A]" />}
+        />
+
+        <StatCard
+          title={copy.tips.walletTipCard}
+          value={formatRupiah(metrics.totalTips)}
+          helper={copy.tips.walletTipHelper}
+          icon={<TrendingUp className="w-5 h-5 text-[#0F5C3A]" />}
         />
 
         <StatCard
@@ -165,6 +180,19 @@ export function CapsterWalletView({
                     </div>
 
                     <div className="mt-1 flex items-center justify-end text-xs font-semibold gap-2 flex-wrap">
+                      {tx.tipAmount && tx.tipAmount > 0 ? (
+                        <span className="px-2 py-0.5 rounded-[6px] border border-[#0F5C3A] bg-[#FFF9F0] text-[#0F5C3A]">
+                          +Tip {formatRupiah(tx.tipAmount)}
+                        </span>
+                      ) : null}
+                      {tx.booking?.id && (
+                        <Link
+                          href={`/invoice/${tx.booking.id}`}
+                          className="px-2 py-0.5 rounded-[6px] border border-[#E6DFD3] bg-white text-[#1B1B1B] hover:border-[#1B1B1B]"
+                        >
+                          {copy.invoice.viewBtn}
+                        </Link>
+                      )}
                       <ReportStatusBadge status={tx.latestReportStatus} />
                       {isPaid ? (
                         <span className="text-[#0F5C3A]">

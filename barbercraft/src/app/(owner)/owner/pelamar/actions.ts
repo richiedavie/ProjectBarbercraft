@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { runAction } from "@/server/action-helper";
 import { requireOwner } from "@/server/auth";
 import { acceptApplicant, rejectApplicant, cancelBookingByOwner, completeBooking, markBookingNoShow } from "@/server/services/bookings";
+import { decideCounterOffer } from "@/server/services/negotiation";
 import { markEarningPaid } from "@/server/services/wallet";
 import type { ActionResult } from "@/server/types";
 
@@ -124,5 +125,40 @@ export async function markEarningPaidAction(params: {
     revalidatePath("/owner/pelamar");
     revalidatePath("/owner/shift");
     revalidatePath("/capster/dompet");
+  });
+}
+
+export async function decideCounterOfferAction(params: {
+  bookingId: string;
+  decision: "ACCEPT" | "REJECT";
+}): Promise<
+  ActionResult<{
+    bookingId: string;
+    status: string;
+    counterOfferStatus: "ACCEPTED" | "REJECTED";
+    agreedPayAmount: number | null;
+  }>
+> {
+  return runAction(async () => {
+    const { profile } = await requireOwner();
+
+    const res = await decideCounterOffer({
+      bookingId: params.bookingId,
+      shopId: profile.id,
+      decision: params.decision,
+    });
+
+    revalidatePath("/owner");
+    revalidatePath("/owner/pelamar");
+    revalidatePath("/owner/shift");
+    revalidatePath("/capster");
+    revalidatePath("/capster/lamaran");
+
+    return {
+      bookingId: res.id,
+      status: res.status,
+      counterOfferStatus: res.counterOfferStatus,
+      agreedPayAmount: res.agreedPayAmount,
+    };
   });
 }

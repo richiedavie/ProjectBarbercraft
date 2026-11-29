@@ -148,6 +148,9 @@ enum NotificationType {
   KYC_VERIFIED
   KYC_REJECTED
   NEW_BOOKING_MESSAGE
+  COUNTER_OFFER_SUBMITTED
+  COUNTER_OFFER_DECIDED
+  TIP_RECEIVED
 }
 
 enum CheckInMethod {
@@ -181,6 +184,20 @@ enum CapsterTier {
   MITRA_AKTIF
   CAPSTER_TERPERCAYA
   MASTER_BARBER
+}
+
+enum CounterOfferStatus {
+  NONE
+  PENDING
+  ACCEPTED
+  REJECTED
+}
+
+enum TipStatus {
+  PENDING
+  PAID
+  DISBURSED
+  EXPIRED
 }
 
 // --------------------------------------
@@ -440,11 +457,16 @@ model Booking {
   pinAttempts          Int            @default(0)
   invitedAt            DateTime?
   respondedAt          DateTime?
+  proposedPayAmount    Int?
+  counterOfferReason   String?
+  counterOfferStatus   CounterOfferStatus @default(NONE)
+  agreedPayAmount      Int?
 
   reviews      Review[]
   reports      Report[]
   transaction  Transaction?
   paymentOrder PaymentOrder?
+  tip          BookingTip?
   messages     BookingMessage[]
   createdAt    DateTime       @default(now())
   updatedAt   DateTime       @updatedAt
@@ -467,6 +489,27 @@ model BookingMessage {
 
   @@index([bookingId, createdAt])
   @@index([senderId])
+}
+
+model BookingTip {
+  id               String          @id @default(cuid())
+  bookingId        String          @unique
+  booking          Booking         @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  ownerId          String
+  capsterId        String
+  amount           Int
+  channel          PaymentChannel?
+  externalOrderId  String?         @unique
+  qrString         String?
+  checkoutUrl      String?
+  status           TipStatus       @default(PENDING)
+  payoutExternalId String?         @unique
+  paidAt           DateTime?
+  disbursedAt      DateTime?
+  createdAt        DateTime        @default(now())
+
+  @@index([ownerId])
+  @@index([capsterId])
 }
 
 model Review {
@@ -506,6 +549,7 @@ model Transaction {
   type          TransactionType   @default(EARNING)
   amount        Int
   status        TransactionStatus @default(PENDING)
+  receiptNumber String?           @unique
   bankName      String?
   accountNumber String?
   paidAt        DateTime?
@@ -528,8 +572,9 @@ model PaymentOrder {
   shiftAmount Int
   platformFee Int
   totalAmount Int
-  status      PaymentOrderStatus @default(PENDING)
-  qrString    String?
+  status        PaymentOrderStatus @default(PENDING)
+  invoiceNumber String?            @unique
+  qrString      String?
   checkoutUrl String?
   paidAt      DateTime?
   expiresAt   DateTime

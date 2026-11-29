@@ -293,7 +293,13 @@ export function OwnerPaymentView({
             <h3 className="text-base font-bold">{copy.escrow.paidBannerTitle}</h3>
           </div>
           <p className="text-sm text-[#5C5C5C]">{copy.escrow.paidBannerDesc}</p>
-          <div className="flex items-center gap-3 pt-2">
+          <div className="flex items-center gap-3 pt-2 flex-wrap">
+            <Link
+              href={`/invoice/${bookingId}`}
+              className="px-4 py-2.5 rounded-[10px] bg-[#0F5C3A] text-white text-xs font-bold"
+            >
+              {copy.invoice.viewBtn}
+            </Link>
             <Link
               href="/owner/shift"
               className="px-4 py-2.5 rounded-[10px] bg-[#1B1B1B] text-white text-xs font-bold"

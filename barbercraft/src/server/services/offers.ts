@@ -4,6 +4,8 @@ import { assertBookingTransition } from "../lifecycle";
 import { createNotification } from "./notifications";
 import { recalculateCapsterReliability } from "./reliability";
 import { isEscrowEnabled } from "./payments";
+import { validateCounterOfferAgainstShift } from "@/lib/validations/negotiation";
+import { sanitizeBookingMessage } from "@/lib/security/chat-sanitizer";
 import {
   checkCapsterAvailabilityForDate,
   type CapsterUnavailableReason,
@@ -209,6 +211,8 @@ export async function respondToShiftOffer(params: {
   bookingId: string;
   action: "ACCEPT" | "REJECT";
   requireEscrow?: boolean;
+  proposedPayAmount?: number | null;
+  counterOfferReason?: string | null;
 }) {
   const now = new Date();
   const useEscrow = isEscrowEnabled(params.requireEscrow);
@@ -309,6 +313,50 @@ export async function respondToShiftOffer(params: {
         "INVALID_STATUS",
         "Anda sudah memiliki shift lain yang diterima pada jam yang bertabrakan."
       );
+    }
+
+    // Jika Capster mengajukan negosiasi tarif saat merespons tawaran INVITED -> transisi ke PENDING
+    if (params.proposedPayAmount !== undefined && params.proposedPayAmount !== null) {
+      validateCounterOfferAgainstShift({
+        proposedPayAmount: params.proposedPayAmount,
+        basePayAmount: shift.payAmount,
+        heldPaymentOrderId: shift.heldPaymentOrderId,
+        escrowCreditAmount: shift.escrowCreditAmount,
+      });
+      const trimmedReason = params.counterOfferReason?.trim() || "";
+      if (trimmedReason.length > 200) {
+        throw new DomainError("VALIDATION_ERROR", "Alasan negosiasi maksimal 200 karakter.");
+      }
+      const sanitizedReason =
+        trimmedReason.length > 0
+          ? sanitizeBookingMessage(trimmedReason, "PENDING").body
+          : null;
+
+      assertBookingTransition(booking.status, "PENDING");
+      const countered = await tx.booking.update({
+        where: { id: booking.id },
+        data: {
+          status: "PENDING",
+          respondedAt: now,
+          proposedPayAmount: params.proposedPayAmount,
+          counterOfferReason: sanitizedReason,
+          counterOfferStatus: "PENDING",
+        },
+      });
+
+      await createNotification(tx, {
+        userId: shift.shop.userId,
+        type: "COUNTER_OFFER_SUBMITTED",
+        data: {
+          shiftId: shift.id,
+          bookingId: booking.id,
+          shiftTitle: shift.title,
+          actorName: booking.capster.user.name,
+          amount: params.proposedPayAmount,
+        },
+      });
+
+      return countered;
     }
 
     const hasHeldEscrow = Boolean(

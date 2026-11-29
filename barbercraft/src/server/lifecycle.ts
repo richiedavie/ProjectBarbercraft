@@ -8,7 +8,7 @@ import { DomainError } from "./errors";
  * No other transitions allowed.
  */
 export const ALLOWED_BOOKING_TRANSITIONS: Record<BookingStatus, readonly BookingStatus[]> = {
-  INVITED: ["AWAITING_PAYMENT", "ACCEPTED", "REJECTED", "CANCELLED"],
+  INVITED: ["PENDING", "AWAITING_PAYMENT", "ACCEPTED", "REJECTED", "CANCELLED"],
   PENDING: ["AWAITING_PAYMENT", "ACCEPTED", "REJECTED", "CANCELLED"],
   AWAITING_PAYMENT: ["ACCEPTED", "CANCELLED"],
   ACCEPTED: ["COMPLETED", "CANCELLED", "NO_SHOW"],

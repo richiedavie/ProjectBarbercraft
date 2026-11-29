@@ -18,13 +18,21 @@ export default async function OwnerAnalyticsPage() {
         <h1 className="text-2xl font-bold text-[#1B1B1B]">
           {copy.analytics.ownerTitle}
         </h1>
-        <a
-          href="/api/owner/export/transactions"
-          className="inline-flex items-center gap-2 px-4 py-2 rounded-[8px] bg-[#F26B21] text-white text-xs font-bold hover:opacity-90"
-        >
-          <Download className="w-4 h-4" />
-          <span>{copy.analytics.exportCsvBtn}</span>
-        </a>
+        <div className="flex items-center gap-2 flex-wrap">
+          <Link
+            href="/owner/laporan-keuangan"
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-[8px] border border-[#E6DFD3] bg-white text-[#1B1B1B] text-xs font-bold hover:border-[#1B1B1B]"
+          >
+            <span>{copy.monthlyFinance.navLinkLabel}</span>
+          </Link>
+          <a
+            href="/api/owner/export/transactions"
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-[8px] bg-[#F26B21] text-white text-xs font-bold hover:opacity-90"
+          >
+            <Download className="w-4 h-4" />
+            <span>{copy.analytics.exportCsvBtn}</span>
+          </a>
+        </div>
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">

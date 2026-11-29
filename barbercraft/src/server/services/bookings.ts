@@ -7,12 +7,16 @@ import { createNotification } from "./notifications";
 import { recordEarning } from "./wallet";
 import { recalculateCapsterReliability } from "./reliability";
 import { isEscrowEnabled } from "./payments";
+import { validateCounterOfferAgainstShift } from "@/lib/validations/negotiation";
+import { sanitizeBookingMessage } from "@/lib/security/chat-sanitizer";
 
 export type PrismaTransaction = Prisma.TransactionClient;
 
 export interface ApplyShiftParams {
   shiftId: string;
   capsterProfileId: string;
+  proposedPayAmount?: number | null;
+  counterOfferReason?: string | null;
 }
 
 /**
@@ -28,7 +32,7 @@ export async function applyShift(
   tx?: PrismaTransaction
 ) {
   const execute = async (client: PrismaTransaction) => {
-    const { shiftId, capsterProfileId } = params;
+    const { shiftId, capsterProfileId, proposedPayAmount, counterOfferReason } = params;
 
     // 1. Kunci baris shift
     const locked = await client.$queryRaw<{ id: string }[]>`
@@ -77,6 +81,25 @@ export async function applyShift(
       throw new DomainError("QUOTA_FULL", "Kuota shift ini sudah terpenuhi.");
     }
 
+    let hasCounterOffer = false;
+    let sanitizedCounterReason: string | null = null;
+    if (proposedPayAmount !== undefined && proposedPayAmount !== null) {
+      validateCounterOfferAgainstShift({
+        proposedPayAmount,
+        basePayAmount: shift.payAmount,
+        heldPaymentOrderId: shift.heldPaymentOrderId,
+        escrowCreditAmount: shift.escrowCreditAmount,
+      });
+      hasCounterOffer = true;
+      const trimmedReason = counterOfferReason?.trim() || "";
+      if (trimmedReason.length > 0) {
+        if (trimmedReason.length > 200) {
+          throw new DomainError("VALIDATION_ERROR", "Alasan negosiasi maksimal 200 karakter.");
+        }
+        sanitizedCounterReason = sanitizeBookingMessage(trimmedReason, "PENDING").body;
+      }
+    }
+
     const existingBooking = await client.booking.findUnique({
       where: {
         shiftId_capsterId: {
@@ -120,6 +143,10 @@ export async function applyShift(
             cancelReason: null,
             cancelledAt: null,
             cancelledBy: null,
+            proposedPayAmount: hasCounterOffer ? proposedPayAmount! : null,
+            counterOfferReason: hasCounterOffer ? sanitizedCounterReason : null,
+            counterOfferStatus: hasCounterOffer ? "PENDING" : "NONE",
+            agreedPayAmount: null,
           },
         });
 
@@ -131,12 +158,13 @@ export async function applyShift(
 
         await createNotification(client, {
           userId: shift.shop.userId,
-          type: "APPLICANT_NEW",
+          type: hasCounterOffer ? "COUNTER_OFFER_SUBMITTED" : "APPLICANT_NEW",
           data: {
             shiftTitle: shift.title,
             actorName: capsterUser?.user.name,
             shiftId: shift.id,
             bookingId: existingBooking.id,
+            ...(hasCounterOffer ? { amount: proposedPayAmount! } : {}),
           },
         });
 
@@ -167,6 +195,9 @@ export async function applyShift(
         shiftId,
         capsterId: capsterProfileId,
         status: "PENDING",
+        proposedPayAmount: hasCounterOffer ? proposedPayAmount! : null,
+        counterOfferReason: hasCounterOffer ? sanitizedCounterReason : null,
+        counterOfferStatus: hasCounterOffer ? "PENDING" : "NONE",
       },
     });
 
@@ -178,12 +209,13 @@ export async function applyShift(
 
     await createNotification(client, {
       userId: shift.shop.userId,
-      type: "APPLICANT_NEW",
+      type: hasCounterOffer ? "COUNTER_OFFER_SUBMITTED" : "APPLICANT_NEW",
       data: {
         shiftTitle: shift.title,
         actorName: capsterUser?.user.name,
         shiftId: shift.id,
         bookingId: newBooking.id,
+        ...(hasCounterOffer ? { amount: proposedPayAmount! } : {}),
       },
     });
 
@@ -805,12 +837,14 @@ export async function completeBooking(
       throw new DomainError("ALREADY_PROCESSED", "Booking sudah diproses atau statusnya telah berubah.");
     }
 
+    const effectivePayAmount = booking.agreedPayAmount ?? lockedShift.payAmount;
+
     // Catat Earning untuk Capster (PENDING)
     await recordEarning(client, {
       bookingId,
       shiftId: lockedShift.id,
       capsterUserId: booking.capster.userId,
-      payAmount: lockedShift.payAmount,
+      payAmount: effectivePayAmount,
     });
 
     // Notifikasi untuk Capster bahwa booking COMPLETED
@@ -819,7 +853,7 @@ export async function completeBooking(
       type: "SHIFT_COMPLETED",
       data: {
         shiftTitle: lockedShift.title,
-        amount: lockedShift.payAmount,
+        amount: effectivePayAmount,
         shiftId: lockedShift.id,
         bookingId,
       },

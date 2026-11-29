@@ -7,7 +7,7 @@ import { Star, Check, MessageSquare, Clock, Calendar, X, AlertCircle, Ban, Walle
 import { SkillChip } from "@/components/shared/Chips";
 import { formatDateId, formatRupiah, formatTimeRange, formatWhatsAppLink, getInitials } from "@/lib/format";
 import { copy } from "@/lib/copy";
-import { acceptApplicantAction, rejectApplicantAction, cancelBookingOwnerAction, markEarningPaidAction } from "@/app/(owner)/owner/pelamar/actions";
+import { acceptApplicantAction, rejectApplicantAction, cancelBookingOwnerAction, markEarningPaidAction, decideCounterOfferAction } from "@/app/(owner)/owner/pelamar/actions";
 import { CancelReasonModal } from "@/components/shared/CancelReasonModal";
 import { FavoriteCapsterButton } from "@/components/owner/FavoriteCapsterButton";
 import { RebookCapsterModal } from "@/components/owner/RebookCapsterModal";
@@ -83,6 +83,21 @@ export function ApplicantCard({ applicant }: ApplicantCardProps) {
       });
       if (!res.ok) {
         setError(res.error || "Gagal menandai pembayaran.");
+      }
+    });
+  };
+
+  const handleDecideCounterOffer = (decision: "ACCEPT" | "REJECT") => {
+    setError(null);
+    startTransition(async () => {
+      const res = await decideCounterOfferAction({
+        bookingId: applicant.id,
+        decision,
+      });
+      if (!res.ok) {
+        setError(res.error || "Gagal memproses negosiasi tarif.");
+      } else if (res.data?.status === "AWAITING_PAYMENT") {
+        router.push(`/owner/pembayaran/${res.data.bookingId}`);
       }
     });
   };
@@ -184,8 +199,25 @@ export function ApplicantCard({ applicant }: ApplicantCardProps) {
             </span>
           </div>
           <p className="text-xs font-bold text-[#F26B21] mt-1.5">
-            {formatRupiah(shift.payAmount)} / shift
+            {formatRupiah(applicant.agreedPayAmount ?? shift.payAmount)} / shift
           </p>
+          {applicant.counterOfferStatus === "PENDING" && applicant.proposedPayAmount && (
+            <div className="mt-2 p-2 rounded-[8px] border border-[#F26B21] bg-[#FFF9F0] text-left sm:text-right space-y-1">
+              <span className="inline-block text-[11px] font-bold text-[#F26B21]">
+                {copy.negotiation.badgePending(formatRupiah(applicant.proposedPayAmount))}
+              </span>
+              {applicant.counterOfferReason && (
+                <p className="text-[11px] text-[#5C5C5C] italic">
+                  &quot;{applicant.counterOfferReason}&quot;
+                </p>
+              )}
+            </div>
+          )}
+          {applicant.counterOfferStatus === "ACCEPTED" && applicant.agreedPayAmount && (
+            <span className="inline-block mt-1 px-2 py-0.5 rounded-[6px] border border-[#0F5C3A] bg-[#FFF9F0] text-[#0F5C3A] text-[10px] font-bold">
+              {copy.negotiation.badgeAccepted(formatRupiah(applicant.agreedPayAmount))}
+            </span>
+          )}
         </div>
       </div>
 
@@ -237,6 +269,25 @@ export function ApplicantCard({ applicant }: ApplicantCardProps) {
                 >
                   <span>Kuota penuh</span>
                 </button>
+              ) : applicant.counterOfferStatus === "PENDING" ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => handleDecideCounterOffer("REJECT")}
+                    disabled={isPending}
+                    className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1 px-3 py-2 border border-[#E6DFD3] text-xs font-bold rounded-[8px] text-[#5C5C5C] bg-white cursor-pointer disabled:opacity-50"
+                  >
+                    <span>{copy.negotiation.rejectBtn}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleDecideCounterOffer("ACCEPT")}
+                    disabled={isPending}
+                    className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1 px-3 py-2 bg-[#F26B21] text-white text-xs font-bold rounded-[8px] cursor-pointer disabled:opacity-50"
+                  >
+                    <span>{copy.negotiation.acceptBtn}</span>
+                  </button>
+                </>
               ) : (
                 <button
                   type="button"
@@ -350,6 +401,12 @@ export function ApplicantCard({ applicant }: ApplicantCardProps) {
                   }}
                 />
               )}
+              <Link
+                href={`/invoice/${applicant.id}`}
+                className="inline-flex items-center px-3 py-1.5 rounded-[8px] border border-[#E6DFD3] bg-white text-xs font-bold text-[#1B1B1B] hover:border-[#1B1B1B]"
+              >
+                {copy.invoice.viewBtn}
+              </Link>
             </div>
           )}
 

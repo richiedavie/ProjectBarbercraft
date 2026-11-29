@@ -69,7 +69,7 @@ export default async function OwnerPaymentPage({ params }: PageProps) {
     notFound();
   }
 
-  const shiftAmount = booking.shift.payAmount;
+  const shiftAmount = booking.agreedPayAmount ?? booking.shift.payAmount;
   const platformFee = calculatePlatformFee(shiftAmount);
   const totalAmount = shiftAmount + platformFee;
   const isSandbox = getPaymentDriver().providerName === "sandbox";

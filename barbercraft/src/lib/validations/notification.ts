@@ -26,6 +26,7 @@ export const NotificationDataSchema = z
     checkedInTimeWib: z.string().optional(),
     shiftCount: z.number().int().positive().optional(),
     startDateWib: z.string().optional(),
+    decision: z.enum(["ACCEPTED", "REJECTED"]).optional(),
   })
   .strict()
   .superRefine((val, ctx) => {

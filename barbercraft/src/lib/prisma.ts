@@ -16,6 +16,8 @@ const hasLatestModels =
   typeof (existingPrisma as unknown as { favoriteCapster?: unknown }).favoriteCapster !==
     "undefined" &&
   typeof (existingPrisma as unknown as { bookingMessage?: unknown }).bookingMessage !==
+    "undefined" &&
+  typeof (existingPrisma as unknown as { bookingTip?: unknown }).bookingTip !==
     "undefined";
 
 export const prisma = hasLatestModels ? existingPrisma : createPrismaClient();

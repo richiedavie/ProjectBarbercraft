@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma";
 import type { Prisma } from "@prisma/client";
 import { DomainError } from "../errors";
 import { createNotification } from "./notifications";
+import { generatePersistentReceiptNumber } from "@/lib/invoice";
 
 export type PrismaTransaction = Prisma.TransactionClient;
 
@@ -36,7 +37,7 @@ export async function recordEarning(
   }
 
   try {
-    return await client.transaction.create({
+    const created = await client.transaction.create({
       data: {
         userId: capsterUserId,
         bookingId,
@@ -45,6 +46,10 @@ export async function recordEarning(
         status: "PENDING",
         paidAt: null,
       },
+    });
+    return await client.transaction.update({
+      where: { id: created.id },
+      data: { receiptNumber: generatePersistentReceiptNumber(created.id, created.createdAt) },
     });
   } catch (err: unknown) {
     // Tangani jika terjadi benturan P2002 secara bersamaan
@@ -135,6 +140,8 @@ export async function markEarningPaid(
       data: {
         status: "COMPLETED",
         paidAt: now,
+        receiptNumber:
+          transaction.receiptNumber ?? generatePersistentReceiptNumber(transactionId, now),
       },
     });
 

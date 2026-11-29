@@ -1,5 +1,14 @@
 import { prisma } from "@/lib/prisma";
-import type { Shift, Booking, CapsterProfile, User, KycStatus, CapsterTier } from "@prisma/client";
+import type {
+  Shift,
+  Booking,
+  CapsterProfile,
+  User,
+  KycStatus,
+  CapsterTier,
+  BookingTip,
+  CounterOfferStatus,
+} from "@prisma/client";
 import { getFavoriteCapsterIdsSet } from "@/server/services/favorites";
 import { getUnreadMessageCountsByBookingIds } from "@/server/services/chat";
 
@@ -8,6 +17,8 @@ export type ShiftWithBookings = Shift & {
     capster: CapsterProfile & {
       user: User;
     };
+    tip?: BookingTip | null;
+    paymentOrder?: { id: string; status: string; invoiceNumber: string | null } | null;
   })[];
   favoriteCapsterIds?: string[];
   unreadMessagesCountByBookingId?: Record<string, number>;
@@ -108,6 +119,10 @@ export async function getOwnerUpcomingShifts(shopId: string): Promise<ShiftWithB
       include: {
         bookings: {
           include: {
+            tip: true,
+            paymentOrder: {
+              select: { id: true, status: true, invoiceNumber: true },
+            },
             capster: {
               include: {
                 user: true,
@@ -134,6 +149,10 @@ export async function getOwnerAllShifts(shopId: string): Promise<ShiftWithBookin
       include: {
         bookings: {
           include: {
+            tip: true,
+            paymentOrder: {
+              select: { id: true, status: true, invoiceNumber: true },
+            },
             capster: {
               include: {
                 user: true,
@@ -167,6 +186,10 @@ export type ApplicantItem = {
   cancelReason?: string | null;
   cancelledAt?: Date | null;
   cancelledBy?: string | null;
+  proposedPayAmount?: number | null;
+  counterOfferReason?: string | null;
+  counterOfferStatus: CounterOfferStatus;
+  agreedPayAmount?: number | null;
   unreadMessagesCount?: number;
   transaction?: {
     id: string;
@@ -356,6 +379,10 @@ export async function getOwnerApplicants(shopId: string): Promise<ApplicantItem[
         cancelReason: b.cancelReason,
         cancelledAt: b.cancelledAt,
         cancelledBy: b.cancelledBy,
+        proposedPayAmount: b.proposedPayAmount,
+        counterOfferReason: b.counterOfferReason,
+        counterOfferStatus: b.counterOfferStatus,
+        agreedPayAmount: b.agreedPayAmount,
         unreadMessagesCount: unreadMap[b.id] ?? 0,
         transaction: b.transaction,
         capster: {

@@ -16,11 +16,22 @@ export interface CapsterShiftCardProps {
 export function CapsterShiftCard({ shift }: CapsterShiftCardProps) {
   const [isPending, startTransition] = React.useTransition();
   const [error, setError] = React.useState<string | null>(null);
+  const [showCounter, setShowCounter] = React.useState(false);
+  const [proposedPay, setProposedPay] = React.useState<number>(shift.payAmount);
+  const [counterReason, setCounterReason] = React.useState("");
 
   const handleApply = () => {
     setError(null);
     startTransition(async () => {
-      const res = await applyShiftAction(shift.id);
+      const res = await applyShiftAction(
+        showCounter
+          ? {
+              shiftId: shift.id,
+              proposedPayAmount: proposedPay,
+              counterOfferReason: counterReason.trim() || undefined,
+            }
+          : shift.id
+      );
       if (!res.ok) {
         setError(res.error || "Gagal mengajukan lamaran.");
       }
@@ -109,6 +120,63 @@ export function CapsterShiftCard({ shift }: CapsterShiftCardProps) {
         <p className="text-xs text-[#5C5C5C] mt-3 italic line-clamp-2">
           &quot;{shift.notes}&quot;
         </p>
+      )}
+
+      {/* Opsi Negosiasi Tarif (Counter-Offer) */}
+      {!isApplied && (
+        <div className="mt-4 pt-3 border-t border-[#E6DFD3]/60 space-y-2.5">
+          <label className="inline-flex items-center gap-2 text-xs font-bold text-[#1B1B1B] cursor-pointer">
+            <input
+              type="checkbox"
+              checked={showCounter}
+              onChange={(e) => {
+                setShowCounter(e.target.checked);
+                if (e.target.checked) setProposedPay(shift.payAmount);
+              }}
+              className="accent-[#F26B21]"
+            />
+            <span>{copy.negotiation.toggleLabel}</span>
+          </label>
+
+          {showCounter && (
+            <div className="p-3 rounded-[8px] border border-[#E6DFD3] bg-[#FFF9F0] space-y-2.5">
+              <div>
+                <label className="block text-[11px] font-bold text-[#1B1B1B] mb-1">
+                  {copy.negotiation.proposedAmountLabel}
+                </label>
+                <input
+                  type="number"
+                  step={1000}
+                  min={Math.ceil(shift.payAmount * 0.5)}
+                  max={Math.floor(shift.payAmount * 2)}
+                  value={proposedPay}
+                  onChange={(e) => setProposedPay(Number(e.target.value) || 0)}
+                  className="w-full h-9 px-3 rounded-[8px] border border-[#E6DFD3] bg-white text-xs text-[#1B1B1B]"
+                />
+                {proposedPay !== shift.payAmount && (
+                  <p className="text-[11px] text-[#5C5C5C] mt-1">
+                    {proposedPay > shift.payAmount
+                      ? copy.negotiation.diffMore(formatRupiah(proposedPay - shift.payAmount))
+                      : copy.negotiation.diffLess(formatRupiah(shift.payAmount - proposedPay))}
+                  </p>
+                )}
+              </div>
+              <div>
+                <label className="block text-[11px] font-bold text-[#1B1B1B] mb-1">
+                  {copy.negotiation.reasonLabel}
+                </label>
+                <input
+                  type="text"
+                  maxLength={200}
+                  value={counterReason}
+                  onChange={(e) => setCounterReason(e.target.value)}
+                  placeholder={copy.negotiation.reasonPlaceholder}
+                  className="w-full h-9 px-3 rounded-[8px] border border-[#E6DFD3] bg-white text-xs text-[#1B1B1B]"
+                />
+              </div>
+            </div>
+          )}
+        </div>
       )}
 
       {/* Footer & Tombol Lamar */}

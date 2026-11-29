@@ -362,6 +362,41 @@ export function renderNotificationContent(
         ),
         link: userRole === "OWNER" ? "/owner/pelamar" : "/capster/lamaran",
       };
+    case "COUNTER_OFFER_SUBMITTED":
+      return {
+        title: copy.negotiation.notifSubmittedTitle,
+        message: copy.negotiation.notifSubmittedMsg(
+          data.actorName ?? "Capster",
+          data.shiftTitle ?? "",
+          data.amount ? formatRupiah(data.amount) : ""
+        ),
+        link: "/owner/pelamar",
+      };
+    case "COUNTER_OFFER_DECIDED":
+      if (data.decision === "ACCEPTED") {
+        return {
+          title: copy.negotiation.notifDecidedAcceptedTitle,
+          message: copy.negotiation.notifDecidedAcceptedMsg(
+            data.shiftTitle ?? "",
+            data.amount ? formatRupiah(data.amount) : ""
+          ),
+          link: "/capster/lamaran",
+        };
+      }
+      return {
+        title: copy.negotiation.notifDecidedRejectedTitle,
+        message: copy.negotiation.notifDecidedRejectedMsg(data.shiftTitle ?? ""),
+        link: "/capster/lamaran",
+      };
+    case "TIP_RECEIVED":
+      return {
+        title: copy.tips.notifTipTitle,
+        message: copy.tips.notifTipMsg(
+          data.amount ? formatRupiah(data.amount) : "",
+          data.shiftTitle ?? ""
+        ),
+        link: "/capster/dompet",
+      };
     default:
       return {
         title: "Pemberitahuan",

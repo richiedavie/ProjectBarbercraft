@@ -158,7 +158,7 @@ export async function reverseNoShowToCompleted(
       bookingId: booking.id,
       shiftId: booking.shiftId,
       capsterUserId: booking.capster.userId,
-      payAmount: booking.shift.payAmount,
+      payAmount: booking.agreedPayAmount ?? booking.shift.payAmount,
     });
 
     // 6. Update Report ke RESOLVED

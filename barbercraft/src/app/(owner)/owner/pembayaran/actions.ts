@@ -10,6 +10,10 @@ import {
   simulateSandboxPaymentPaid,
   syncPaymentOrderWithGateway,
 } from "@/server/services/payments";
+import {
+  createBookingTip,
+  simulateSandboxTipPaid,
+} from "@/server/services/tips";
 import type { ActionResult } from "@/server/types";
 
 export async function createPaymentOrderAction(params: {
@@ -103,6 +107,72 @@ export async function simulateSandboxPaymentAction(
     revalidatePath("/owner/shift");
     revalidatePath("/capster/lamaran");
     revalidatePath("/capster/dompet");
+
+    return { ok: true };
+  });
+}
+
+export async function createBookingTipAction(params: {
+  bookingId: string;
+  amount: number;
+  channel?: PaymentChannel | null;
+}): Promise<
+  ActionResult<{
+    id: string;
+    amount: number;
+    status: string;
+    channel: PaymentChannel | null;
+    qrString: string | null;
+    qrDataUrl: string | null;
+    checkoutUrl: string | null;
+  }>
+> {
+  return runAction(async () => {
+    const { user } = await requireOwner();
+
+    const tip = await createBookingTip({
+      bookingId: params.bookingId,
+      ownerUserId: user.id,
+      amount: params.amount,
+      channel: params.channel,
+    });
+
+    const qrDataUrl = tip.qrString
+      ? await generateQrCodeDataUrl(tip.qrString)
+      : null;
+
+    revalidatePath("/owner/shift");
+    revalidatePath("/owner/pelamar");
+    revalidatePath("/capster/dompet");
+    revalidatePath(`/invoice/${params.bookingId}`);
+
+    return {
+      id: tip.id,
+      amount: tip.amount,
+      status: tip.status,
+      channel: tip.channel,
+      qrString: tip.qrString,
+      qrDataUrl,
+      checkoutUrl: tip.checkoutUrl,
+    };
+  });
+}
+
+export async function simulateSandboxTipPaymentAction(
+  bookingId: string
+): Promise<ActionResult<{ ok: boolean }>> {
+  return runAction(async () => {
+    const { user } = await requireOwner();
+
+    await simulateSandboxTipPaid({
+      bookingId,
+      ownerUserId: user.id,
+    });
+
+    revalidatePath("/owner/shift");
+    revalidatePath("/owner/pelamar");
+    revalidatePath("/capster/dompet");
+    revalidatePath(`/invoice/${bookingId}`);
 
     return { ok: true };
   });

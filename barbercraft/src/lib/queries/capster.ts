@@ -170,6 +170,7 @@ export type WalletMetrics = {
   totalPaid: number;
   escrowedAmount: number;
   pendingPayment: number;
+  totalTips: number;
 };
 
 export type WalletTransactionItem = {
@@ -182,6 +183,9 @@ export type WalletTransactionItem = {
   latestReportStatus: "OPEN" | "RESOLVED" | "REJECTED" | null;
   payoutChannel: "DANA" | "GOPAY" | null;
   payoutStatus: "PROCESSING" | "SUCCEEDED" | "FAILED" | null;
+  tipAmount?: number;
+  tipStatus?: string | null;
+  invoiceNumber?: string | null;
   booking?: {
     id: string;
     completedAt: Date | null;
@@ -209,6 +213,17 @@ export async function getCapsterWalletData(userId: string): Promise<{
       include: {
         booking: {
           include: {
+            tip: {
+              select: {
+                amount: true,
+                status: true,
+              },
+            },
+            paymentOrder: {
+              select: {
+                invoiceNumber: true,
+              },
+            },
             shift: {
               include: {
                 shop: true,
@@ -263,6 +278,7 @@ export async function getCapsterWalletData(userId: string): Promise<{
     let totalPaid = 0;
     let escrowedAmount = 0;
     let pendingPayment = 0;
+    let totalTips = 0;
 
     for (const t of transactions) {
       if (t.status === "COMPLETED") {
@@ -271,6 +287,13 @@ export async function getCapsterWalletData(userId: string): Promise<{
         escrowedAmount += t.amount;
       } else if (t.status === "PENDING") {
         pendingPayment += t.amount;
+      }
+
+      if (
+        t.booking?.tip &&
+        (t.booking.tip.status === "PAID" || t.booking.tip.status === "DISBURSED")
+      ) {
+        totalTips += t.booking.tip.amount;
       }
 
       // Hitung pendapatan minggu ini berdasarkan booking.completedAt (atau fallback createdAt)
@@ -286,6 +309,7 @@ export async function getCapsterWalletData(userId: string): Promise<{
         totalPaid,
         escrowedAmount,
         pendingPayment,
+        totalTips,
       },
       transactions: transactions.map((t) => ({
         id: t.id,
@@ -297,6 +321,14 @@ export async function getCapsterWalletData(userId: string): Promise<{
         latestReportStatus: t.reports[0]?.status ?? null,
         payoutChannel: t.payoutRecord?.channel ?? null,
         payoutStatus: t.payoutRecord?.status ?? null,
+        tipAmount:
+          t.booking?.tip &&
+          (t.booking.tip.status === "PAID" || t.booking.tip.status === "DISBURSED")
+            ? t.booking.tip.amount
+            : 0,
+        tipStatus: t.booking?.tip?.status ?? null,
+        invoiceNumber:
+          t.booking?.paymentOrder?.invoiceNumber ?? t.receiptNumber ?? null,
         booking: t.booking
           ? {
               id: t.booking.id,
@@ -321,6 +353,7 @@ export async function getCapsterWalletData(userId: string): Promise<{
         totalPaid: 0,
         escrowedAmount: 0,
         pendingPayment: 0,
+        totalTips: 0,
       },
       transactions: [],
     };

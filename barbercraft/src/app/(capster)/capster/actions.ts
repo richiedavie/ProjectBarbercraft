@@ -9,13 +9,25 @@ import { checkInBooking } from "@/server/services/checkin";
 import type { CheckInShiftInput } from "@/lib/validations/checkin";
 import type { ActionResult } from "@/server/types";
 
-export async function applyShiftAction(shiftId: string): Promise<ActionResult> {
+export async function applyShiftAction(
+  input:
+    | string
+    | {
+        shiftId: string;
+        proposedPayAmount?: number | null;
+        counterOfferReason?: string | null;
+      }
+): Promise<ActionResult> {
   return runAction(async () => {
     const { profile } = await requireCapster();
+    const payload =
+      typeof input === "string" ? { shiftId: input } : input;
 
     await applyShift({
-      shiftId,
+      shiftId: payload.shiftId,
       capsterProfileId: profile.id,
+      proposedPayAmount: payload.proposedPayAmount,
+      counterOfferReason: payload.counterOfferReason,
     });
 
     revalidatePath("/capster");
@@ -48,6 +60,8 @@ export async function cancelApplicationAction(params: {
 export async function respondToShiftOfferAction(params: {
   bookingId: string;
   action: "ACCEPT" | "REJECT";
+  proposedPayAmount?: number | null;
+  counterOfferReason?: string | null;
 }): Promise<ActionResult> {
   return runAction(async () => {
     const { user, profile } = await requireCapster();
@@ -57,6 +71,8 @@ export async function respondToShiftOfferAction(params: {
       capsterProfileId: profile.id,
       bookingId: params.bookingId,
       action: params.action,
+      proposedPayAmount: params.proposedPayAmount,
+      counterOfferReason: params.counterOfferReason,
     });
 
     revalidatePath("/capster");
@@ -65,6 +81,8 @@ export async function respondToShiftOfferAction(params: {
     revalidatePath("/owner/shift");
   });
 }
+
+export const respondInvitationAction = respondToShiftOfferAction;
 
 export async function checkInShiftAction(
   input: CheckInShiftInput

@@ -896,11 +896,12 @@ export async function autoCompleteOverdueBookings(limit: number = 100) {
           });
 
           for (const b of bookingsToComplete) {
+            const effectivePay = b.agreedPayAmount ?? shift.payAmount;
             await recordEarning(tx, {
               bookingId: b.id,
               shiftId: shift.id,
               capsterUserId: b.capster.userId,
-              payAmount: shift.payAmount,
+              payAmount: effectivePay,
             });
 
             await createNotification(tx, {
@@ -908,7 +909,7 @@ export async function autoCompleteOverdueBookings(limit: number = 100) {
               type: "SHIFT_COMPLETED",
               data: {
                 shiftTitle: shift.title,
-                amount: shift.payAmount,
+                amount: effectivePay,
                 shiftId: shift.id,
                 bookingId: b.id,
               },
