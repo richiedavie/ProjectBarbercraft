@@ -422,10 +422,6 @@ export async function getAuthorizedMediaForServing(
   viewer: { id: string; role: Role; suspendedAt: Date | null } | null,
   storage: StorageDriver = defaultStorageDriver
 ) {
-  if (!viewer || viewer.suspendedAt) {
-    throw new MediaError("FORBIDDEN", "Anda harus masuk untuk melihat media ini.", 401);
-  }
-
   const media = await prisma.media.findUnique({
     where: { id: mediaId },
   });
@@ -434,8 +430,12 @@ export async function getAuthorizedMediaForServing(
     throw new MediaError("NOT_FOUND", "Media tidak ditemukan.", 404);
   }
 
+  if (media.kind !== "AVATAR" && (!viewer || viewer.suspendedAt)) {
+    throw new MediaError("FORBIDDEN", "Anda harus masuk untuk melihat media ini.", 401);
+  }
+
   if (media.visibility === "PRIVATE") {
-    if (media.ownerUserId !== viewer.id && viewer.role !== "ADMIN") {
+    if (!viewer || viewer.suspendedAt || (media.ownerUserId !== viewer.id && viewer.role !== "ADMIN")) {
       throw new MediaError("FORBIDDEN", "Anda tidak memiliki izin melihat file privat ini.", 403);
     }
   }
@@ -447,6 +447,7 @@ export async function getAuthorizedMediaForServing(
 
   if (
     media.kind === "KYC_ID" &&
+    viewer &&
     viewer.role === "ADMIN" &&
     viewer.id !== media.ownerUserId
   ) {

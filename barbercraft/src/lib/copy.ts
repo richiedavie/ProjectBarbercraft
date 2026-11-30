@@ -777,5 +777,29 @@ export const copy = {
     downloadCsvBtn: "Unduh CSV Bulanan",
     emptyRows: "Belum ada transaksi pada periode bulan ini.",
   },
+  featuredCapsters: {
+    sectionTitle: "Capster Siap Ditempatkan",
+    sectionSubtitle:
+      "Pilih profil capster internal binaan BarberCraft sesuai spesialisasi dan kebutuhan barbershop Anda.",
+    statusAvailable: "TERSEDIA",
+    statusOnDuty: "SEDANG BERTUGAS",
+    statusDayOff: "SEDANG LIBUR",
+    rateLabel: "Rata-rata Tarif Shift",
+    ratePerShiftSuffix: "/shift",
+    rateNegotiable: "Sesuai Shift",
+    cityLabel: "Kota Domisili",
+    cityFallback: "Jabodetabek",
+    requestBtn: "Request Penempatan",
+    emptyHeading: "Belum Ada Capster Terdaftar Saat Ini",
+    emptySubtitle:
+      "Jadilah mitra capster pertama di BarberCraft atau daftarkan barbershop Anda untuk mempublikasikan shift harian.",
+    registerCapsterBtn: "Gabung Jadi Capster",
+    experienceLabel: (years: number | null) =>
+      years && years > 0 ? `${years} Th Pengalaman` : "Mitra Capster",
+    completedMeta: (completedCount: number, uniqueShopsCount: number) =>
+      completedCount > 0
+        ? `${completedCount} shift selesai di ${uniqueShopsCount} barbershop`
+        : "Siap menerima penugasan shift barbershop",
+  },
 } as const;
 

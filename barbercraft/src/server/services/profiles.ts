@@ -776,3 +776,281 @@ export async function getCapsterDirectory(
   };
 }
 
+export type FeaturedCapsterTodayStatus = "TERSEDIA" | "SEDANG_BERTUGAS" | "SEDANG_LIBUR";
+
+export interface FeaturedCapsterDTO {
+  id: string;
+  userId: string;
+  name: string;
+  avatarUrl: string | null;
+  experienceYears: number | null;
+  skills: string[];
+  city: string | null;
+  expectedRate: number | null;
+  completedShiftsCount: number;
+  uniqueShopsCount: number;
+  favoritesCount: number;
+  reliabilityScore: number;
+  averageRating: number | null;
+  totalReviews: number;
+  kycStatus: KycStatus;
+  tier: CapsterTier;
+  todayStatus: FeaturedCapsterTodayStatus;
+}
+
+/**
+ * Mengambil maksimal `limit` (default 3) profil capster terbaik dari database untuk halaman utama.
+ * - Hanya mengambil capster dengan `isProfileVisible: true` dan `user.suspendedAt: null`.
+ * - Menghitung metrik nyata: jumlah booking COMPLETED, jumlah barbershop unik (shopId) yang pernah
+ *   memakai jasanya, jumlah FavoriteCapster, reliabilityScore, averageRating, dan kycStatus.
+ * - Mengurutkan berdasarkan kombinasi terbanyak dipilih barbershop (uniqueShopsCount & completedShiftsCount),
+ *   lalu reliabilityScore, averageRating, dan kycStatus === "VERIFIED".
+ */
+export async function getTopFeaturedCapsters(
+  limit: number = 3,
+  nowUtc: Date = new Date(),
+  client: PrismaTransaction = prisma
+): Promise<FeaturedCapsterDTO[]> {
+  try {
+    const capsters = await client.capsterProfile.findMany({
+      where: {
+        isProfileVisible: true,
+        user: { suspendedAt: null },
+      },
+      select: {
+        id: true,
+        userId: true,
+        experienceYears: true,
+        skills: true,
+        dailyRate: true,
+        city: true,
+        isAvailable: true,
+        availableDays: true,
+        blackoutDates: true,
+        reliabilityScore: true,
+        completedShiftsCount: true,
+        kycStatus: true,
+        tier: true,
+        createdAt: true,
+        user: {
+          select: {
+            name: true,
+            avatarUrl: true,
+          },
+        },
+        _count: {
+          select: {
+            favoritedBy: true,
+          },
+        },
+        bookings: {
+          where: {
+            status: { in: ["COMPLETED", "ACCEPTED"] },
+          },
+          select: {
+            status: true,
+            agreedPayAmount: true,
+            shift: {
+              select: {
+                shopId: true,
+                payAmount: true,
+                date: true,
+                startAt: true,
+                endAt: true,
+                status: true,
+              },
+            },
+          },
+        },
+      },
+    });
+
+    if (capsters.length === 0) {
+      return [];
+    }
+
+    const userIds = capsters.map((c) => c.userId);
+
+    const [groupedReviews, approvedAvatars] = await Promise.all([
+      client.review.groupBy({
+        by: ["revieweeId"],
+        where: {
+          revieweeId: { in: userIds },
+          ...visibleReviewWhere,
+          reviewer: { role: "OWNER" },
+        },
+        _avg: { rating: true },
+        _count: { rating: true },
+      }),
+      client.media.findMany({
+        where: {
+          ownerUserId: { in: userIds },
+          kind: "AVATAR",
+          removedAt: null,
+        },
+        orderBy: { createdAt: "desc" },
+        select: {
+          id: true,
+          ownerUserId: true,
+        },
+      }),
+    ]);
+
+    const ratingMap = new Map<string, { averageRating: number | null; totalReviews: number }>();
+    for (const g of groupedReviews) {
+      const count = g._count.rating;
+      const avg = g._avg.rating !== null && count > 0 ? Math.round(g._avg.rating * 10) / 10 : null;
+      ratingMap.set(g.revieweeId, { averageRating: avg, totalReviews: count });
+    }
+
+    const avatarMediaByUser = new Map<string, string>();
+    for (const m of approvedAvatars) {
+      if (!avatarMediaByUser.has(m.ownerUserId)) {
+        avatarMediaByUser.set(m.ownerUserId, `/api/media/${m.id}`);
+      }
+    }
+
+    const todayWib = getWibDateString(nowUtc);
+
+    const items: (FeaturedCapsterDTO & { createdAtMs: number })[] = capsters.map((c) => {
+      const completedBookings = c.bookings.filter((b) => b.status === "COMPLETED");
+      const uniqueShopIds = new Set<string>();
+      let completedPaySum = 0;
+      let completedPayCount = 0;
+
+      for (const b of completedBookings) {
+        if (b.shift?.shopId) {
+          uniqueShopIds.add(b.shift.shopId);
+        }
+        const effectivePay = b.agreedPayAmount ?? b.shift?.payAmount ?? 0;
+        if (effectivePay > 0) {
+          completedPaySum += effectivePay;
+          completedPayCount += 1;
+        }
+      }
+
+      const hasActiveDutyToday = c.bookings.some((b) => {
+        if (b.status !== "ACCEPTED" || !b.shift) return false;
+        if (b.shift.status === "CANCELLED" || b.shift.status === "COMPLETED") return false;
+        const shiftStartWib = getWibDateString(b.shift.startAt ?? b.shift.date);
+        const shiftEndWib = getWibDateString(b.shift.endAt ?? b.shift.date);
+        return shiftStartWib === todayWib || shiftEndWib === todayWib;
+      });
+
+      const availabilityToday = checkCapsterAvailabilityForDate(c, nowUtc);
+      let todayStatus: FeaturedCapsterTodayStatus = "TERSEDIA";
+      if (hasActiveDutyToday) {
+        todayStatus = "SEDANG_BERTUGAS";
+      } else if (!c.isAvailable || !availabilityToday.isAvailableOnDate) {
+        todayStatus = "SEDANG_LIBUR";
+      }
+
+      const avgCompletedRate =
+        completedPayCount > 0 ? Math.round(completedPaySum / completedPayCount) : null;
+      const expectedRate =
+        c.dailyRate && c.dailyRate > 0 ? c.dailyRate : avgCompletedRate;
+
+      const completedShiftsCount = Math.max(
+        c.completedShiftsCount ?? 0,
+        completedBookings.length
+      );
+      const uniqueShopsCount = uniqueShopIds.size;
+      const favoritesCount = c._count.favoritedBy ?? 0;
+      const reliabilityScore = c.reliabilityScore ?? 100;
+      const ratingInfo = ratingMap.get(c.userId) ?? { averageRating: null, totalReviews: 0 };
+
+      const verifiedAvatarUrl =
+        avatarMediaByUser.get(c.userId) ??
+        (c.user.avatarUrl && !c.user.avatarUrl.startsWith("/api/media/")
+          ? c.user.avatarUrl
+          : null);
+
+      return {
+        id: c.id,
+        userId: c.userId,
+        name: c.user.name,
+        avatarUrl: verifiedAvatarUrl,
+        experienceYears: c.experienceYears ?? null,
+        skills: (c.skills ?? []).slice(0, 3),
+        city: c.city ?? null,
+        expectedRate,
+        completedShiftsCount,
+        uniqueShopsCount,
+        favoritesCount,
+        reliabilityScore,
+        averageRating: ratingInfo.averageRating,
+        totalReviews: ratingInfo.totalReviews,
+        kycStatus: c.kycStatus,
+        tier: c.tier,
+        todayStatus,
+        createdAtMs: c.createdAt.getTime(),
+      };
+    });
+
+    items.sort((a, b) => {
+      // 1. Kombinasi terbanyak dipilih barbershop (uniqueShopsCount & completedShiftsCount + favoritesCount)
+      const aSelectionScore = a.uniqueShopsCount * 3 + a.completedShiftsCount * 2 + a.favoritesCount;
+      const bSelectionScore = b.uniqueShopsCount * 3 + b.completedShiftsCount * 2 + b.favoritesCount;
+      if (bSelectionScore !== aSelectionScore) {
+        return bSelectionScore - aSelectionScore;
+      }
+      if (b.uniqueShopsCount !== a.uniqueShopsCount) {
+        return b.uniqueShopsCount - a.uniqueShopsCount;
+      }
+      if (b.completedShiftsCount !== a.completedShiftsCount) {
+        return b.completedShiftsCount - a.completedShiftsCount;
+      }
+      if (b.favoritesCount !== a.favoritesCount) {
+        return b.favoritesCount - a.favoritesCount;
+      }
+
+      // 2. reliabilityScore
+      if (b.reliabilityScore !== a.reliabilityScore) {
+        return b.reliabilityScore - a.reliabilityScore;
+      }
+
+      // 3. averageRating
+      const aRating = a.averageRating ?? 0;
+      const bRating = b.averageRating ?? 0;
+      if (bRating !== aRating) {
+        return bRating - aRating;
+      }
+
+      // 4. kycStatus === "VERIFIED"
+      const aVerified = a.kycStatus === "VERIFIED" ? 1 : 0;
+      const bVerified = b.kycStatus === "VERIFIED" ? 1 : 0;
+      if (bVerified !== aVerified) {
+        return bVerified - aVerified;
+      }
+
+      // Tie-breaker: pengalaman atau waktu bergabung
+      if ((b.experienceYears ?? 0) !== (a.experienceYears ?? 0)) {
+        return (b.experienceYears ?? 0) - (a.experienceYears ?? 0);
+      }
+      return a.createdAtMs - b.createdAtMs;
+    });
+
+    return items.slice(0, Math.max(1, limit)).map((item) => ({
+      id: item.id,
+      userId: item.userId,
+      name: item.name,
+      avatarUrl: item.avatarUrl,
+      experienceYears: item.experienceYears,
+      skills: item.skills,
+      city: item.city,
+      expectedRate: item.expectedRate,
+      completedShiftsCount: item.completedShiftsCount,
+      uniqueShopsCount: item.uniqueShopsCount,
+      favoritesCount: item.favoritesCount,
+      reliabilityScore: item.reliabilityScore,
+      averageRating: item.averageRating,
+      totalReviews: item.totalReviews,
+      kycStatus: item.kycStatus,
+      tier: item.tier,
+      todayStatus: item.todayStatus,
+    }));
+  } catch {
+    return [];
+  }
+}
+

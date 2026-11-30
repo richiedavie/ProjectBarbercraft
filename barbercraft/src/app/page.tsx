@@ -1,8 +1,46 @@
 import React from "react";
 import Link from "next/link";
 import { LandingNavbar } from "@/components/navigation/LandingNavbar";
+import { getCurrentUser } from "@/lib/auth";
+import { copy } from "@/lib/copy";
+import { formatRupiah, getInitials } from "@/lib/format";
+import {
+  getTopFeaturedCapsters,
+  type FeaturedCapsterTodayStatus,
+} from "@/server/services/profiles";
 
-export default function Home() {
+export const dynamic = "force-dynamic";
+
+function renderStatusBadge(status: FeaturedCapsterTodayStatus) {
+  if (status === "TERSEDIA") {
+    return (
+      <span className="border border-[#0F5C3A] bg-[#FFF9F0] text-[#0F5C3A] text-[10px] uppercase font-bold px-2 py-0.5 rounded-[6px] shrink-0">
+        {copy.featuredCapsters.statusAvailable}
+      </span>
+    );
+  }
+  if (status === "SEDANG_BERTUGAS") {
+    return (
+      <span className="border border-[#F26B21] bg-[#FFF9F0] text-[#F26B21] text-[10px] uppercase font-bold px-2 py-0.5 rounded-[6px] shrink-0">
+        {copy.featuredCapsters.statusOnDuty}
+      </span>
+    );
+  }
+  return (
+    <span className="border border-[#E6DFD3] bg-[#FFF9F0] text-[#5C5C5C] text-[10px] uppercase font-bold px-2 py-0.5 rounded-[6px] shrink-0">
+      {copy.featuredCapsters.statusDayOff}
+    </span>
+  );
+}
+
+export default async function Home() {
+  const [user, featuredCapsters] = await Promise.all([
+    getCurrentUser(),
+    getTopFeaturedCapsters(3),
+  ]);
+  const isAuthorizedForCapsterDetail =
+    Boolean(user && !user.suspendedAt && (user.role === "OWNER" || user.role === "ADMIN"));
+
   return (
     <>
       <LandingNavbar />
@@ -60,7 +98,7 @@ export default function Home() {
                 <img
                   alt="BarberCraft Professional Outsource Capster"
                   className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-105"
-                  src="https://lh3.googleusercontent.com/aida-public/AB6AXuBPBzSAwy-9wa38AX3Fu1J3aSfIDHifz-VOeus1YulFd2xfGfqgZYLAJk2b_f5dpUdVRb3qNKSTxVQfKDmW6RoyOjg0MsLacWQ8FbDV5NLZsO3IrzRwtzT_S9DYs6TjbbCgV_1BgYVv0-BEO3GR_ma6zIAiGerqp46WRe3dATRl2ieoLs8NSqi4I79cdWkLAGjj25ySfD3TW-A1LYWEFdnx7CNQ4LaIskt2U-Oj6WSw"
+                  src="https://images.unsplash.com/photo-1593702295094-aea22597af65?auto=format&fit=crop&w=1000&q=85"
                 />
                 <div className="absolute bottom-3 left-3 right-3 sm:bottom-4 sm:left-4 sm:right-4 bg-white/95 backdrop-blur-sm border border-[#E6DFD3] p-3 rounded-lg shadow-sm flex items-center justify-between transition-all duration-300 group-hover:border-[#F26B21]/40">
                   <div>
@@ -80,189 +118,148 @@ export default function Home() {
         <section className="max-w-6xl mx-auto px-4 sm:px-6 md:px-8 py-10 sm:py-12" id="katalog-capster">
           <div className="mb-6 sm:mb-8">
             <h2 className="text-[24px] sm:text-[28px] md:text-[30px] leading-tight text-[#1B1B1B] font-bold mb-1.5">
-              Capster Siap Ditempatkan
+              {copy.featuredCapsters.sectionTitle}
             </h2>
             <p className="text-xs sm:text-sm text-[#5C5C5C]">
-              Pilih profil capster internal binaan BarberCraft sesuai spesialisasi dan kebutuhan barbershop Anda.
+              {copy.featuredCapsters.sectionSubtitle}
             </p>
           </div>
 
-          {/* 3-Column Card Grid (Profil Capster yang di-outsource) */}
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-            {/* Card 1 */}
-            <div className="bg-white border border-[#E6DFD3] rounded-[12px] p-5 shadow-sm flex flex-col justify-between hover:border-[#F26B21]/60 transition-all duration-300 hover:-translate-y-1.5 hover:shadow-md">
-              <div>
-                <div className="flex items-start justify-between gap-2">
-                  <div className="flex items-center gap-3">
-                    <div className="w-12 h-12 rounded-full bg-[#FFF1E6] border border-[#F26B21]/20 flex items-center justify-center text-[#F26B21] font-extrabold text-base shrink-0 transition-transform duration-300 hover:scale-105">
-                      AP
-                    </div>
-                    <div>
-                      <h3 className="text-base text-[#1B1B1B] font-bold">Arya Pratama</h3>
-                      <p className="text-xs text-[#5C5C5C] flex items-center gap-1 mt-0.5">
-                        <span className="material-symbols-outlined text-sm text-[#0F5C3A]">verified</span>
-                        Senior Barber • 5 Th Pengalaman
-                      </p>
-                    </div>
-                  </div>
-                  <span className="bg-[#E7EFEA] text-[#0F5C3A] text-[10px] uppercase font-bold px-2 py-0.5 rounded shrink-0">
-                    Standby
-                  </span>
-                </div>
-
-                <div className="my-4 pt-3 pb-3 border-y border-[#E6DFD3]/60 flex items-center justify-between">
-                  <div>
-                    <span className="text-xs text-[#5C5C5C] block">Rate Penempatan</span>
-                    <span className="text-base text-[#F26B21] font-extrabold">Mulai Rp 200rb<span className="text-xs font-normal text-[#5C5C5C]">/hari</span></span>
-                  </div>
-                  <div className="text-right">
-                    <span className="text-xs text-[#5C5C5C] block">Area Jangkauan</span>
-                    <span className="text-xs text-[#1B1B1B] font-bold">Jaksel &amp; Depok</span>
-                  </div>
-                </div>
-
-                <div className="space-y-1.5 mb-4">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="bg-[#FFF9F0] border border-[#E6DFD3] text-[#1B1B1B] text-xs font-semibold px-2.5 py-1 rounded-md transition-colors hover:border-[#F26B21]/40">
-                      Skin Fade
-                    </span>
-                    <span className="bg-[#FFF9F0] border border-[#E6DFD3] text-[#1B1B1B] text-xs font-semibold px-2.5 py-1 rounded-md transition-colors hover:border-[#F26B21]/40">
-                      French Crop
-                    </span>
-                    <span className="bg-[#FFF9F0] border border-[#E6DFD3] text-[#1B1B1B] text-xs font-semibold px-2.5 py-1 rounded-md transition-colors hover:border-[#F26B21]/40">
-                      Hot Towel
-                    </span>
-                  </div>
-                  <p className="text-[11px] text-[#7A7A7A] italic mt-2">
-                    Disiplin waktu, ramah pelanggan, membawa perlengkapan standar profesional.
-                  </p>
-                </div>
+          {featuredCapsters.length === 0 ? (
+            <div className="bg-white border border-[#E6DFD3] rounded-[12px] p-8 sm:p-10 text-center space-y-3">
+              <h3 className="text-base sm:text-lg font-bold text-[#1B1B1B]">
+                {copy.featuredCapsters.emptyHeading}
+              </h3>
+              <p className="text-xs sm:text-sm text-[#5C5C5C] max-w-lg mx-auto">
+                {copy.featuredCapsters.emptySubtitle}
+              </p>
+              <div className="pt-2">
+                <Link
+                  href="/login"
+                  className="inline-flex items-center justify-center bg-[#F26B21] hover:bg-[#D85812] text-white font-bold text-sm px-6 py-3 rounded-[10px] transition-colors"
+                >
+                  {copy.featuredCapsters.registerCapsterBtn}
+                </Link>
               </div>
-              <Link
-                href="/login"
-                className="bg-[#F26B21] hover:bg-[#D85812] active:scale-95 text-white py-3 rounded-[10px] w-full font-bold text-sm transition-all duration-200 flex items-center justify-center gap-2 cursor-pointer shadow-sm hover:shadow"
-              >
-                <span>Request Penempatan</span>
-                <span className="material-symbols-outlined text-base">send</span>
-              </Link>
             </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+              {featuredCapsters.map((capster) => {
+                const requestHref = isAuthorizedForCapsterDetail
+                  ? `/owner/capster/${capster.id}`
+                  : "/login";
 
-            {/* Card 2 */}
-            <div className="bg-white border border-[#E6DFD3] rounded-[12px] p-5 shadow-sm flex flex-col justify-between hover:border-[#F26B21]/60 transition-all duration-300 hover:-translate-y-1.5 hover:shadow-md">
-              <div>
-                <div className="flex items-start justify-between gap-2">
-                  <div className="flex items-center gap-3">
-                    <div className="w-12 h-12 rounded-full bg-[#FFF1E6] border border-[#F26B21]/20 flex items-center justify-center text-[#F26B21] font-extrabold text-base shrink-0 transition-transform duration-300 hover:scale-105">
-                      BS
-                    </div>
+                return (
+                  <div
+                    key={capster.id}
+                    className="bg-white border border-[#E6DFD3] rounded-[12px] p-5 flex flex-col justify-between hover:border-[#F26B21] transition-colors"
+                  >
                     <div>
-                      <h3 className="text-base text-[#1B1B1B] font-bold">Bagas Saputra</h3>
-                      <p className="text-xs text-[#5C5C5C] flex items-center gap-1 mt-0.5">
-                        <span className="material-symbols-outlined text-sm text-[#0F5C3A]">verified</span>
-                        Fade Specialist • 4 Th Pengalaman
-                      </p>
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex items-center gap-3 min-w-0">
+                          <div className="w-12 h-12 rounded-full bg-[#FFF9F0] border border-[#E6DFD3] flex items-center justify-center text-[#F26B21] font-extrabold text-sm shrink-0 overflow-hidden">
+                            {capster.avatarUrl ? (
+                              // eslint-disable-next-line @next/next/no-img-element
+                              <img
+                                src={capster.avatarUrl}
+                                alt={capster.name}
+                                className="w-full h-full object-cover"
+                              />
+                            ) : (
+                              <span>{getInitials(capster.name)}</span>
+                            )}
+                          </div>
+                          <div className="min-w-0">
+                            <h3 className="text-base text-[#1B1B1B] font-bold truncate">
+                              {capster.name}
+                            </h3>
+                            <p className="text-xs text-[#5C5C5C] flex flex-wrap items-center gap-1 mt-0.5">
+                              <span>
+                                {copy.tiers[capster.tier]} •{" "}
+                                {copy.featuredCapsters.experienceLabel(capster.experienceYears)}
+                              </span>
+                            </p>
+                          </div>
+                        </div>
+                        {renderStatusBadge(capster.todayStatus)}
+                      </div>
+
+                      <div className="my-4 pt-3 pb-3 border-y border-[#E6DFD3] flex items-center justify-between gap-2">
+                        <div>
+                          <span className="text-xs text-[#5C5C5C] block">
+                            {copy.featuredCapsters.rateLabel}
+                          </span>
+                          {capster.expectedRate && capster.expectedRate > 0 ? (
+                            <span className="text-base text-[#F26B21] font-extrabold">
+                              {formatRupiah(capster.expectedRate)}
+                              <span className="text-xs font-normal text-[#5C5C5C]">
+                                {copy.featuredCapsters.ratePerShiftSuffix}
+                              </span>
+                            </span>
+                          ) : (
+                            <span className="text-sm text-[#1B1B1B] font-bold">
+                              {copy.featuredCapsters.rateNegotiable}
+                            </span>
+                          )}
+                        </div>
+                        <div className="text-right">
+                          <span className="text-xs text-[#5C5C5C] block">
+                            {copy.featuredCapsters.cityLabel}
+                          </span>
+                          <span className="text-xs text-[#1B1B1B] font-bold">
+                            {capster.city || copy.featuredCapsters.cityFallback}
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="space-y-2 mb-4">
+                        {capster.skills.length > 0 && (
+                          <div className="flex flex-wrap items-center gap-2">
+                            {capster.skills.slice(0, 3).map((skill) => (
+                              <span
+                                key={skill}
+                                className="bg-[#FFF9F0] border border-[#E6DFD3] text-[#1B1B1B] text-xs font-semibold px-2.5 py-1 rounded-[6px]"
+                              >
+                                {skill}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+                        <div className="flex flex-wrap items-center gap-2 text-[11px] text-[#5C5C5C]">
+                          <span className="font-semibold text-[#1B1B1B]">
+                            {copy.reliability.scoreBadge(capster.reliabilityScore)}
+                          </span>
+                          {capster.averageRating !== null && (
+                            <span>
+                              • Rating {capster.averageRating.toFixed(1)} ({capster.totalReviews})
+                            </span>
+                          )}
+                          {capster.kycStatus === "VERIFIED" && (
+                            <span className="text-[#0F5C3A] font-bold">
+                              • {copy.kyc.verifiedBadge}
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-[11px] text-[#5C5C5C]">
+                          {copy.featuredCapsters.completedMeta(
+                            capster.completedShiftsCount,
+                            capster.uniqueShopsCount
+                          )}
+                        </p>
+                      </div>
                     </div>
-                  </div>
-                  <span className="bg-[#E7EFEA] text-[#0F5C3A] text-[10px] uppercase font-bold px-2 py-0.5 rounded shrink-0">
-                    Standby
-                  </span>
-                </div>
 
-                <div className="my-4 pt-3 pb-3 border-y border-[#E6DFD3]/60 flex items-center justify-between">
-                  <div>
-                    <span className="text-xs text-[#5C5C5C] block">Rate Penempatan</span>
-                    <span className="text-base text-[#F26B21] font-extrabold">Mulai Rp 220rb<span className="text-xs font-normal text-[#5C5C5C]">/hari</span></span>
+                    <Link
+                      href={requestHref}
+                      className="bg-[#F26B21] hover:bg-[#D85812] text-white py-3 rounded-[10px] w-full font-bold text-sm transition-colors flex items-center justify-center gap-2"
+                    >
+                      <span>{copy.featuredCapsters.requestBtn}</span>
+                    </Link>
                   </div>
-                  <div className="text-right">
-                    <span className="text-xs text-[#5C5C5C] block">Area Jangkauan</span>
-                    <span className="text-xs text-[#1B1B1B] font-bold">Jakpus &amp; Jaksel</span>
-                  </div>
-                </div>
-
-                <div className="space-y-1.5 mb-4">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="bg-[#FFF9F0] border border-[#E6DFD3] text-[#1B1B1B] text-xs font-semibold px-2.5 py-1 rounded-md transition-colors hover:border-[#F26B21]/40">
-                      Taper Fade
-                    </span>
-                    <span className="bg-[#FFF9F0] border border-[#E6DFD3] text-[#1B1B1B] text-xs font-semibold px-2.5 py-1 rounded-md transition-colors hover:border-[#F26B21]/40">
-                      Pompadour
-                    </span>
-                    <span className="bg-[#FFF9F0] border border-[#E6DFD3] text-[#1B1B1B] text-xs font-semibold px-2.5 py-1 rounded-md transition-colors hover:border-[#F26B21]/40">
-                      Coloring
-                    </span>
-                  </div>
-                  <p className="text-[11px] text-[#7A7A7A] italic mt-2">
-                    Spesialis potongan modern &amp; teknik gradasi tajam, menguasai komunikasi kasir.
-                  </p>
-                </div>
-              </div>
-              <Link
-                href="/login"
-                className="bg-[#F26B21] hover:bg-[#D85812] active:scale-95 text-white py-3 rounded-[10px] w-full font-bold text-sm transition-all duration-200 flex items-center justify-center gap-2 cursor-pointer shadow-sm hover:shadow"
-              >
-                <span>Request Penempatan</span>
-                <span className="material-symbols-outlined text-base">send</span>
-              </Link>
+                );
+              })}
             </div>
-
-            {/* Card 3 */}
-            <div className="bg-white border border-[#E6DFD3] rounded-[12px] p-5 shadow-sm flex flex-col justify-between hover:border-[#F26B21]/60 transition-all duration-300 hover:-translate-y-1.5 hover:shadow-md md:col-span-2 lg:col-span-1">
-              <div>
-                <div className="flex items-start justify-between gap-2">
-                  <div className="flex items-center gap-3">
-                    <div className="w-12 h-12 rounded-full bg-[#FFF1E6] border border-[#F26B21]/20 flex items-center justify-center text-[#F26B21] font-extrabold text-base shrink-0 transition-transform duration-300 hover:scale-105">
-                      FR
-                    </div>
-                    <div>
-                      <h3 className="text-base text-[#1B1B1B] font-bold">Fajar Ramadhan</h3>
-                      <p className="text-xs text-[#5C5C5C] flex items-center gap-1 mt-0.5">
-                        <span className="material-symbols-outlined text-sm text-[#0F5C3A]">verified</span>
-                        All-Round Barber • 6 Th Pengalaman
-                      </p>
-                    </div>
-                  </div>
-                  <span className="bg-[#FFF1E6] text-[#F26B21] text-[10px] uppercase font-bold px-2 py-0.5 rounded shrink-0">
-                    Shift Siang
-                  </span>
-                </div>
-
-                <div className="my-4 pt-3 pb-3 border-y border-[#E6DFD3]/60 flex items-center justify-between">
-                  <div>
-                    <span className="text-xs text-[#5C5C5C] block">Rate Penempatan</span>
-                    <span className="text-base text-[#F26B21] font-extrabold">Mulai Rp 250rb<span className="text-xs font-normal text-[#5C5C5C]">/hari</span></span>
-                  </div>
-                  <div className="text-right">
-                    <span className="text-xs text-[#5C5C5C] block">Area Jangkauan</span>
-                    <span className="text-xs text-[#1B1B1B] font-bold">Tangsel &amp; Jakbar</span>
-                  </div>
-                </div>
-
-                <div className="space-y-1.5 mb-4">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="bg-[#FFF9F0] border border-[#E6DFD3] text-[#1B1B1B] text-xs font-semibold px-2.5 py-1 rounded-md transition-colors hover:border-[#F26B21]/40">
-                      Classic Cuts
-                    </span>
-                    <span className="bg-[#FFF9F0] border border-[#E6DFD3] text-[#1B1B1B] text-xs font-semibold px-2.5 py-1 rounded-md transition-colors hover:border-[#F26B21]/40">
-                      Beard Sculpting
-                    </span>
-                    <span className="bg-[#FFF9F0] border border-[#E6DFD3] text-[#1B1B1B] text-xs font-semibold px-2.5 py-1 rounded-md transition-colors hover:border-[#F26B21]/40">
-                      Head Massage
-                    </span>
-                  </div>
-                  <p className="text-[11px] text-[#7A7A7A] italic mt-2">
-                    Terbiasa melayani barbershop premium dengan hospitality bintang lima.
-                  </p>
-                </div>
-              </div>
-              <Link
-                href="/login"
-                className="bg-[#F26B21] hover:bg-[#D85812] active:scale-95 text-white py-3 rounded-[10px] w-full font-bold text-sm transition-all duration-200 flex items-center justify-center gap-2 cursor-pointer shadow-sm hover:shadow"
-              >
-                <span>Request Penempatan</span>
-                <span className="material-symbols-outlined text-base">send</span>
-              </Link>
-            </div>
-          </div>
+          )}
         </section>
 
         {/* TIGA SKEMA OUTSOURCING */}

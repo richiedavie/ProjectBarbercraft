@@ -180,21 +180,13 @@ export default function LoginPage() {
         </footer>
       </div>
 
-      {/* Right Column: Full-Height Barber Photo & Micro Floating Card */}
+      {/* Right Column: Full-Height Barber Photo */}
       <div className="relative w-full lg:w-1/2 h-[340px] sm:h-[420px] lg:h-screen overflow-hidden bg-[#F0E4D3] shrink-0 group">
         <img
           alt="BarberCraft Artisanal Barbershop"
           className="w-full h-full object-cover object-center absolute inset-0 select-none pointer-events-none transition-transform duration-700 ease-out group-hover:scale-105"
-          src="https://lh3.googleusercontent.com/aida-public/AB6AXuDt2rdMnq6rbPdYp7fAdaXn9PRfCmVd1Y311pEvR5qtB3BqIuJabWjDI_yCv6OCVOiJHP6Wmx95BhTY6dnF7LZ3K2aw2_Y1OwA4OzXNLgt92H51TKa0E7STFbZIWG5nQEsiWeTAk1Phda51Bu831JROSNmXb21VBG9OfG1jfmq1xpQAm2Lm_w84gWb-Iiq-qza8eQHaikk2TUUlEFfWFeKP7waqE-g2qwUGhQ3mDiix"
+          src="https://images.unsplash.com/photo-1786132140054-f2b88e8e12fc?auto=format&fit=crop&w=1200&q=85"
         />
-        {/* Floating Anchor Card in Bottom-Left Corner */}
-        <div className="absolute bottom-6 left-6 right-6 sm:bottom-8 sm:left-8 sm:right-auto max-w-sm z-10 animate-fade-in delay-200">
-          <div className="bg-white/95 backdrop-blur-xs border border-[#E6DFD3] rounded-[12px] p-4 sm:p-5 shadow-[0_1px_3px_rgba(0,0,0,0.08)] transition-transform duration-300 hover:scale-[1.02]">
-            <p className="font-bold text-[#1B1B1B] text-sm sm:text-base leading-snug">
-              Shift berikutnya mulai di sini.
-            </p>
-          </div>
-        </div>
       </div>
     </div>
   );
