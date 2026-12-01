@@ -852,5 +852,14 @@ export const copy = {
     proofLinkLabel: "Lihat Bukti Transfer",
     zeroFeeLabel: "Potongan Platform (0%)",
   },
+  security: {
+    sectionTitle: "Keamanan Akun & Perangkat",
+    sectionHint:
+      "Jika Anda pernah masuk dari perangkat lain atau merasa akun digunakan tanpa izin, cabut seluruh sesi aktif di semua perangkat.",
+    revokeAllBtn: "Keluar dari Semua Perangkat",
+    revokingBtn: "Mencabut Semua Sesi...",
+    confirmRevokeAll:
+      "Semua perangkat yang terhubung dengan akun ini (termasuk perangkat ini) akan langsung keluar. Lanjutkan?",
+  },
 } as const;
 

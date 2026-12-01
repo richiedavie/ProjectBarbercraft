@@ -32,6 +32,11 @@ export const auth = betterAuth({
     minPasswordLength: 8,
     maxPasswordLength: 128,
   },
+  session: {
+    expiresIn: 60 * 60 * 24 * 7, // 7 hari
+    updateAge: 60 * 60 * 24, // Perpanjang otomatis tiap 24 jam saat aktif
+    freshAge: 60 * 15, // 15 menit untuk aksi sensitif
+  },
   rateLimit: {
     window: 60, // 60 detik
     max: 10,    // Maksimal 10 percobaan per IP/window

@@ -1,6 +1,7 @@
 import { getAdminDashboardStats } from "@/lib/queries/admin";
 import Link from "next/link";
 import { AlertCircle, MessageSquare, Users, ShieldAlert, ShieldCheck } from "lucide-react";
+import { RevokeAllSessionsCard } from "@/components/shared/RevokeAllSessionsCard";
 
 export default async function AdminDashboardPage() {
   const stats = await getAdminDashboardStats();
@@ -81,6 +82,8 @@ export default async function AdminDashboardPage() {
           </Link>
         ))}
       </div>
+
+      <RevokeAllSessionsCard />
     </div>
   );
 }

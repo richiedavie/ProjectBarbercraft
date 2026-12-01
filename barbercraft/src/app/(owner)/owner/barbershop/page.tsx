@@ -3,6 +3,7 @@ import { BarberProfileForm } from "@/components/forms/BarberProfileForm";
 import { MediaUploader } from "@/components/shared/MediaUploader";
 import { PushNotificationToggle } from "@/components/shared/PushNotificationToggle";
 import { ReceivedReviewsSection } from "@/components/shared/ReceivedReviewsSection";
+import { RevokeAllSessionsCard } from "@/components/shared/RevokeAllSessionsCard";
 import { getReceivedReviewsWithReportStatus } from "@/lib/queries/reviews";
 import { listUserActiveMedia } from "@/server/services/media";
 import { copy } from "@/lib/copy";
@@ -71,6 +72,8 @@ export default async function OwnerBarbershopPage() {
         title={copy.reviewsAboutMe.ownerTitle}
         reviews={receivedReviews}
       />
+
+      {user && <RevokeAllSessionsCard />}
     </div>
   );
 }

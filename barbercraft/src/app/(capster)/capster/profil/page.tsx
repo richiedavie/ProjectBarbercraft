@@ -8,6 +8,7 @@ import { CapsterTierBadge, KycVerifiedBadge } from "@/components/shared/CapsterB
 import { MediaUploader } from "@/components/shared/MediaUploader";
 import { PushNotificationToggle } from "@/components/shared/PushNotificationToggle";
 import { ReceivedReviewsSection } from "@/components/shared/ReceivedReviewsSection";
+import { RevokeAllSessionsCard } from "@/components/shared/RevokeAllSessionsCard";
 import { NEW_PARTNER_MIN_HISTORY } from "@/lib/matchmaking";
 import { maskPayoutPhone } from "@/server/crypto";
 import { getCapsterProfileSummary } from "@/lib/queries/capster";
@@ -158,6 +159,8 @@ export default async function CapsterProfilePage() {
         title={copy.reviewsAboutMe.capsterTitle}
         reviews={receivedReviews}
       />
+
+      {user && <RevokeAllSessionsCard />}
     </div>
   );
 }

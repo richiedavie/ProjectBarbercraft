@@ -21,3 +21,15 @@ export async function revokeSessionsIfSuspended(
   return { suspended: true };
 }
 
+/**
+ * Menghapus seluruh sesi aktif pengguna di semua perangkat.
+ */
+export async function revokeAllUserSessions(
+  userId: string
+): Promise<{ revokedCount: number }> {
+  const result = await prisma.session.deleteMany({
+    where: { userId },
+  });
+  return { revokedCount: result.count };
+}
+

@@ -3,8 +3,12 @@
 import { headers } from "next/headers";
 import { auth } from "@/lib/auth/better-auth";
 import { runAction } from "@/server/action-helper";
+import { requireUser } from "@/server/auth";
 import { DomainError } from "@/server/errors";
-import { revokeSessionsIfSuspended } from "@/server/services/account-status";
+import {
+  revokeAllUserSessions,
+  revokeSessionsIfSuspended,
+} from "@/server/services/account-status";
 import {
   removePushSubscription,
   removeAllUserPushSubscriptions,
@@ -97,4 +101,34 @@ export async function logoutAction(
 
   const { redirect } = await import("next/navigation");
   redirect(redirectTo || "/login");
+}
+
+/**
+ * Server Action untuk mencabut seluruh sesi aktif pengguna pada semua perangkat ("Keluar dari Semua Perangkat").
+ */
+export async function revokeAllSessionsAction(): Promise<
+  ActionResult<{ revokedCount: number }>
+> {
+  return runAction(async () => {
+    const user = await requireUser();
+
+    const { revokedCount } = await revokeAllUserSessions(user.id);
+    await removeAllUserPushSubscriptions(user.id).catch(() => {});
+
+    try {
+      const h = await headers();
+      await auth.api.signOut({ headers: h }).catch(() => {});
+    } catch {
+      // Abaikan jika dipanggil di luar request HTTP (mis. saat test unit)
+    }
+
+    try {
+      const { revalidatePath } = await import("next/cache");
+      revalidatePath("/", "layout");
+    } catch {
+      // Abaikan saat dipanggil di luar Next.js request context
+    }
+
+    return { revokedCount };
+  });
 }
