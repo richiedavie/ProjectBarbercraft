@@ -7,7 +7,6 @@ import { DeleteShiftButton } from "@/components/owner/DeleteShiftButton";
 import { OwnerShiftCheckInBox } from "@/components/owner/OwnerShiftCheckInBox";
 import { FavoriteCapsterButton } from "@/components/owner/FavoriteCapsterButton";
 import { RebookCapsterModal } from "@/components/owner/RebookCapsterModal";
-import { GiveTipModal } from "@/components/owner/GiveTipModal";
 import { CapsterTierBadge, KycVerifiedBadge } from "@/components/shared/CapsterBadges";
 import { BookingChatDrawer } from "@/components/shared/BookingChatDrawer";
 import { copy } from "@/lib/copy";
@@ -266,20 +265,6 @@ export function ShiftCard({
                       )}
                     </div>
                       <div className="flex items-center gap-2 flex-wrap">
-                        {b.tip ? (
-                          <span className="px-2 py-0.5 rounded-[6px] border border-[#0F5C3A] bg-white text-[#0F5C3A] text-[10px] font-bold">
-                            {b.tip.status === "PAID" || b.tip.status === "DISBURSED"
-                              ? copy.tips.tipSentBadge(formatRupiah(b.tip.amount))
-                              : copy.tips.tipPendingBadge(formatRupiah(b.tip.amount))}
-                          </span>
-                        ) : (
-                          <GiveTipModal
-                            bookingId={b.id}
-                            capsterName={b.capster?.user?.name || "Capster"}
-                            shiftTitle={shift.title}
-                            compact
-                          />
-                        )}
                         <Link
                           href={`/invoice/${b.id}`}
                           className="px-2.5 py-1 rounded-[8px] border border-[#E6DFD3] bg-white text-[#1B1B1B] text-[11px] font-bold hover:border-[#1B1B1B]"

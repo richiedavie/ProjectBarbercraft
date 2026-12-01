@@ -1,7 +1,6 @@
 import type { Role } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { DomainError } from "@/server/errors";
-import { calculatePlatformFee } from "@/server/payments";
 import {
   generatePersistentInvoiceNumber,
   generatePersistentReceiptNumber,
@@ -111,9 +110,7 @@ export async function getAuthorizedInvoiceData(
     booking.agreedPayAmount ??
     booking.shift.payAmount;
 
-  const platformFee = booking.paymentOrder
-    ? booking.paymentOrder.platformFee
-    : calculatePlatformFee(agreedPayAmount);
+  const platformFee = booking.paymentOrder ? booking.paymentOrder.platformFee : 0;
 
   const tipAmount =
     booking.tip &&

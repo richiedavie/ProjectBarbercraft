@@ -2,7 +2,6 @@ import { getCurrentUser } from "@/lib/auth";
 import { CapsterProfileForm } from "@/components/forms/CapsterProfileForm";
 import { VisibilityToggleCard } from "@/components/capster/VisibilityToggleCard";
 import { AvailabilityScheduleCard } from "@/components/capster/AvailabilityScheduleCard";
-import { PayoutAccountCard } from "@/components/capster/PayoutAccountCard";
 import { KycVerificationCard } from "@/components/capster/KycVerificationCard";
 import { CapsterTierBadge, KycVerifiedBadge } from "@/components/shared/CapsterBadges";
 import { MediaUploader } from "@/components/shared/MediaUploader";
@@ -10,7 +9,6 @@ import { PushNotificationToggle } from "@/components/shared/PushNotificationTogg
 import { ReceivedReviewsSection } from "@/components/shared/ReceivedReviewsSection";
 import { RevokeAllSessionsCard } from "@/components/shared/RevokeAllSessionsCard";
 import { NEW_PARTNER_MIN_HISTORY } from "@/lib/matchmaking";
-import { maskPayoutPhone } from "@/server/crypto";
 import { getCapsterProfileSummary } from "@/lib/queries/capster";
 import { getReceivedReviewsWithReportStatus } from "@/lib/queries/reviews";
 import { listUserActiveMedia } from "@/server/services/media";
@@ -101,15 +99,6 @@ export default async function CapsterProfilePage() {
             tier={user.capsterProfile.tier}
           />
           <PushNotificationToggle />
-          <PayoutAccountCard
-            initialChannel={user.capsterProfile.payoutChannel ?? null}
-            initialAccountName={user.capsterProfile.payoutAccountName ?? null}
-            initialMaskedPhone={
-              user.capsterProfile.payoutPhoneLast4
-                ? maskPayoutPhone("", user.capsterProfile.payoutPhoneLast4)
-                : null
-            }
-          />
           <AvailabilityScheduleCard
             initialAvailableDays={user.capsterProfile.availableDays ?? [0, 1, 2, 3, 4, 5, 6]}
             initialBlackoutDates={user.capsterProfile.blackoutDates ?? []}

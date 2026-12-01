@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Star, Check, MessageSquare, Clock, Calendar, X, AlertCircle, Ban, Wallet } from "lucide-react";
+import { Star, Check, MessageSquare, Clock, Calendar, X, AlertCircle, Ban } from "lucide-react";
 import { SkillChip } from "@/components/shared/Chips";
 import { formatDateId, formatRupiah, formatTimeRange, formatWhatsAppLink, getInitials } from "@/lib/format";
 import { copy } from "@/lib/copy";
@@ -40,8 +40,6 @@ export function ApplicantCard({ applicant }: ApplicantCardProps) {
       const res = await acceptApplicantAction(applicant.id);
       if (!res.ok) {
         setError(res.error || "Gagal menerima pelamar.");
-      } else if (res.data?.status === "AWAITING_PAYMENT") {
-        router.push(`/owner/pembayaran/${res.data.bookingId}`);
       }
     });
   };
@@ -90,8 +88,6 @@ export function ApplicantCard({ applicant }: ApplicantCardProps) {
       });
       if (!res.ok) {
         setError(res.error || "Gagal memproses negosiasi tarif.");
-      } else if (res.data?.status === "AWAITING_PAYMENT") {
-        router.push(`/owner/pembayaran/${res.data.bookingId}`);
       }
     });
   };
@@ -294,22 +290,6 @@ export function ApplicantCard({ applicant }: ApplicantCardProps) {
                 </button>
               )}
             </>
-          )}
-
-          {status === "AWAITING_PAYMENT" && (
-            <div className="flex items-center gap-2.5 w-full sm:w-auto justify-end flex-wrap">
-              <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[8px] bg-[#FFF9F0] text-[#F26B21] text-xs font-bold border border-[#F26B21]">
-                <Clock className="w-3.5 h-3.5" />
-                <span>{copy.escrow.awaitingPaymentOwnerBadge}</span>
-              </div>
-              <Link
-                href={`/owner/pembayaran/${applicant.id}`}
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-[8px] bg-[#F26B21] hover:bg-[#D85812] text-white text-xs font-bold"
-              >
-                <Wallet className="w-3.5 h-3.5" />
-                <span>{copy.escrow.payNowBtn}</span>
-              </Link>
-            </div>
           )}
 
           {status === "ACCEPTED" && (

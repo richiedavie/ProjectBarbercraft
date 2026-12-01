@@ -10,16 +10,9 @@ import { isUrgentShift } from "@/lib/urgent";
 import { getCapsterFeedShifts } from "@/lib/queries/capster";
 import { createShift } from "@/server/services/shifts";
 import { broadcastUrgentShiftStandalone } from "@/server/services/urgent";
-import {
-  acceptApplicant,
-  applyShift,
-  cancelBookingByCapster,
-} from "@/server/services/bookings";
-import { createOrSelectPaymentOrder, handlePaymentWebhook } from "@/server/services/payments";
-import { getSandboxWebhookToken } from "@/server/payments";
 import { getWibDateString } from "@/lib/format";
 
-describe("Phase 25 Automated Tests: SOS Urgent Shift & Escrow Rollover", () => {
+describe("Phase 25 Automated Tests: SOS Urgent Shift", () => {
   beforeEach(async () => {
     await clearTestDatabase();
   });
@@ -182,111 +175,6 @@ describe("Phase 25 Automated Tests: SOS Urgent Shift & Escrow Rollover", () => {
       },
     });
     expect(bandungNotifs).toHaveLength(1);
-  });
-
-  it("3. Escrow Rollover: pembatalan Capster A menyimpan kredit escrow di Shift, lalu penerimaan Capster B langsung ACCEPTED tanpa bayar ulang", async () => {
-    const owner = await createTestOwner();
-    const capA = await createTestCapster({ name: "Capster A" });
-    const capB = await createTestCapster({ name: "Capster B" });
-    const shift = await createTestShift({
-      shopId: owner.profile.id,
-      capsterCount: 1,
-      payAmount: 250000,
-    });
-
-    // 1. Capster A melamar & diterima dengan Escrow aktif -> AWAITING_PAYMENT
-    const bookingA = await applyShift({
-      shiftId: shift.id,
-      capsterProfileId: capA.profile.id,
-    });
-    const acceptResA = await acceptApplicant({
-      bookingId: bookingA.id,
-      shopId: owner.profile.id,
-      requireEscrow: true,
-    });
-    expect(acceptResA.status).toBe("AWAITING_PAYMENT");
-
-    // 2. Owner membuat PaymentOrder QRIS & membayar lunas via webhook
-    const order = await createOrSelectPaymentOrder({
-      bookingId: bookingA.id,
-      ownerUserId: owner.user.id,
-      channel: "QRIS",
-    });
-
-    const webhookPayload = JSON.stringify({
-      eventId: "evt_rollover_1",
-      eventType: "payment.succeeded",
-      externalId: order.externalId,
-      amount: order.totalAmount,
-      status: "PAID",
-    });
-    await handlePaymentWebhook({
-      rawBody: webhookPayload,
-      headers: { "x-callback-token": getSandboxWebhookToken() },
-    });
-
-    const paidBookingA = await testPrisma.booking.findUniqueOrThrow({
-      where: { id: bookingA.id },
-    });
-    expect(paidBookingA.status).toBe("ACCEPTED");
-
-    // 3. Capster A membatalkan booking -> Shift kembali OPEN dengan heldPaymentOrderId & escrowCreditAmount
-    await cancelBookingByCapster({
-      bookingId: bookingA.id,
-      capsterProfileId: capA.profile.id,
-      reason: "Mendadak sakit demam tinggi",
-    });
-
-    const reopenedShift = await testPrisma.shift.findUniqueOrThrow({
-      where: { id: shift.id },
-    });
-    expect(reopenedShift.status).toBe("OPEN");
-    expect(reopenedShift.heldPaymentOrderId).toBe(order.id);
-    expect(reopenedShift.escrowCreditAmount).toBe(250000);
-
-    // 4. Capster B melamar & Owner menerima dengan requireEscrow: true -> langsung ACCEPTED!
-    const bookingB = await applyShift({
-      shiftId: shift.id,
-      capsterProfileId: capB.profile.id,
-    });
-    const acceptResB = await acceptApplicant({
-      bookingId: bookingB.id,
-      shopId: owner.profile.id,
-      requireEscrow: true,
-    });
-    expect(acceptResB.status).toBe("ACCEPTED");
-
-    const updatedBookingB = await testPrisma.booking.findUniqueOrThrow({
-      where: { id: bookingB.id },
-    });
-    expect(updatedBookingB.status).toBe("ACCEPTED");
-
-    // PaymentOrder & Transaction berpindah ke Capster B dan kredit shift dikosongkan
-    const movedOrder = await testPrisma.paymentOrder.findUniqueOrThrow({
-      where: { id: order.id },
-    });
-    expect(movedOrder.bookingId).toBe(bookingB.id);
-
-    const movedTx = await testPrisma.transaction.findUniqueOrThrow({
-      where: { bookingId: bookingB.id },
-    });
-    expect(movedTx.userId).toBe(capB.user.id);
-    expect(movedTx.status).toBe("ESCROWED");
-
-    const finalShift = await testPrisma.shift.findUniqueOrThrow({
-      where: { id: shift.id },
-    });
-    expect(finalShift.status).toBe("BOOKED");
-    expect(finalShift.heldPaymentOrderId).toBeNull();
-    expect(finalShift.escrowCreditAmount).toBe(0);
-
-    const allOrders = await testPrisma.paymentOrder.findMany();
-    expect(allOrders).toHaveLength(1);
-
-    const rolloverNotif = await testPrisma.notification.findFirst({
-      where: { userId: owner.user.id, type: "ESCROW_ROLLOVER_APPLIED" },
-    });
-    expect(rolloverNotif).not.toBeNull();
   });
 });
 

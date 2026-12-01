@@ -19,11 +19,6 @@ import type { WalletMetrics, WalletTransactionItem } from "@/lib/queries/capster
 interface CapsterWalletViewProps {
   metrics: WalletMetrics;
   transactions: WalletTransactionItem[];
-  payoutSummary?: {
-    channel: "DANA" | "GOPAY";
-    accountName: string;
-    maskedPhone: string;
-  } | null;
 }
 
 export function CapsterWalletView({

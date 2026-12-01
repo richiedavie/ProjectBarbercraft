@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
 import crypto from "crypto";
-import { processEligiblePayouts } from "@/server/services/payments";
 import { autoConfirmOverduePayouts } from "@/server/services/wallet";
 
 export const dynamic = "force-dynamic";
@@ -39,19 +38,14 @@ async function handleCron(request: Request) {
   }
 
   try {
-    const [escrowResult, autoConfirmResult] = await Promise.all([
-      processEligiblePayouts({ limit: 100 }),
-      autoConfirmOverduePayouts({ limit: 100 }),
-    ]);
+    const autoConfirmResult = await autoConfirmOverduePayouts({ limit: 100 });
     return NextResponse.json({
       ok: true,
-      message: "Proses pencairan & auto-konfirmasi payroll selesai.",
-      ...escrowResult,
+      message: "Proses auto-konfirmasi payroll selesai.",
       ...autoConfirmResult,
     });
   } catch (error) {
-    console.error("Gagal menjalankan cron processEligiblePayouts:", error);
+    console.error("Gagal menjalankan cron autoConfirmOverduePayouts:", error);
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }
-

@@ -26,7 +26,6 @@ import {
 } from "@/server/services/wallet";
 import { applyShift } from "@/server/services/bookings";
 import { inviteCapsterToShift, respondToShiftOffer } from "@/server/services/offers";
-import { calculatePlatformFee } from "@/server/payments";
 import { DomainError } from "@/server/errors";
 
 const testStorageDir = path.join(os.tmpdir(), `barbercraft-phase30-${process.pid}`);
@@ -48,7 +47,6 @@ async function makeValidJpeg(): Promise<Buffer> {
 
 describe("Phase 30 Automated Tests: Raapid Barbershop Single-Company & Direct Payroll 2-Way Confirmation", () => {
   const prevAllowCounterOffer = process.env.ALLOW_COUNTER_OFFER;
-  const prevPlatformFeePercent = process.env.PLATFORM_FEE_PERCENT;
 
   beforeEach(async () => {
     await clearTestDatabase();
@@ -61,11 +59,6 @@ describe("Phase 30 Automated Tests: Raapid Barbershop Single-Company & Direct Pa
       delete process.env.ALLOW_COUNTER_OFFER;
     } else {
       process.env.ALLOW_COUNTER_OFFER = prevAllowCounterOffer;
-    }
-    if (prevPlatformFeePercent === undefined) {
-      delete process.env.PLATFORM_FEE_PERCENT;
-    } else {
-      process.env.PLATFORM_FEE_PERCENT = prevPlatformFeePercent;
     }
   });
 
@@ -380,11 +373,8 @@ describe("Phase 30 Automated Tests: Raapid Barbershop Single-Company & Direct Pa
     expect(t2After.status).toBe("AWAITING_CONFIRMATION");
   });
 
-  it("5. ALLOW_COUNTER_OFFER='false' menolak pengajuan negosiasi tarif & PLATFORM_FEE_PERCENT='0' menghasilkan fee 0", async () => {
+  it("5. ALLOW_COUNTER_OFFER='false' menolak pengajuan negosiasi tarif", async () => {
     process.env.ALLOW_COUNTER_OFFER = "false";
-    process.env.PLATFORM_FEE_PERCENT = "0";
-
-    expect(calculatePlatformFee(250000)).toBe(0);
 
     const owner = await createTestOwner();
     const cap1 = await createTestCapster({ name: "Capster Fixed 1" });

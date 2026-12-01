@@ -1,6 +1,5 @@
 import { z } from "zod";
 import { DomainError } from "@/server/errors";
-import { paymentChannelSchema } from "./payment";
 
 export const counterOfferSchema = z.object({
   proposedPayAmount: z
@@ -18,8 +17,6 @@ export const counterOfferSchema = z.object({
 export function validateCounterOfferAgainstShift(params: {
   proposedPayAmount: number;
   basePayAmount: number;
-  heldPaymentOrderId?: string | null;
-  escrowCreditAmount?: number;
 }) {
   const parsed = counterOfferSchema.safeParse({
     proposedPayAmount: params.proposedPayAmount,
@@ -40,32 +37,9 @@ export function validateCounterOfferAgainstShift(params: {
       `Nominal negosiasi harus berada antara 50% hingga 200% dari tarif standar shift.`
     );
   }
-
-  if (
-    params.heldPaymentOrderId &&
-    typeof params.escrowCreditAmount === "number" &&
-    params.escrowCreditAmount > 0 &&
-    params.proposedPayAmount > params.escrowCreditAmount
-  ) {
-    throw new DomainError(
-      "VALIDATION_ERROR",
-      "Nominal negosiasi tidak boleh melebihi dana escrow pengganti yang tersedia pada shift ini."
-    );
-  }
 }
 
 export const decideCounterOfferSchema = z.object({
   bookingId: z.string().min(1, "ID booking wajib diisi."),
   decision: z.enum(["ACCEPT", "REJECT"]),
-});
-
-export const createBookingTipSchema = z.object({
-  bookingId: z.string().min(1, "ID booking wajib diisi."),
-  amount: z
-    .number()
-    .int("Nominal tip harus berupa bilangan bulat.")
-    .min(5000, "Nominal tip minimal Rp 5.000.")
-    .max(1000000, "Nominal tip maksimal Rp 1.000.000.")
-    .refine((v) => v % 1000 === 0, "Nominal tip harus kelipatan Rp 1.000."),
-  channel: paymentChannelSchema.optional().nullable(),
 });

@@ -262,7 +262,7 @@ export function renderNotificationContent(
           data.shiftTitle ?? "",
           data.actorName ?? "Capster"
         ),
-        link: data.bookingId ? `/owner/pembayaran/${data.bookingId}` : "/owner/pelamar",
+        link: "/owner/pembayaran",
       };
     case "PAYMENT_CONFIRMED":
       return {

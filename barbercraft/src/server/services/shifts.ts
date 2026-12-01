@@ -18,7 +18,6 @@ import {
 } from "./notifications";
 import { recordEarning } from "./wallet";
 import { recalculateCapsterReliability } from "./reliability";
-import { expireOverduePaymentOrders } from "./payments";
 import { notifyFavoriteCapstersForNewShifts } from "./favorites";
 import { broadcastUrgentShift } from "./urgent";
 import { isUrgentShift } from "@/lib/urgent";
@@ -634,10 +633,7 @@ export async function deleteShift(
 export async function expireUnfilledShifts() {
   const now = new Date();
 
-  // 0a. Batalkan booking AWAITING_PAYMENT yang melewati batas bayar 2 jam & buka kembali kuota shift
-  const expiredPayments = await expireOverduePaymentOrders(now);
-
-  // 0b. Batalkan tawaran INVITED pada shift yang startAt sudah lewat
+  // Batalkan tawaran INVITED pada shift yang startAt sudah lewat
   await prisma.booking.updateMany({
     where: {
       status: "INVITED",
@@ -770,8 +766,6 @@ export async function expireUnfilledShifts() {
   return {
     expiredCount: expiredShiftIds.length,
     expiredShiftIds,
-    expiredPaymentCount: expiredPayments.expiredPaymentCount,
-    expiredBookingIds: expiredPayments.expiredBookingIds,
   };
 }
 

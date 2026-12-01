@@ -93,14 +93,12 @@ describe("Phase 31 Automated Tests: Production Hardening & Coolify Deployment Re
     expect(remainingUser2).toBe(1);
   });
 
-  it("3. Validasi env produksi mengizinkan ESCROW_ENABLED='false' tanpa key Xendit, namun mewajibkan variabel inti dan mewajibkan XENDIT_* saat ESCROW_ENABLED='true'", () => {
+  it("3. Validasi env produksi mewajibkan variabel inti (DATABASE_URL, BETTER_AUTH_SECRET, BETTER_AUTH_URL, CRON_SECRET) tanpa membutuhkan key Xendit", () => {
     const validBaseEnv = {
       DATABASE_URL: "postgresql://postgres:pass@db:5432/prod?schema=public",
       BETTER_AUTH_SECRET: "super-secret-production-token-32chars",
       BETTER_AUTH_URL: "https://barber.raapid.co.id",
       CRON_SECRET: "cron-secret-token-24chars",
-      PAYOUT_ENCRYPTION_KEY: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
-      ESCROW_ENABLED: "false",
     };
 
     expect(validateProductionEnv(validBaseEnv)).toEqual({ valid: true });
@@ -115,26 +113,11 @@ describe("Phase 31 Automated Tests: Production Hardening & Coolify Deployment Re
     ).toThrow(/BETTER_AUTH_SECRET/);
 
     expect(() =>
+      validateProductionEnv({ ...validBaseEnv, BETTER_AUTH_URL: "" })
+    ).toThrow(/BETTER_AUTH_URL/);
+
+    expect(() =>
       validateProductionEnv({ ...validBaseEnv, CRON_SECRET: "   " })
     ).toThrow(/CRON_SECRET/);
-
-    expect(() =>
-      validateProductionEnv({ ...validBaseEnv, PAYOUT_ENCRYPTION_KEY: "" })
-    ).toThrow(/PAYOUT_ENCRYPTION_KEY/);
-
-    // ESCROW_ENABLED="true" tanpa XENDIT_* -> harus throw Error
-    expect(() =>
-      validateProductionEnv({ ...validBaseEnv, ESCROW_ENABLED: "true" })
-    ).toThrow(/XENDIT_SECRET_KEY/);
-
-    // ESCROW_ENABLED="true" dengan XENDIT_* lengkap -> valid
-    expect(
-      validateProductionEnv({
-        ...validBaseEnv,
-        ESCROW_ENABLED: "true",
-        XENDIT_SECRET_KEY: "xnd_live_xxx",
-        XENDIT_WEBHOOK_TOKEN: "webhook_token_xxx",
-      })
-    ).toEqual({ valid: true });
   });
 });

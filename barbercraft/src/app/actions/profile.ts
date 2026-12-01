@@ -9,8 +9,6 @@ import {
   toggleCapsterProfileVisibility,
   updateCapsterAvailability,
 } from "@/server/services/profiles";
-import { updateCapsterPayoutAccount } from "@/server/services/payments";
-import type { CapsterPayoutAccountInput } from "@/lib/validations/payment";
 import {
   barberProfileSchema,
   capsterProfileSchema,
@@ -104,34 +102,6 @@ export async function updateCapsterAvailabilityAction(
     return {
       availableDays: updated.availableDays,
       blackoutDates: updated.blackoutDates,
-    };
-  });
-}
-
-// 5. Update Akun Pencairan DANA / GoPay Capster (Phase 22)
-export async function updateCapsterPayoutAccountAction(
-  input: CapsterPayoutAccountInput
-): Promise<
-  ActionResult<{
-    payoutChannel: "DANA" | "GOPAY" | null;
-    payoutAccountName: string | null;
-    maskedPhone: string;
-  }>
-> {
-  return runAction(async () => {
-    const { user } = await requireCapster();
-    const updated = await updateCapsterPayoutAccount({
-      userId: user.id,
-      input,
-    });
-
-    revalidatePath("/capster/profil");
-    revalidatePath("/capster/dompet");
-
-    return {
-      payoutChannel: updated.payoutChannel,
-      payoutAccountName: updated.payoutAccountName,
-      maskedPhone: updated.maskedPhone,
     };
   });
 }
