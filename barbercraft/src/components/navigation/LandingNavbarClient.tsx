@@ -11,6 +11,7 @@ export interface LandingNavbarUser {
   email: string;
   avatarUrl: string | null;
   role: "OWNER" | "CAPSTER" | "UNASSIGNED";
+  isAdmin?: boolean;
   initials: string;
 }
 
@@ -21,15 +22,16 @@ export interface LandingNavbarClientProps {
 export function LandingNavbarClient({ user }: LandingNavbarClientProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
-  const dashboardHref =
-    user?.role === "OWNER"
-      ? "/owner"
-      : user?.role === "CAPSTER"
-      ? "/capster"
-      : "/register";
+  const dashboardHref = user?.isAdmin
+    ? "/admin"
+    : user?.role === "OWNER"
+    ? "/owner"
+    : user?.role === "CAPSTER"
+    ? "/capster"
+    : "/register";
 
   const dashboardLabel =
-    user?.role === "UNASSIGNED"
+    user?.role === "UNASSIGNED" && !user?.isAdmin
       ? copy.completeRegistrationBtn
       : copy.dashboardBtn;
 
@@ -52,27 +54,27 @@ export function LandingNavbarClient({ user }: LandingNavbarClientProps) {
         <nav className="hidden lg:flex items-center gap-7">
           <a
             className="text-sm font-bold text-[#1B1B1B] hover:text-[#F26B21] transition-colors"
-            href="#katalog-capster"
+            href="#layanan"
           >
-            {copy.landingNav.catalog}
-          </a>
-          <a
-            className="text-sm font-bold text-[#1B1B1B] hover:text-[#F26B21] transition-colors"
-            href="#skema-outsourcing"
-          >
-            {copy.landingNav.schemes}
-          </a>
-          <a
-            className="text-sm font-bold text-[#1B1B1B] hover:text-[#F26B21] transition-colors"
-            href="#cara-kerja"
-          >
-            {copy.landingNav.howItWorks}
+            {copy.landingNav.services}
           </a>
           <a
             className="text-sm font-bold text-[#1B1B1B] hover:text-[#F26B21] transition-colors"
             href="#keunggulan"
           >
             {copy.landingNav.advantages}
+          </a>
+          <a
+            className="text-sm font-bold text-[#1B1B1B] hover:text-[#F26B21] transition-colors"
+            href="#tim-barber"
+          >
+            {copy.landingNav.catalog}
+          </a>
+          <a
+            className="text-sm font-bold text-[#1B1B1B] hover:text-[#F26B21] transition-colors"
+            href="#lokasi"
+          >
+            {copy.landingNav.locations}
           </a>
         </nav>
 
@@ -83,7 +85,7 @@ export function LandingNavbarClient({ user }: LandingNavbarClientProps) {
             <div className="flex items-center gap-3">
               <Link
                 href={dashboardHref}
-                className="bg-[#F26B21] hover:bg-[#D85812] active:scale-95 text-white text-xs sm:text-sm px-3.5 sm:px-5 py-2 sm:py-2.5 rounded-[10px] transition-all duration-150 font-bold inline-flex items-center gap-1.5 shrink-0"
+                className="bg-[#F26B21] hover:bg-[#D85812] text-white text-xs sm:text-sm px-3.5 sm:px-5 py-2 sm:py-2.5 rounded-[10px] transition-colors font-bold inline-flex items-center gap-1.5 shrink-0"
               >
                 <span>{dashboardLabel}</span>
               </Link>
@@ -97,20 +99,20 @@ export function LandingNavbarClient({ user }: LandingNavbarClientProps) {
               />
             </div>
           ) : (
-            /* Logged out state */
+            /* Logged out state — subtle Career & Internal Portal links in corner */
             <>
               <Link
-                className="hidden md:inline-block text-xs sm:text-sm font-bold text-[#1B1B1B] hover:text-[#F26B21] transition-colors py-2"
-                href="/login"
-              >
-                {copy.landingNav.joinCapster}
-              </Link>
-              <Link
-                className="bg-[#F26B21] hover:bg-[#D85812] text-white text-xs px-3.5 sm:px-5 py-2 sm:py-2.5 rounded-[10px] transition-colors font-bold inline-flex items-center gap-1.5 shrink-0"
+                className="hidden md:inline-block text-xs sm:text-sm font-semibold text-[#5C5C5C] hover:text-[#F26B21] transition-colors py-2"
                 href="/register"
               >
-                <span className="material-symbols-outlined text-base">person_add</span>
-                <span>{copy.landingNav.rentCapster}</span>
+                {copy.landingNav.careerLink}
+              </Link>
+              <Link
+                className="bg-white hover:bg-[#FFF9F0] text-[#1B1B1B] border border-[#1B1B1B] text-xs px-3.5 sm:px-4 py-2 sm:py-2.5 rounded-[10px] transition-colors font-bold inline-flex items-center gap-1.5 shrink-0"
+                href="/login"
+              >
+                <span className="material-symbols-outlined text-base">login</span>
+                <span>{copy.landingNav.portalBtn}</span>
               </Link>
             </>
           )}
@@ -134,24 +136,10 @@ export function LandingNavbarClient({ user }: LandingNavbarClientProps) {
         <div className="lg:hidden bg-[#FFF9F0] border-b border-[#E6DFD3] px-4 py-4 space-y-3">
           <a
             className="block text-sm font-bold text-[#1B1B1B] hover:text-[#F26B21] py-1.5 transition-colors"
-            href="#katalog-capster"
+            href="#layanan"
             onClick={() => setMobileMenuOpen(false)}
           >
-            {copy.landingNav.catalog}
-          </a>
-          <a
-            className="block text-sm font-bold text-[#1B1B1B] hover:text-[#F26B21] py-1.5 transition-colors"
-            href="#skema-outsourcing"
-            onClick={() => setMobileMenuOpen(false)}
-          >
-            {copy.landingNav.schemes}
-          </a>
-          <a
-            className="block text-sm font-bold text-[#1B1B1B] hover:text-[#F26B21] py-1.5 transition-colors"
-            href="#cara-kerja"
-            onClick={() => setMobileMenuOpen(false)}
-          >
-            {copy.landingNav.howItWorks}
+            {copy.landingNav.services}
           </a>
           <a
             className="block text-sm font-bold text-[#1B1B1B] hover:text-[#F26B21] py-1.5 transition-colors"
@@ -160,13 +148,27 @@ export function LandingNavbarClient({ user }: LandingNavbarClientProps) {
           >
             {copy.landingNav.advantages}
           </a>
+          <a
+            className="block text-sm font-bold text-[#1B1B1B] hover:text-[#F26B21] py-1.5 transition-colors"
+            href="#tim-barber"
+            onClick={() => setMobileMenuOpen(false)}
+          >
+            {copy.landingNav.catalog}
+          </a>
+          <a
+            className="block text-sm font-bold text-[#1B1B1B] hover:text-[#F26B21] py-1.5 transition-colors"
+            href="#lokasi"
+            onClick={() => setMobileMenuOpen(false)}
+          >
+            {copy.landingNav.locations}
+          </a>
 
           {user ? (
             /* Logged in mobile menu */
             <div className="pt-3 border-t border-[#E6DFD3] space-y-3">
               <Link
                 href={dashboardHref}
-                className="w-full bg-[#F26B21] hover:bg-[#D85812] active:scale-95 text-white text-sm py-2.5 rounded-[10px] font-bold flex items-center justify-center transition-all"
+                className="w-full bg-[#F26B21] hover:bg-[#D85812] text-white text-sm py-2.5 rounded-[10px] font-bold flex items-center justify-center transition-colors"
                 onClick={() => setMobileMenuOpen(false)}
               >
                 {dashboardLabel}
@@ -194,19 +196,19 @@ export function LandingNavbarClient({ user }: LandingNavbarClientProps) {
             /* Logged out mobile menu */
             <div className="pt-2 border-t border-[#E6DFD3] flex flex-col gap-2">
               <Link
-                className="text-sm font-bold text-[#1B1B1B] hover:text-[#F26B21] py-1.5 transition-colors"
-                href="/login"
-                onClick={() => setMobileMenuOpen(false)}
-              >
-                {copy.landingNav.joinCapster}
-              </Link>
-              <Link
-                className="bg-[#F26B21] hover:bg-[#D85812] text-white text-xs px-3.5 py-2.5 rounded-[10px] font-bold flex items-center justify-center gap-1.5"
+                className="text-sm font-semibold text-[#5C5C5C] hover:text-[#F26B21] py-1.5 transition-colors"
                 href="/register"
                 onClick={() => setMobileMenuOpen(false)}
               >
-                <span className="material-symbols-outlined text-base">person_add</span>
-                <span>{copy.landingNav.rentCapster}</span>
+                {copy.landingNav.careerLink}
+              </Link>
+              <Link
+                className="bg-white hover:bg-[#FFF9F0] text-[#1B1B1B] border border-[#1B1B1B] text-xs px-3.5 py-2.5 rounded-[10px] font-bold flex items-center justify-center gap-1.5"
+                href="/login"
+                onClick={() => setMobileMenuOpen(false)}
+              >
+                <span className="material-symbols-outlined text-base">login</span>
+                <span>{copy.landingNav.portalBtn}</span>
               </Link>
             </div>
           )}
@@ -215,4 +217,3 @@ export function LandingNavbarClient({ user }: LandingNavbarClientProps) {
     </header>
   );
 }
-

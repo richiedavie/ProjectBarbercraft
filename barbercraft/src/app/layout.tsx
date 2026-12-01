@@ -4,6 +4,7 @@ import { Figtree } from "next/font/google";
 import { cn } from "@/lib/utils";
 import { PwaRegistrar } from "@/components/shared/PwaRegistrar";
 import { PwaInstallBanner } from "@/components/shared/PwaInstallBanner";
+import { copy } from "@/lib/copy";
 
 const figtree = Figtree({subsets:['latin'],variable:'--font-sans'});
 
@@ -12,9 +13,8 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
-  title: "Raapid Barbershop - Portal Mitra Capster & Jadwal Shift",
-  description:
-    "Portal resmi rekrutmen, penjadwalan shift harian, dan payroll langsung mitra capster Raapid Barbershop tanpa potongan.",
+  title: copy.landing.metaTitle,
+  description: copy.landing.metaDescription,
   appleWebApp: {
     capable: true,
     statusBarStyle: "default",

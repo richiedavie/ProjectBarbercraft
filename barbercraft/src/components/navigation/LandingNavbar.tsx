@@ -14,7 +14,11 @@ export async function LandingNavbar() {
         name: user.name,
         email: user.email,
         avatarUrl: user.avatarUrl,
-        role: user.role as "OWNER" | "CAPSTER" | "UNASSIGNED",
+        role:
+          user.role === "ADMIN"
+            ? "OWNER"
+            : (user.role as "OWNER" | "CAPSTER" | "UNASSIGNED"),
+        isAdmin: user.role === "ADMIN",
         initials: getInitials(
           user.role === "OWNER" && user.barberProfile?.shopName
             ? user.barberProfile.shopName

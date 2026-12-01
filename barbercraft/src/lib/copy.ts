@@ -9,12 +9,12 @@ export const copy = {
   completeRegistrationBtn: "Lengkapi Pendaftaran",
   
   landingNav: {
-    catalog: "Tim Capster",
-    schemes: "Skema Shift",
-    howItWorks: "Alur Kerja",
+    services: "Layanan",
     advantages: "Keunggulan",
-    joinCapster: "Masuk Portal Shift",
-    rentCapster: "Daftar Jadi Capster Raapid",
+    catalog: "Tim Barber",
+    locations: "Lokasi & Jam Buka",
+    careerLink: "Karier Barber",
+    portalBtn: "Masuk Portal",
   },
   
   roles: {
@@ -779,28 +779,24 @@ export const copy = {
     emptyRows: "Belum ada transaksi pada periode bulan ini.",
   },
   featuredCapsters: {
-    sectionTitle: "Tim Capster Aktif Raapid Barbershop",
+    sectionTitle: "Tim Barber Raapid Barbershop",
     sectionSubtitle:
-      "Profil capster terverifikasi yang aktif mengisi jadwal shift dan penugasan di gerai Raapid Barbershop.",
-    statusAvailable: "TERSEDIA",
+      "Kenali para barber dan capster berpengalaman yang melayani pelanggan di jaringan gerai Raapid Barbershop.",
+    statusAvailable: "SIAP MELAYANI",
     statusOnDuty: "SEDANG BERTUGAS",
     statusDayOff: "SEDANG LIBUR",
-    rateLabel: "Rata-rata Tarif Shift",
-    ratePerShiftSuffix: "/shift",
-    rateNegotiable: "Sesuai Shift",
-    cityLabel: "Kota Domisili",
+    specialtyLabel: "Spesialisasi Cukur",
+    cityLabel: "Area Layanan",
     cityFallback: "Jabodetabek",
-    requestBtn: "Request Penempatan",
-    emptyHeading: "Belum Ada Capster Terdaftar Saat Ini",
+    emptyHeading: "Tim Barber Raapid Siap Melayani di Gerai",
     emptySubtitle:
-      "Jadilah mitra capster Raapid Barbershop untuk mengambil jadwal shift harian dan menerima pembayaran langsung tanpa potongan.",
-    registerCapsterBtn: "Daftar Jadi Capster Raapid",
+      "Seluruh layanan cukur dan perawatan rambut ditangani langsung oleh barber terlatih sesuai standar kualitas Raapid Barbershop.",
     experienceLabel: (years: number | null) =>
-      years && years > 0 ? `${years} Th Pengalaman` : "Mitra Capster",
+      years && years > 0 ? `${years} Th Pengalaman` : "Barber Profesional",
     completedMeta: (completedCount: number, uniqueShopsCount: number) =>
       completedCount > 0
-        ? `${completedCount} shift selesai di ${uniqueShopsCount} cabang Raapid`
-        : "Siap menerima penugasan shift Raapid Barbershop",
+        ? `Telah menyelesaikan ${completedCount} jadwal layanan di ${uniqueShopsCount} gerai Raapid`
+        : "Barber resmi terstandarisasi Raapid Barbershop",
   },
   payroll: {
     pageTitle: "Payroll & Pembayaran Capster",
@@ -860,6 +856,117 @@ export const copy = {
     revokingBtn: "Mencabut Semua Sesi...",
     confirmRevokeAll:
       "Semua perangkat yang terhubung dengan akun ini (termasuk perangkat ini) akan langsung keluar. Lanjutkan?",
+  },
+  landing: {
+    metaTitle: "Raapid Barbershop — Potong Rambut & Grooming Pria Modern",
+    metaDescription:
+      "Raapid Barbershop menghadirkan layanan potong rambut pria, skin fade, beard trim, dan perawatan rambut dengan standar kebersihan tinggi serta barber berpengalaman.",
+    heroBadge: "Barbershop & Grooming Pria — Raapid Barbershop",
+    heroTitle: "Potongan Rapi, Presisi, dan Nyaman di Setiap Kunjungan.",
+    heroSubtitle:
+      "Raapid Barbershop menghadirkan layanan cukur rambut klasik hingga modern, skin fade rapi, perapian kumis dan jenggot, serta perawatan rambut yang ditangani oleh tim barber berpengalaman.",
+    heroPrimaryCta: "Lihat Layanan Kami",
+    heroSecondaryCta: "Lokasi & Jam Buka",
+    trustSterile: "Peralatan Steril Setiap Pelanggan",
+    trustVerifiedBarbers: "Ditangani Barber Berpengalaman",
+    heroImageAlt: "Suasana dan Layanan Cukur di Raapid Barbershop",
+    heroCardTitle: "Buka Setiap Hari",
+    heroCardSubtitle: "Layanan Langsung di Gerai (Walk-In)",
+    heroCardBadge: "Standar Raapid",
+
+    servicesTitle: "Layanan & Paket Cukur Unggulan",
+    servicesSubtitle:
+      "Pilihan perawatan rambut dan grooming pria yang dikerjakan secara teliti sesuai bentuk wajah serta gaya keseharian Anda.",
+    services: [
+      {
+        icon: "content_cut",
+        title: "Signature Haircut",
+        duration: "30 – 40 Menit",
+        description:
+          "Konsultasi gaya potongan sesuai bentuk wajah, pencukuran presisi gunting dan clipper, pembilasan rambut ringan, hingga penataan akhir yang rapi.",
+      },
+      {
+        icon: "blur_on",
+        title: "Skin Fade & Taper",
+        duration: "40 – 45 Menit",
+        description:
+          "Gradasi tipis yang halus dan bersih dari bawah ke atas untuk tampilan tegas, segar, serta mudah ditata sepanjang hari.",
+      },
+      {
+        icon: "face",
+        title: "Beard Trim & Hot Towel Shave",
+        duration: "15 – 25 Menit",
+        description:
+          "Perapian kumis, jenggot, dan garis rahang menggunakan handuk hangat serta mata pisau cukur baru sekali pakai untuk tiap pelanggan.",
+      },
+      {
+        icon: "water_drop",
+        title: "Hair Wash, Tonic & Styling",
+        duration: "15 – 20 Menit",
+        description:
+          "Keramas bersih menyegarkan disertai pijatan ringan kulit kepala, pemberian hair tonic, dan penataan menggunakan pomade atau clay pilihan.",
+      },
+    ],
+
+    standardsTitle: "Standar Kualitas Raapid Barbershop",
+    standardsSubtitle:
+      "Komitmen kami menjaga kerapian hasil cukur, kebersihan ruang, dan kenyamanan pelanggan di setiap kursi layanan.",
+    standards: [
+      {
+        icon: "verified",
+        accent: "green",
+        title: "Higienis & Mata Pisau Baru",
+        description:
+          "Seluruh clipper, sisir, dan gunting dibersihkan setiap selesai digunakan, dengan silet cukur baru untuk masing-masing pelanggan.",
+      },
+      {
+        icon: "workspace_premium",
+        accent: "orange",
+        title: "Barber Terkurasi & Terlatih",
+        description:
+          "Setiap barber di Raapid Barbershop melewati standar keterampilan potongan klasik maupun gaya modern serta evaluasi rutin.",
+      },
+      {
+        icon: "record_voice_over",
+        accent: "neutral",
+        title: "Konsultasi Sebelum Cukur",
+        description:
+          "Diskusikan model rambut yang diinginkan bersama barber kami agar hasil akhir sesuai arah tumbuh rambut dan proporsi wajah.",
+      },
+      {
+        icon: "storefront",
+        accent: "green",
+        title: "Gerai Bersih & Nyaman",
+        description:
+          "Ruang tunggu rapi, sejuk, dan alur pelayanan tertata supaya kunjungan potong rambut terasa tenang tanpa terburu-buru.",
+      },
+    ],
+
+    locationsTitle: "Lokasi Gerai & Jam Operasional",
+    locationsSubtitle:
+      "Kunjungi langsung gerai Raapid Barbershop terdekat pada jam operasional berikut tanpa perlu reservasi rumit.",
+    hoursLabel: "Jam Operasional",
+    defaultHours: "Setiap Hari • 10.00 – 21.00 WIB",
+    walkInBadge: "Melayani Walk-In",
+    chairsCountLabel: (count: number) => `${count} Kursi Layanan`,
+    defaultBranchName: "Gerai Utama Raapid Barbershop",
+    defaultBranchCity: "Indonesia",
+    defaultBranchAddress:
+      "Datang langsung pada jam operasional untuk layanan potong rambut, skin fade, beard trim, dan perawatan rambut pria.",
+
+    careerBadge: "Karier & Portal Internal",
+    careerTitle: "Berkarier Sebagai Barber di Raapid Barbershop",
+    careerSubtitle:
+      "Punya keahlian potong rambut pria dan ingin bergabung di tim Raapid Barbershop? Daftarkan profil Anda atau masuk ke portal internal bagi mitra barber dan pengelola cabang aktif.",
+    careerRegisterBtn: "Lamar Jadi Barber Raapid",
+    careerPortalBtn: "Masuk Portal Internal",
+
+    footerDescription:
+      "Usaha barbershop dan perawatan rambut pria modern yang mengutamakan presisi potongan, kebersihan alat, serta pelayanan ramah di setiap gerai.",
+    footerMenuHeading: "Jelajahi",
+    footerInternalHeading: "Karier & Internal",
+    footerCopyright: "© 2026 Raapid Barbershop. Seluruh hak cipta dilindungi.",
+    footerTimezone: "Operasional WIB (Asia/Jakarta)",
   },
 } as const;
 
