@@ -33,7 +33,47 @@ export default function RegisterBarberPage() {
   const [whatsapp, setWhatsapp] = useState("");
   const [selectedSkills, setSelectedSkills] = useState<string[]>([]);
   const [expectedRate, setExpectedRate] = useState("200.000");
+  const [portfolioFiles, setPortfolioFiles] = useState<
+    { file: File; previewUrl: string }[]
+  >([]);
+  const [isDraggingPhoto, setIsDraggingPhoto] = useState(false);
+  const [photoError, setPhotoError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const portfolioInputRef = React.useRef<HTMLInputElement | null>(null);
+
+  const addPortfolioFiles = (incoming: File[]) => {
+    setPhotoError(null);
+    const allowed = new Set(["image/jpeg", "image/png", "image/webp"]);
+    const remaining = Math.max(0, 3 - portfolioFiles.length);
+    if (remaining <= 0) {
+      setPhotoError("Maksimal 3 foto portofolio saat pendaftaran.");
+      return;
+    }
+    const chosen = incoming.slice(0, remaining);
+    for (const f of chosen) {
+      if (!allowed.has(f.type)) {
+        setPhotoError("Gunakan foto berformat JPEG, PNG, atau WebP.");
+        return;
+      }
+      if (f.size > 5 * 1024 * 1024) {
+        setPhotoError("Ukuran masing-masing foto maksimal 5 MB.");
+        return;
+      }
+    }
+    const mapped = chosen.map((f) => ({
+      file: f,
+      previewUrl: URL.createObjectURL(f),
+    }));
+    setPortfolioFiles((prev) => [...prev, ...mapped]);
+  };
+
+  const removePortfolioFile = (index: number) => {
+    setPortfolioFiles((prev) => {
+      const target = prev[index];
+      if (target) URL.revokeObjectURL(target.previewUrl);
+      return prev.filter((_, i) => i !== index);
+    });
+  };
 
   const toggleSkill = (skill: string) => {
     setSelectedSkills((prev) =>
@@ -73,6 +113,21 @@ export default function RegisterBarberPage() {
     });
 
     if (res.ok) {
+      if (portfolioFiles.length > 0) {
+        for (const item of portfolioFiles) {
+          try {
+            const fd = new FormData();
+            fd.append("kind", "PORTFOLIO");
+            fd.append("file", item.file);
+            await fetch("/api/media/upload", {
+              method: "POST",
+              body: fd,
+            });
+          } catch {
+            // Lanjutkan ke dashboard meskipun salah satu unggahan opsional terkendala jaringan
+          }
+        }
+      }
       router.push("/capster");
       router.refresh();
     } else {
@@ -326,28 +381,124 @@ export default function RegisterBarberPage() {
 
                 {/* 8. Foto Portofolio / Hasil Potong (Opsional) */}
                 <div className="flex flex-col space-y-1.5 sm:space-y-2">
-                  <div className="flex items-center gap-1.5">
-                    <label className="text-xs sm:text-sm font-bold text-[#1b1b1b]">
-                      Foto Portofolio / Hasil Potong
-                    </label>
-                    <span className="text-[#5e5e5e] text-xs font-normal">(opsional)</span>
-                  </div>
-                  <div className="w-full h-32 rounded-[12px] border-2 border-dashed border-[#e0c0b2] bg-[#fcf9f8] flex flex-col items-center justify-center p-3 text-center">
-                    <div className="w-9 h-9 rounded-lg bg-[#f1dccc] flex items-center justify-center text-[#f26b21] mb-1.5">
-                      <span className="material-symbols-outlined text-[20px]">cloud_upload</span>
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-1.5">
+                      <label className="text-xs sm:text-sm font-bold text-[#1b1b1b]">
+                        Foto Portofolio / Hasil Potong
+                      </label>
+                      <span className="text-[#5e5e5e] text-xs font-normal">(opsional)</span>
                     </div>
-                    <p className="text-xs font-bold text-[#1b1b1b]">Tarik dan lepas foto di sini</p>
-                    <div className="flex items-center gap-2 mt-1.5">
-                      <button
-                        type="button"
-                        className="h-7 px-3 rounded-[6px] border border-[#e0c0b2] bg-white text-[#1b1b1b] text-[11px] font-bold hover:border-[#f26b21] transition-colors cursor-pointer"
-                        onClick={() => alert("Fitur unggah file foto portofolio segera hadir.")}
-                      >
-                        Pilih foto
-                      </button>
-                      <span className="text-[#5e5e5e] text-[11px]">Maks 3 foto</span>
-                    </div>
+                    <span className="text-[11px] font-bold text-[#5e5e5e]">
+                      {portfolioFiles.length} / 3 foto
+                    </span>
                   </div>
+
+                  {photoError && (
+                    <div className="p-2.5 rounded-[8px] border border-[#C0392B] bg-[#FFF9F0] text-xs font-medium text-[#C0392B]">
+                      {photoError}
+                    </div>
+                  )}
+
+                  {portfolioFiles.length > 0 && (
+                    <div className="grid grid-cols-3 gap-2.5">
+                      {portfolioFiles.map((item, idx) => (
+                        <div
+                          key={`${item.file.name}-${idx}`}
+                          className="border border-[#E6DFD3] rounded-[8px] overflow-hidden bg-[#FFF9F0] flex flex-col"
+                        >
+                          <div className="aspect-square w-full bg-white overflow-hidden">
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                              src={item.previewUrl}
+                              alt={item.file.name}
+                              className="w-full h-full object-cover"
+                            />
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => removePortfolioFile(idx)}
+                            className="py-1.5 text-[11px] font-bold text-[#C0392B] bg-white border-t border-[#E6DFD3] hover:bg-[#FFF9F0] cursor-pointer"
+                          >
+                            Hapus
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {portfolioFiles.length < 3 && (
+                    <div
+                      onDragEnter={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        setIsDraggingPhoto(true);
+                      }}
+                      onDragOver={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        e.dataTransfer.dropEffect = "copy";
+                        setIsDraggingPhoto(true);
+                      }}
+                      onDragLeave={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        if (e.currentTarget.contains(e.relatedTarget as Node | null)) return;
+                        setIsDraggingPhoto(false);
+                      }}
+                      onDrop={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        setIsDraggingPhoto(false);
+                        const dropped = e.dataTransfer.files
+                          ? Array.from(e.dataTransfer.files)
+                          : [];
+                        if (dropped.length > 0) addPortfolioFiles(dropped);
+                      }}
+                      onClick={() => portfolioInputRef.current?.click()}
+                      role="button"
+                      tabIndex={0}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          portfolioInputRef.current?.click();
+                        }
+                      }}
+                      className={`w-full min-h-[128px] rounded-[12px] border-2 border-dashed flex flex-col items-center justify-center p-4 text-center cursor-pointer transition-colors ${
+                        isDraggingPhoto
+                          ? "border-[#f26b21] bg-[#FFF9F0]"
+                          : "border-[#E6DFD3] bg-[#FFF9F0] hover:border-[#f26b21]"
+                      }`}
+                    >
+                      <input
+                        ref={portfolioInputRef}
+                        type="file"
+                        multiple
+                        accept="image/jpeg,image/png,image/webp"
+                        className="hidden"
+                        onChange={(e) => {
+                          const picked = e.target.files ? Array.from(e.target.files) : [];
+                          e.target.value = "";
+                          if (picked.length > 0) addPortfolioFiles(picked);
+                        }}
+                      />
+                      <div className="w-9 h-9 rounded-[8px] bg-white border border-[#E6DFD3] flex items-center justify-center text-[#f26b21] mb-1.5">
+                        <span className="material-symbols-outlined text-[20px]">cloud_upload</span>
+                      </div>
+                      <p className="text-xs font-bold text-[#1b1b1b]">
+                        {isDraggingPhoto
+                          ? "Lepaskan foto di sini"
+                          : "Tarik dan lepas foto di sini"}
+                      </p>
+                      <div className="flex items-center gap-2 mt-2">
+                        <span className="h-7 px-3 rounded-[6px] border border-[#E6DFD3] bg-white text-[#1b1b1b] text-[11px] font-bold inline-flex items-center">
+                          Pilih foto
+                        </span>
+                        <span className="text-[#5e5e5e] text-[11px]">
+                          JPEG, PNG, WebP • Maks 5 MB
+                        </span>
+                      </div>
+                    </div>
+                  )}
                 </div>
 
                 {/* Submit Button */}

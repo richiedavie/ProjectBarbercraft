@@ -183,38 +183,6 @@ export function CapsterProfileForm({
         </div>
       </div>
 
-      {/* Card 3: Galeri Hasil Potong (UI Only) */}
-      <div className="bg-white border border-[#E6DFD3] rounded-[12px] p-6 space-y-4">
-        <div className="flex items-center justify-between border-b border-[#E6DFD3] pb-2">
-          <h2 className="text-base font-bold text-[#1B1B1B]">Galeri Hasil Potong</h2>
-          <button
-            type="button"
-            className="text-xs font-bold text-[#F26B21] hover:underline cursor-pointer"
-          >
-            + Tambah Foto
-          </button>
-        </div>
-        <div className="border border-dashed border-[#E6DFD3] rounded-[10px] p-6 text-center text-xs text-[#5C5C5C] bg-[#FFF9F0]">
-          Belum ada foto portofolio. (UI Only - penyimpanan foto akan dihubungkan nanti)
-        </div>
-      </div>
-
-      {/* Card 4: Sertifikat (UI Only) */}
-      <div className="bg-white border border-[#E6DFD3] rounded-[12px] p-6 space-y-4">
-        <div className="flex items-center justify-between border-b border-[#E6DFD3] pb-2">
-          <h2 className="text-base font-bold text-[#1B1B1B]">Sertifikat</h2>
-          <button
-            type="button"
-            className="text-xs font-bold text-[#F26B21] hover:underline cursor-pointer"
-          >
-            + Tambah Sertifikat
-          </button>
-        </div>
-        <div className="border border-dashed border-[#E6DFD3] rounded-[10px] p-6 text-center text-xs text-[#5C5C5C] bg-[#FFF9F0]">
-          Belum ada sertifikat keahlian barber terdaftar.
-        </div>
-      </div>
-
       {/* Submit Button */}
       <div className="flex justify-end pt-2">
         <button

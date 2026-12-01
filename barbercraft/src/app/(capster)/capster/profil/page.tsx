@@ -117,16 +117,27 @@ export default async function CapsterProfilePage() {
         </>
       )}
 
-      {/* Media: Avatar, Portofolio, dan Sertifikat */}
+      {/* Foto Profil */}
+      {user && (
+        <MediaUploader
+          kind="AVATAR"
+          title={copy.media.avatarTitle}
+          hint={copy.media.avatarHint}
+          maxItems={1}
+          initialItems={avatarMedia}
+        />
+      )}
+
+      {/* Main Profile Form */}
+      <CapsterProfileForm
+        initialData={initialData}
+        userName={user?.name ?? ""}
+        userEmail={user?.email ?? ""}
+      />
+
+      {/* Galeri Hasil Potong & Sertifikat Keahlian */}
       {user && (
         <div className="space-y-6">
-          <MediaUploader
-            kind="AVATAR"
-            title={copy.media.avatarTitle}
-            hint={copy.media.avatarHint}
-            maxItems={1}
-            initialItems={avatarMedia}
-          />
           <MediaUploader
             kind="PORTFOLIO"
             title={copy.media.portfolioTitle}
@@ -146,13 +157,6 @@ export default async function CapsterProfilePage() {
           />
         </div>
       )}
-
-      {/* Main Profile Form */}
-      <CapsterProfileForm
-        initialData={initialData}
-        userName={user?.name ?? ""}
-        userEmail={user?.email ?? ""}
-      />
 
       {/* Ulasan tentang Capster + tombol Laporkan Ulasan */}
       <ReceivedReviewsSection

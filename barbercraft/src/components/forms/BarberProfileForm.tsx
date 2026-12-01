@@ -178,16 +178,6 @@ export function BarberProfileForm({ initialData, userEmail }: BarberProfileFormP
             )}
           </div>
         </div>
-
-        {/* Photo Upload Placeholder (UI only) */}
-        <div className="pt-2">
-          <label className="block text-xs font-bold text-[#1B1B1B] uppercase mb-1.5">
-            Foto Barbershop
-          </label>
-          <div className="border border-dashed border-[#E6DFD3] rounded-[10px] p-6 text-center text-xs text-[#5C5C5C] bg-[#FFF9F0]">
-            Pilih atau seret foto gerai barbershop (UI Only)
-          </div>
-        </div>
       </div>
 
       {/* Card 2: Operasional */}
