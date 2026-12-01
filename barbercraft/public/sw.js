@@ -1,4 +1,4 @@
-const CACHE_NAME = "barbercraft-static-v1";
+const CACHE_NAME = "raapid-static-v2";
 const PRECACHE_URLS = [
   "/offline",
   "/icons/icon-192.png",
@@ -69,9 +69,13 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Aset statis immutable Next.js & ikon publik: Cache-First
+  const isLocalDev =
+    self.location.hostname === "localhost" ||
+    self.location.hostname === "127.0.0.1";
+
+  // Aset statis immutable Next.js (hanya production) & ikon publik: Cache-First
   if (
-    url.pathname.startsWith("/_next/static/") ||
+    (!isLocalDev && url.pathname.startsWith("/_next/static/")) ||
     url.pathname.startsWith("/icons/")
   ) {
     event.respondWith(
@@ -92,10 +96,10 @@ self.addEventListener("fetch", (event) => {
 // Native Web Push Notifications (Phase 18)
 self.addEventListener("push", (event) => {
   let payload = {
-    title: "BarberCraft",
+    title: "Raapid Barbershop",
     body: "Anda memiliki pembaruan jadwal shift baru.",
     url: "/",
-    tag: "barbercraft-notif",
+    tag: "raapid-notif",
     icon: "/icons/icon-192.png",
   };
 
