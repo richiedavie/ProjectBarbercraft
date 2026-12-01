@@ -1,5 +1,6 @@
 "use server";
 
+import { headers } from "next/headers";
 import { runAction } from "@/server/action-helper";
 import { DomainError } from "@/server/errors";
 import { registerCapster } from "@/server/services/auth";
@@ -26,6 +27,7 @@ export async function registerBarberAction(input: RegisterBarberInput): Promise<
       ? cleanPhone
       : "62" + cleanPhone;
 
+    const h = await headers();
     await registerCapster({
       email,
       name,
@@ -34,6 +36,7 @@ export async function registerBarberAction(input: RegisterBarberInput): Promise<
       experienceYears: input.experienceYears,
       skills: input.skills,
       expectedRate: input.expectedRate,
+      requestHeaders: h,
     });
   });
 }

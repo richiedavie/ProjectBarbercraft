@@ -10,10 +10,11 @@ export interface RegisterCapsterParams {
   experienceYears?: number;
   skills: string[];
   expectedRate?: number;
+  requestHeaders?: Headers;
 }
 
 export async function registerCapster(params: RegisterCapsterParams) {
-  const { email, name, password, whatsapp, experienceYears, skills, expectedRate } = params;
+  const { email, name, password, whatsapp, experienceYears, skills, expectedRate, requestHeaders } = params;
 
   if (!password || password.length < 8 || password.length > 128) {
     throw new DomainError("VALIDATION_ERROR", "Kata sandi harus terdiri dari 8 hingga 128 karakter.");
@@ -28,6 +29,7 @@ export async function registerCapster(params: RegisterCapsterParams) {
         name,
         password,
       },
+      ...(requestHeaders ? { headers: requestHeaders } : {}),
     });
     authUser = res.user;
   } catch (err: unknown) {
