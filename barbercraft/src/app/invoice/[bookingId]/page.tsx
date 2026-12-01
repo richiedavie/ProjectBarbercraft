@@ -45,6 +45,8 @@ export default async function OfficialInvoicePage({ params }: PageProps) {
   const statusBadge =
     invoice.paymentStatus === "PAID"
       ? { label: copy.invoice.statusPaid, cls: "border-[#0F5C3A] text-[#0F5C3A] bg-[#FFF9F0]" }
+      : invoice.paymentStatus === "AWAITING_CONFIRMATION"
+      ? { label: copy.directSlip.statusAwaiting, cls: "border-[#F26B21] text-[#F26B21] bg-[#FFF9F0]" }
       : invoice.paymentStatus === "CANCELLED"
       ? { label: copy.invoice.statusCancelled, cls: "border-[#C0392B] text-[#C0392B] bg-[#FFF9F0]" }
       : { label: copy.invoice.statusPending, cls: "border-[#F26B21] text-[#F26B21] bg-[#FFF9F0]" };
@@ -73,8 +75,8 @@ export default async function OfficialInvoicePage({ params }: PageProps) {
               <p className="text-xs font-bold tracking-wider uppercase text-[#F26B21]">
                 {copy.brand}
               </p>
-              <h1 className="text-2xl font-extrabold text-[#1B1B1B] mt-1">
-                {copy.invoice.title}
+              <h1 className="text-xl sm:text-2xl font-extrabold text-[#1B1B1B] mt-1">
+                {invoice.isDirectPayroll ? copy.directSlip.title : copy.invoice.title}
               </h1>
             </div>
             <div className="sm:text-right space-y-1.5">
@@ -84,7 +86,9 @@ export default async function OfficialInvoicePage({ params }: PageProps) {
                 {statusBadge.label}
               </span>
               <p className="text-xs text-[#5C5C5C]">
-                {copy.invoice.invoiceNumberLabel}:{" "}
+                {invoice.isDirectPayroll
+                  ? copy.directSlip.slipNumberLabel
+                  : copy.invoice.invoiceNumberLabel}:{" "}
                 <strong className="text-[#1B1B1B] font-mono">{invoice.invoiceNumber}</strong>
               </p>
               <p className="text-xs text-[#5C5C5C]">
@@ -187,16 +191,56 @@ export default async function OfficialInvoicePage({ params }: PageProps) {
           </div>
 
           {/* Payment Metadata */}
-          <div className="pt-2 border-t border-[#E6DFD3] flex flex-wrap items-center justify-between gap-2 text-xs text-[#5C5C5C]">
-            <span>
-              {copy.invoice.paymentMethodLabel}:{" "}
-              <strong className="text-[#1B1B1B]">{invoice.paymentMethod}</strong>
-            </span>
-            {invoice.gatewayReference && (
+          <div className="pt-3 border-t border-[#E6DFD3] space-y-2 text-xs text-[#5C5C5C]">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <span>
-                {copy.invoice.gatewayRefLabel}:{" "}
-                <strong className="text-[#1B1B1B] font-mono">{invoice.gatewayReference}</strong>
+                {copy.invoice.paymentMethodLabel}:{" "}
+                <strong className="text-[#1B1B1B]">{invoice.paymentMethod}</strong>
               </span>
+              {invoice.isDirectPayroll && (
+                <span>
+                  Status Konfirmasi:{" "}
+                  <strong className="text-[#1B1B1B]">
+                    {invoice.disputeReason
+                      ? copy.directSlip.statusDisputed
+                      : invoice.confirmedByCapsterAt
+                      ? `${copy.directSlip.statusConfirmedCapster} (${formatDateTimeWib(
+                          invoice.confirmedByCapsterAt
+                        )})`
+                      : invoice.paymentStatus === "PAID"
+                      ? copy.directSlip.statusAutoConfirmed
+                      : invoice.paymentStatus === "AWAITING_CONFIRMATION"
+                      ? copy.payroll.statusAwaiting
+                      : copy.payroll.statusPending}
+                  </strong>
+                </span>
+              )}
+              {invoice.gatewayReference && (
+                <span>
+                  {copy.invoice.gatewayRefLabel}:{" "}
+                  <strong className="text-[#1B1B1B] font-mono">{invoice.gatewayReference}</strong>
+                </span>
+              )}
+            </div>
+
+            {invoice.payoutNote && (
+              <p>
+                Catatan Pembayaran:{" "}
+                <strong className="text-[#1B1B1B]">{invoice.payoutNote}</strong>
+              </p>
+            )}
+
+            {invoice.proofMediaId && (
+              <div className="no-print pt-1">
+                <a
+                  href={`/api/media/${invoice.proofMediaId}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[8px] border border-[#E6DFD3] bg-[#FFF9F0] text-xs font-bold text-[#1B1B1B] hover:border-[#1B1B1B]"
+                >
+                  {copy.directSlip.proofLinkLabel}
+                </a>
+              </div>
             )}
           </div>
         </div>

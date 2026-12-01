@@ -1,2 +1,1 @@
-export { default } from "./role/page";
-
+export { default } from "./barber/page";

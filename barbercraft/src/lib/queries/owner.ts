@@ -194,7 +194,7 @@ export type ApplicantItem = {
   transaction?: {
     id: string;
     amount: number;
-    status: "PENDING" | "ESCROWED" | "COMPLETED" | "FAILED";
+    status: "PENDING" | "ESCROWED" | "AWAITING_CONFIRMATION" | "COMPLETED" | "FAILED";
     paidAt: Date | null;
   } | null;
   capster: {
@@ -433,6 +433,150 @@ export async function getFirstBarberProfile() {
     return await prisma.barberProfile.findFirst();
   } catch {
     return null;
+  }
+}
+
+export interface OwnerPayrollTransactionItem {
+  id: string;
+  bookingId: string;
+  amount: number;
+  tipAmount: number;
+  status: "PENDING" | "ESCROWED" | "AWAITING_CONFIRMATION" | "COMPLETED" | "FAILED";
+  payoutMethod: string | null;
+  payoutNote: string | null;
+  proofMediaId: string | null;
+  markedPaidAt: Date | null;
+  confirmedByCapsterAt: Date | null;
+  disputeReason: string | null;
+  paidAt: Date | null;
+  receiptNumber: string | null;
+  createdAt: Date;
+  capsterName: string;
+  capsterId: string;
+  shiftId: string;
+  shiftTitle: string;
+  shiftDate: Date;
+}
+
+export interface OwnerPayrollData {
+  metrics: {
+    pendingCount: number;
+    pendingAmount: number;
+    awaitingCount: number;
+    awaitingAmount: number;
+    completedAmount: number;
+    disputedCount: number;
+  };
+  transactions: OwnerPayrollTransactionItem[];
+}
+
+export async function getOwnerPayrollTransactions(shopId: string): Promise<OwnerPayrollData> {
+  try {
+    const rows = await prisma.transaction.findMany({
+      where: {
+        type: "EARNING",
+        booking: {
+          shift: { shopId },
+        },
+      },
+      include: {
+        booking: {
+          include: {
+            tip: { select: { amount: true, status: true } },
+            capster: {
+              select: {
+                id: true,
+                user: { select: { name: true } },
+              },
+            },
+            shift: {
+              select: {
+                id: true,
+                title: true,
+                date: true,
+              },
+            },
+          },
+        },
+      },
+      orderBy: { createdAt: "desc" },
+    });
+
+    let pendingCount = 0;
+    let pendingAmount = 0;
+    let awaitingCount = 0;
+    let awaitingAmount = 0;
+    let completedAmount = 0;
+    let disputedCount = 0;
+
+    const transactions: OwnerPayrollTransactionItem[] = [];
+
+    for (const t of rows) {
+      if (!t.booking) continue;
+      const tipAmount =
+        t.booking.tip && (t.booking.tip.status === "PAID" || t.booking.tip.status === "DISBURSED")
+          ? t.booking.tip.amount
+          : 0;
+
+      if (t.status === "PENDING") {
+        pendingCount++;
+        pendingAmount += t.amount;
+      } else if (t.status === "AWAITING_CONFIRMATION") {
+        awaitingCount++;
+        awaitingAmount += t.amount;
+        if (t.disputeReason) {
+          disputedCount++;
+        }
+      } else if (t.status === "COMPLETED") {
+        completedAmount += t.amount;
+      }
+
+      transactions.push({
+        id: t.id,
+        bookingId: t.booking.id,
+        amount: t.amount,
+        tipAmount,
+        status: t.status,
+        payoutMethod: t.payoutMethod ?? null,
+        payoutNote: t.payoutNote ?? null,
+        proofMediaId: t.proofMediaId ?? null,
+        markedPaidAt: t.markedPaidAt ?? null,
+        confirmedByCapsterAt: t.confirmedByCapsterAt ?? null,
+        disputeReason: t.disputeReason ?? null,
+        paidAt: t.paidAt ?? null,
+        receiptNumber: t.receiptNumber ?? null,
+        createdAt: t.createdAt,
+        capsterName: t.booking.capster.user.name,
+        capsterId: t.booking.capster.id,
+        shiftId: t.booking.shift.id,
+        shiftTitle: t.booking.shift.title,
+        shiftDate: t.booking.shift.date,
+      });
+    }
+
+    return {
+      metrics: {
+        pendingCount,
+        pendingAmount,
+        awaitingCount,
+        awaitingAmount,
+        completedAmount,
+        disputedCount,
+      },
+      transactions,
+    };
+  } catch {
+    return {
+      metrics: {
+        pendingCount: 0,
+        pendingAmount: 0,
+        awaitingCount: 0,
+        awaitingAmount: 0,
+        completedAmount: 0,
+        disputedCount: 0,
+      },
+      transactions: [],
+    };
   }
 }
 

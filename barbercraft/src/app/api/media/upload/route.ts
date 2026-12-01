@@ -14,6 +14,7 @@ const ALLOWED_KINDS = new Set<MediaKind>([
   "CERTIFICATE",
   "SHOP_PHOTO",
   "KYC_ID",
+  "PAYMENT_PROOF",
 ]);
 
 export async function POST(request: Request) {

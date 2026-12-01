@@ -22,6 +22,7 @@ interface CapsterFeedListProps {
   userCity?: string;
   capsterSkills?: string[];
   capsterReliabilityScore?: number;
+  allowCounterOffer?: boolean;
 }
 
 type FilterType = "all" | "urgent" | "bestMatch" | "today" | "tomorrow" | "highestPay" | "nearest";
@@ -30,6 +31,7 @@ export function CapsterFeedList({
   initialShifts,
   capsterSkills = [],
   capsterReliabilityScore = 100,
+  allowCounterOffer = true,
 }: CapsterFeedListProps) {
   const [activeFilter, setActiveFilter] = React.useState<FilterType>("all");
   const [nearestShifts, setNearestShifts] = React.useState<ShiftWithDistance[] | null>(null);
@@ -223,7 +225,11 @@ export function CapsterFeedList({
       ) : (
         <div className="grid grid-cols-1 gap-4">
           {filteredShifts.map((shift) => (
-            <CapsterShiftCard key={shift.id} shift={shift} />
+            <CapsterShiftCard
+              key={shift.id}
+              shift={shift}
+              allowCounterOffer={allowCounterOffer}
+            />
           ))}
         </div>
       )}

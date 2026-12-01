@@ -19,6 +19,7 @@ export const MEDIA_QUOTAS: Record<MediaKind, number> = {
   CERTIFICATE: 5,
   SHOP_PHOTO: 5,
   KYC_ID: 1,
+  PAYMENT_PROOF: 1000,
 };
 
 export type AllowedImageMime = "image/jpeg" | "image/png" | "image/webp";
@@ -232,6 +233,10 @@ export async function uploadUserMedia(params: UploadMediaParams) {
     if (params.userRole !== "OWNER") {
       throw new MediaError("FORBIDDEN", "Hanya pemilik barbershop yang dapat mengunggah foto toko.", 403);
     }
+  } else if (params.kind === "PAYMENT_PROOF") {
+    if (params.userRole !== "OWNER" && params.userRole !== "ADMIN") {
+      throw new MediaError("FORBIDDEN", "Hanya pengelola atau admin yang dapat mengunggah bukti pembayaran.", 403);
+    }
   } else if (params.kind === "AVATAR") {
     if (params.userRole === "UNASSIGNED") {
       throw new MediaError("FORBIDDEN", "Selesaikan pilihan peran sebelum mengunggah avatar.", 403);
@@ -250,7 +255,9 @@ export async function uploadUserMedia(params: UploadMediaParams) {
   }
 
   const visibility: MediaVisibility =
-    params.kind === "CERTIFICATE" || params.kind === "KYC_ID"
+    params.kind === "CERTIFICATE" ||
+    params.kind === "KYC_ID" ||
+    params.kind === "PAYMENT_PROOF"
       ? "PRIVATE"
       : "PUBLIC_TO_LOGGED_IN";
 
@@ -338,7 +345,7 @@ export async function uploadUserMedia(params: UploadMediaParams) {
             removeReason: "REPLACED",
           },
         });
-      } else {
+      } else if (params.kind !== "PAYMENT_PROOF") {
         const activeCount = await tx.media.count({
           where: {
             ownerUserId: params.userId,
@@ -435,7 +442,45 @@ export async function getAuthorizedMediaForServing(
   }
 
   if (media.visibility === "PRIVATE") {
-    if (!viewer || viewer.suspendedAt || (media.ownerUserId !== viewer.id && viewer.role !== "ADMIN")) {
+    if (!viewer || viewer.suspendedAt) {
+      throw new MediaError("FORBIDDEN", "Anda tidak memiliki izin melihat file privat ini.", 403);
+    }
+
+    if (media.kind === "PAYMENT_PROOF") {
+      const isAdmin = viewer.role === "ADMIN";
+      const isMediaOwner = media.ownerUserId === viewer.id;
+      let isRelatedParty = isAdmin || isMediaOwner;
+
+      if (!isRelatedParty) {
+        const linkedTx = await prisma.transaction.findFirst({
+          where: { proofMediaId: media.id },
+          select: {
+            userId: true,
+            booking: {
+              select: {
+                shift: {
+                  select: {
+                    shop: { select: { userId: true } },
+                  },
+                },
+              },
+            },
+          },
+        });
+
+        if (
+          linkedTx &&
+          (linkedTx.userId === viewer.id ||
+            linkedTx.booking?.shift.shop.userId === viewer.id)
+        ) {
+          isRelatedParty = true;
+        }
+      }
+
+      if (!isRelatedParty) {
+        throw new MediaError("FORBIDDEN", "Anda tidak memiliki izin melihat bukti transfer ini.", 403);
+      }
+    } else if (media.ownerUserId !== viewer.id && viewer.role !== "ADMIN") {
       throw new MediaError("FORBIDDEN", "Anda tidak memiliki izin melihat file privat ini.", 403);
     }
   }

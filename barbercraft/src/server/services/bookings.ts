@@ -9,6 +9,7 @@ import { recalculateCapsterReliability } from "./reliability";
 import { isEscrowEnabled } from "./payments";
 import { validateCounterOfferAgainstShift } from "@/lib/validations/negotiation";
 import { sanitizeBookingMessage } from "@/lib/security/chat-sanitizer";
+import { isCounterOfferAllowed } from "@/lib/env";
 
 export type PrismaTransaction = Prisma.TransactionClient;
 
@@ -84,6 +85,12 @@ export async function applyShift(
     let hasCounterOffer = false;
     let sanitizedCounterReason: string | null = null;
     if (proposedPayAmount !== undefined && proposedPayAmount !== null) {
+      if (!isCounterOfferAllowed()) {
+        throw new DomainError(
+          "FORBIDDEN",
+          "Negosiasi tarif tidak diaktifkan untuk shift Raapid Barbershop."
+        );
+      }
       validateCounterOfferAgainstShift({
         proposedPayAmount,
         basePayAmount: shift.payAmount,

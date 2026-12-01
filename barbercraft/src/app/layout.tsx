@@ -12,13 +12,13 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
-  title: "BarberCraft - Solusi Outsourcing Capster & Tenaga Kerja Barbershop",
+  title: "Raapid Barbershop - Portal Mitra Capster & Jadwal Shift",
   description:
-    "Penyedia tenaga capster terlatih dan tersertifikasi siap ditempatkan di barbershop Anda. Fleksibel, profesional, dan bebas drama rekrutmen.",
+    "Portal resmi rekrutmen, penjadwalan shift harian, dan payroll langsung mitra capster Raapid Barbershop tanpa potongan.",
   appleWebApp: {
     capable: true,
     statusBarStyle: "default",
-    title: "BarberCraft",
+    title: "Raapid Barbershop",
   },
   icons: {
     apple: "/icons/apple-touch-icon.png",

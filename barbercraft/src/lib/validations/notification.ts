@@ -16,8 +16,12 @@ export const NotificationDataSchema = z
     bookingId: z.string().uuid().or(z.string().min(1)).optional(),
     reportId: z.string().uuid().or(z.string().min(1)).optional(),
     mediaId: z.string().uuid().optional(),
-    mediaKind: z.enum(["AVATAR", "PORTFOLIO", "CERTIFICATE", "SHOP_PHOTO", "KYC_ID"]).optional(),
+    mediaKind: z
+      .enum(["AVATAR", "PORTFOLIO", "CERTIFICATE", "SHOP_PHOTO", "KYC_ID", "PAYMENT_PROOF"])
+      .optional(),
     mediaLabel: z.string().optional(),
+    transactionId: z.string().min(1).optional(),
+    payoutMethod: z.enum(["TRANSFER", "CASH"]).optional(),
     resolutionNote: z.string().optional(),
     reason: z.string().optional(),
     startTimeWib: z.string().optional(),

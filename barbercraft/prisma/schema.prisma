@@ -54,6 +54,7 @@ enum TransactionType {
 enum TransactionStatus {
   PENDING
   ESCROWED
+  AWAITING_CONFIRMATION
   COMPLETED
   FAILED
 }
@@ -151,6 +152,9 @@ enum NotificationType {
   COUNTER_OFFER_SUBMITTED
   COUNTER_OFFER_DECIDED
   TIP_RECEIVED
+  PAYOUT_MARKED_PAID
+  PAYOUT_CONFIRMED_BY_CAPSTER
+  PAYOUT_DISPUTED
 }
 
 enum CheckInMethod {
@@ -165,6 +169,7 @@ enum MediaKind {
   CERTIFICATE
   SHOP_PHOTO
   KYC_ID
+  PAYMENT_PROOF
 }
 
 enum MediaVisibility {
@@ -552,6 +557,12 @@ model Transaction {
   receiptNumber String?           @unique
   bankName      String?
   accountNumber String?
+  payoutMethod  String?
+  payoutNote    String?
+  proofMediaId  String?
+  markedPaidAt  DateTime?
+  confirmedByCapsterAt DateTime?
+  disputeReason String?
   paidAt        DateTime?
 
   createdAt     DateTime          @default(now())
@@ -560,6 +571,8 @@ model Transaction {
 
   @@index([userId, createdAt])
   @@index([userId, status])
+  @@index([proofMediaId])
+  @@index([status, markedPaidAt])
 }
 
 model PaymentOrder {

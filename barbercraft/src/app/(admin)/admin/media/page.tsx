@@ -9,7 +9,7 @@ export default async function AdminMediaPage() {
   await requireAdmin();
 
   const mediaRows = await prisma.media.findMany({
-    where: { removedAt: null, kind: { not: "KYC_ID" } },
+    where: { removedAt: null, kind: { notIn: ["KYC_ID", "PAYMENT_PROOF"] } },
     orderBy: { createdAt: "desc" },
     take: 60,
     select: {

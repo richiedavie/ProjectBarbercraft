@@ -19,7 +19,7 @@ export default async function CapsterLayout({
   }
 
   if (user.role === "UNASSIGNED") {
-    redirect("/register/role");
+    redirect("/register");
   }
 
   if (user.role === "OWNER") {

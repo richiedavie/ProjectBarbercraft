@@ -82,19 +82,19 @@ export default function RegisterBarberPage() {
   };
 
   return (
-    <div className="bg-[#fcf9f8] text-[#1b1b1b] min-h-screen flex flex-col justify-between font-sans selection:bg-[#f26b21] selection:text-white">
+    <div className="bg-[#FFF9F0] text-[#1B1B1B] min-h-screen flex flex-col justify-between font-sans selection:bg-[#F26B21] selection:text-white">
       {/* Top App Bar / Header */}
-      <header className="sticky top-0 left-0 right-0 z-50 bg-[#fcf9f8]/90 backdrop-blur-md border-b border-[#e5e2e1] shadow-[0_1px_8px_rgba(0,0,0,0.04)]">
+      <header className="sticky top-0 left-0 right-0 z-50 bg-white border-b border-[#E6DFD3]">
         <div className="h-16 sm:h-[72px] max-w-[1200px] mx-auto px-4 sm:px-8 flex items-center justify-between">
           {/* Logo & Brand */}
-          <Link href="/" className="flex items-center gap-2.5 sm:gap-3 group">
-            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-lg bg-[#f1dccc] flex items-center justify-center text-[#f26b21] transition-transform group-hover:scale-105">
-              <span className="material-symbols-outlined text-[20px] sm:text-[24px]">
+          <Link href="/" className="flex items-center gap-2.5 sm:gap-3">
+            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-[8px] bg-[#F26B21] flex items-center justify-center text-white">
+              <span className="material-symbols-outlined text-[20px] sm:text-[22px]">
                 content_cut
               </span>
             </div>
-            <span className="text-[18px] sm:text-[20px] font-bold text-[#1b1b1b] tracking-tight">
-              Barber<span className="text-[#f26b21]">Craft</span>
+            <span className="text-[18px] sm:text-[20px] font-bold text-[#1B1B1B] tracking-tight">
+              Raapid <span className="text-[#F26B21]">Barbershop</span>
             </span>
           </Link>
 
@@ -102,56 +102,46 @@ export default function RegisterBarberPage() {
           <div className="flex items-center gap-3 sm:gap-4">
             <Link
               href="/login"
-              className="text-xs sm:text-sm font-semibold text-[#5e5e5e] hover:text-[#1b1b1b] transition-colors"
+              className="text-xs sm:text-sm font-bold text-[#1B1B1B] hover:text-[#F26B21] transition-colors"
             >
-              Keluar
+              Sudah Punya Akun? Masuk
             </Link>
-            <div className="w-8 h-8 rounded-full bg-[#a23f00] flex items-center justify-center text-white shadow-xs">
-              <span className="material-symbols-outlined text-[18px]">person</span>
-            </div>
           </div>
         </div>
       </header>
 
       {/* Main Container */}
-      <main className="w-full flex-grow flex flex-col items-center justify-center py-10 sm:py-16 px-4 sm:px-6 animate-fade-in-up">
+      <main className="w-full flex-grow flex flex-col items-center justify-center py-10 sm:py-16 px-4 sm:px-6">
         <div className="w-full max-w-[1100px] flex flex-col lg:flex-row items-start justify-between gap-10 lg:gap-16">
-          {/* LEFT COLUMN: Progress & Info */}
+          {/* LEFT COLUMN: Info */}
           <div className="w-full lg:w-[380px] xl:w-[400px] shrink-0 flex flex-col items-start pt-1">
-            {/* Progress Label */}
-            <span className="text-xs sm:text-sm font-semibold text-[#5e5e5e]">
-              Langkah 2 dari 2: Profil Keahlian
+            <span className="text-xs font-bold uppercase tracking-wider text-[#F26B21] border border-[#E6DFD3] bg-white px-2.5 py-1 rounded-[6px]">
+              Pendaftaran Mitra Capster
             </span>
 
-            {/* 2-Segment Progress Bar (Both Active) */}
-            <div className="w-full grid grid-cols-2 gap-1.5 mt-2.5">
-              <div className="h-1 bg-[#f26b21] rounded-full"></div>
-              <div className="h-1 bg-[#f26b21] rounded-full"></div>
-            </div>
-
             {/* Heading */}
-            <h1 className="text-3xl sm:text-4xl md:text-[44px] font-extrabold text-[#1b1b1b] tracking-tight mt-6 sm:mt-8 leading-[1.15]">
-              Lengkapi Profil Keahlian
+            <h1 className="text-3xl sm:text-4xl md:text-[40px] font-extrabold text-[#1B1B1B] tracking-tight mt-4 leading-[1.15]">
+              Gabung Tim Capster Raapid Barbershop
             </h1>
 
             {/* Subtext */}
-            <p className="text-sm sm:text-base text-[#5e5e5e] mt-3 sm:mt-4 leading-relaxed font-normal">
-              Profil ini dilihat barbershop saat Anda melamar atau menerima tugas shift.
+            <p className="text-sm sm:text-base text-[#5C5C5C] mt-3 sm:mt-4 leading-relaxed font-normal">
+              Lengkapi profil keahlian Anda untuk mulai melamar jadwal shift di gerai Raapid Barbershop dan menerima bayaran langsung tanpa potongan.
             </p>
 
             {/* Back Link */}
             <Link
-              className="inline-flex items-center gap-2 mt-8 sm:mt-12 text-[#5e5e5e] hover:text-[#1b1b1b] transition-all duration-200 hover:-translate-x-1 text-xs sm:text-sm font-bold"
-              href="/register/role"
+              className="inline-flex items-center gap-2 mt-8 text-[#5C5C5C] hover:text-[#1B1B1B] text-xs sm:text-sm font-bold"
+              href="/"
             >
               <span className="material-symbols-outlined text-[18px]">arrow_back</span>
-              <span>Kembali</span>
+              <span>Kembali ke Beranda</span>
             </Link>
           </div>
 
           {/* RIGHT COLUMN: Form Card */}
           <div className="w-full lg:w-[600px] xl:w-[640px] shrink-0">
-            <div className="bg-white border border-[#e6dfd3]/80 rounded-[14px] p-6 sm:p-10 shadow-[0_1px_3px_rgba(0,0,0,0.04)] transition-all duration-300 hover:shadow-md">
+            <div className="bg-white border border-[#E6DFD3] rounded-[12px] p-6 sm:p-10">
               <form className="flex flex-col space-y-5 sm:space-y-6" onSubmit={handleSubmit}>
                 {/* 1. Nama Lengkap */}
                 <div className="flex flex-col space-y-1.5 sm:space-y-2">
@@ -389,10 +379,10 @@ export default function RegisterBarberPage() {
       </main>
 
       {/* Footer */}
-      <footer className="w-full bg-[#f6f3f2] border-t border-[#e6dfd3]/60 py-6 px-4 sm:px-8">
-        <div className="max-w-[1200px] mx-auto flex flex-col md:flex-row items-center justify-between text-[#594238] text-xs gap-3">
+      <footer className="w-full bg-white border-t border-[#E6DFD3] py-6 px-4 sm:px-8">
+        <div className="max-w-[1200px] mx-auto flex flex-col md:flex-row items-center justify-between text-[#5C5C5C] text-xs gap-3">
           <p className="text-center md:text-left">
-            © 2026 BarberCraft. Solusi Digital Barbershop &amp; Tukang Cukur Profesional.
+            © 2026 Raapid Barbershop. Portal Resmi Mitra Capster &amp; Penjadwalan Shift.
           </p>
           <div className="flex items-center gap-5 sm:gap-6">
             <a className="hover:text-[#1b1b1b] transition-colors" href="#">

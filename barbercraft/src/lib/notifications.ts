@@ -397,6 +397,38 @@ export function renderNotificationContent(
         ),
         link: "/capster/dompet",
       };
+    case "PAYOUT_MARKED_PAID":
+      return {
+        title: copy.payroll.notifMarkedTitle,
+        message: copy.payroll.notifMarkedMsg(
+          data.shopName ?? copy.brand,
+          data.shiftTitle ?? "",
+          data.amount ? formatRupiah(data.amount) : "",
+          data.payoutMethod === "CASH" ? copy.payroll.methodCash : copy.payroll.methodTransfer
+        ),
+        link: "/capster/dompet",
+      };
+    case "PAYOUT_CONFIRMED_BY_CAPSTER":
+      return {
+        title: copy.payroll.notifConfirmedTitle,
+        message: copy.payroll.notifConfirmedMsg(
+          data.actorName ?? "Capster",
+          data.shiftTitle ?? "",
+          data.amount ? formatRupiah(data.amount) : ""
+        ),
+        link: "/owner/pembayaran",
+      };
+    case "PAYOUT_DISPUTED":
+      return {
+        title: copy.payroll.notifDisputedTitle,
+        message: copy.payroll.notifDisputedMsg(
+          data.actorName ?? "Capster",
+          data.shiftTitle ?? "",
+          data.amount ? formatRupiah(data.amount) : "",
+          data.reason ?? "Dana belum diterima"
+        ),
+        link: userRole === "OWNER" ? "/owner/pembayaran" : "/admin/laporan",
+      };
     default:
       return {
         title: "Pemberitahuan",

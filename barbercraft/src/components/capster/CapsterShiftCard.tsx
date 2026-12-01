@@ -11,9 +11,10 @@ import type { AvailableShiftItem } from "@/lib/queries/capster";
 
 export interface CapsterShiftCardProps {
   shift: AvailableShiftItem & { distanceLabel?: string; matchScore?: number };
+  allowCounterOffer?: boolean;
 }
 
-export function CapsterShiftCard({ shift }: CapsterShiftCardProps) {
+export function CapsterShiftCard({ shift, allowCounterOffer = true }: CapsterShiftCardProps) {
   const [isPending, startTransition] = React.useTransition();
   const [error, setError] = React.useState<string | null>(null);
   const [showCounter, setShowCounter] = React.useState(false);
@@ -123,7 +124,7 @@ export function CapsterShiftCard({ shift }: CapsterShiftCardProps) {
       )}
 
       {/* Opsi Negosiasi Tarif (Counter-Offer) */}
-      {!isApplied && (
+      {!isApplied && allowCounterOffer && (
         <div className="mt-4 pt-3 border-t border-[#E6DFD3]/60 space-y-2.5">
           <label className="inline-flex items-center gap-2 text-xs font-bold text-[#1B1B1B] cursor-pointer">
             <input

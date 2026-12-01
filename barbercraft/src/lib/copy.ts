@@ -3,22 +3,22 @@
  * Strictly in Bahasa Indonesia without extra fluff.
  */
 export const copy = {
-  brand: "BarberCraft",
+  brand: "Raapid Barbershop",
   logout: "Keluar",
   dashboardBtn: "Ke Dashboard",
   completeRegistrationBtn: "Lengkapi Pendaftaran",
   
   landingNav: {
-    catalog: "Katalog Capster",
-    schemes: "Skema Penempatan",
-    howItWorks: "Cara Sewa",
+    catalog: "Tim Capster",
+    schemes: "Skema Shift",
+    howItWorks: "Alur Kerja",
     advantages: "Keunggulan",
-    joinCapster: "Gabung Jadi Capster",
-    rentCapster: "Sewa Capster",
+    joinCapster: "Masuk Portal Shift",
+    rentCapster: "Daftar Jadi Capster Raapid",
   },
   
   roles: {
-    owner: "OWNER",
+    owner: "PENGELOLA CABANG",
     capster: "CAPSTER",
     unassigned: "UNASSIGNED",
   },
@@ -28,7 +28,8 @@ export const copy = {
     shift: "Shift",
     applicants: "Pelamar",
     capsters: "Direktori Capster",
-    barbershop: "Barbershop",
+    payroll: "Payroll & Bayar",
+    barbershop: "Cabang",
   },
 
   capsterNav: {
@@ -778,9 +779,9 @@ export const copy = {
     emptyRows: "Belum ada transaksi pada periode bulan ini.",
   },
   featuredCapsters: {
-    sectionTitle: "Capster Siap Ditempatkan",
+    sectionTitle: "Tim Capster Aktif Raapid Barbershop",
     sectionSubtitle:
-      "Pilih profil capster internal binaan BarberCraft sesuai spesialisasi dan kebutuhan barbershop Anda.",
+      "Profil capster terverifikasi yang aktif mengisi jadwal shift dan penugasan di gerai Raapid Barbershop.",
     statusAvailable: "TERSEDIA",
     statusOnDuty: "SEDANG BERTUGAS",
     statusDayOff: "SEDANG LIBUR",
@@ -792,14 +793,64 @@ export const copy = {
     requestBtn: "Request Penempatan",
     emptyHeading: "Belum Ada Capster Terdaftar Saat Ini",
     emptySubtitle:
-      "Jadilah mitra capster pertama di BarberCraft atau daftarkan barbershop Anda untuk mempublikasikan shift harian.",
-    registerCapsterBtn: "Gabung Jadi Capster",
+      "Jadilah mitra capster Raapid Barbershop untuk mengambil jadwal shift harian dan menerima pembayaran langsung tanpa potongan.",
+    registerCapsterBtn: "Daftar Jadi Capster Raapid",
     experienceLabel: (years: number | null) =>
       years && years > 0 ? `${years} Th Pengalaman` : "Mitra Capster",
     completedMeta: (completedCount: number, uniqueShopsCount: number) =>
       completedCount > 0
-        ? `${completedCount} shift selesai di ${uniqueShopsCount} barbershop`
-        : "Siap menerima penugasan shift barbershop",
+        ? `${completedCount} shift selesai di ${uniqueShopsCount} cabang Raapid`
+        : "Siap menerima penugasan shift Raapid Barbershop",
+  },
+  payroll: {
+    pageTitle: "Payroll & Pembayaran Capster",
+    pageSubtitle:
+      "Kelola pembayaran langsung ke capster (0% potongan platform) disertai bukti transfer dan konfirmasi 2 arah.",
+    markPaidBtn: "Tandai Sudah Dibayar",
+    modalTitle: "Konfirmasi Pembayaran ke Capster",
+    modalSubtitle:
+      "Pilih metode pembayaran langsung. Status akan menunggu konfirmasi penerima hingga capster menyetujui atau otomatis lunas dalam 48 jam.",
+    methodTransfer: "Transfer Bank / E-Wallet",
+    methodCash: "Tunai di Gerai",
+    uploadProofLabel: "Foto / Screenshot Bukti Transfer (Wajib)",
+    uploadProofOptionalLabel: "Foto Bukti / Kuitansi (Opsional)",
+    cashNoteLabel: "Catatan Penyerahan Tunai (Wajib)",
+    cashNotePlaceholder: "Contoh: Diserahkan tunai oleh kepala cabang di kasir gerai.",
+    transferNotePlaceholder: "Opsional: Referensi transfer BCA / DANA / GoPay",
+    submitPaidBtn: "Kirim Bukti & Tandai Dibayar",
+    submittingBtn: "Memproses...",
+    viewProofBtn: "Lihat Bukti Transfer",
+    statusPending: "Belum Dibayar",
+    statusAwaiting: "Menunggu Konfirmasi Capster",
+    statusCompleted: "Lunas & Terkonfirmasi",
+    statusDisputed: "Dalam Sanggahan",
+    confirmReceivedBtn: "Konfirmasi Dana Diterima",
+    disputeBtn: "Dana Belum Masuk / Sanggah",
+    disputeModalTitle: "Sanggah Pembayaran Belum Masuk",
+    disputeModalHelper:
+      "Jelaskan kendala pembayaran (minimal 10 karakter). Laporan akan diteruskan ke HR/Admin Raapid Barbershop untuk ditindaklanjuti.",
+    disputeSubmitBtn: "Kirim Sanggahan ke Admin",
+    autoConfirmHint:
+      "Pembayaran akan otomatis berstatus lunas setelah 48 jam jika tidak disanggah.",
+    notifMarkedTitle: "Pembayaran Dikirim Pengelola",
+    notifMarkedMsg: (shopName: string, shiftTitle: string, amountFormatted: string, methodLabel: string) =>
+      `${shopName} menandai pembayaran ${amountFormatted} untuk shift ${shiftTitle} via ${methodLabel}. Mohon cek dan konfirmasi dana diterima.`,
+    notifConfirmedTitle: "Dana Dikonfirmasi Diterima Capster",
+    notifConfirmedMsg: (actorName: string, shiftTitle: string, amountFormatted: string) =>
+      `${actorName} telah mengonfirmasi penerimaan dana ${amountFormatted} untuk shift ${shiftTitle}.`,
+    notifDisputedTitle: "Sanggahan Pembayaran Capster",
+    notifDisputedMsg: (actorName: string, shiftTitle: string, amountFormatted: string, reason: string) =>
+      `${actorName} menyanggah pembayaran ${amountFormatted} untuk shift ${shiftTitle}: ${reason}`,
+  },
+  directSlip: {
+    title: "SLIP PEMBAYARAN MITRA — RAAPID BARBERSHOP",
+    slipNumberLabel: "Nomor Slip",
+    statusAwaiting: "MENUNGGU KONFIRMASI CAPSTER",
+    statusConfirmedCapster: "Dikonfirmasi Diterima Capster",
+    statusAutoConfirmed: "Otomatis Lunas (48 Jam)",
+    statusDisputed: "Dalam Sanggahan",
+    proofLinkLabel: "Lihat Bukti Transfer",
+    zeroFeeLabel: "Potongan Platform (0%)",
   },
 } as const;
 

@@ -26,7 +26,7 @@ export function LandingNavbarClient({ user }: LandingNavbarClientProps) {
       ? "/owner"
       : user?.role === "CAPSTER"
       ? "/capster"
-      : "/register/role";
+      : "/register";
 
   const dashboardLabel =
     user?.role === "UNASSIGNED"
@@ -106,8 +106,8 @@ export function LandingNavbarClient({ user }: LandingNavbarClientProps) {
                 {copy.landingNav.joinCapster}
               </Link>
               <Link
-                className="bg-[#F26B21] hover:bg-[#D85812] active:scale-95 text-white text-xs px-3.5 sm:px-5 py-2 sm:py-2.5 rounded-[10px] transition-all duration-150 font-bold inline-flex items-center gap-1.5 shrink-0"
-                href="/login"
+                className="bg-[#F26B21] hover:bg-[#D85812] text-white text-xs px-3.5 sm:px-5 py-2 sm:py-2.5 rounded-[10px] transition-colors font-bold inline-flex items-center gap-1.5 shrink-0"
+                href="/register"
               >
                 <span className="material-symbols-outlined text-base">person_add</span>
                 <span>{copy.landingNav.rentCapster}</span>
@@ -201,8 +201,8 @@ export function LandingNavbarClient({ user }: LandingNavbarClientProps) {
                 {copy.landingNav.joinCapster}
               </Link>
               <Link
-                className="bg-[#F26B21] hover:bg-[#D85812] active:scale-95 text-white text-xs px-3.5 py-2.5 rounded-[10px] font-bold flex items-center justify-center gap-1.5"
-                href="/login"
+                className="bg-[#F26B21] hover:bg-[#D85812] text-white text-xs px-3.5 py-2.5 rounded-[10px] font-bold flex items-center justify-center gap-1.5"
+                href="/register"
                 onClick={() => setMobileMenuOpen(false)}
               >
                 <span className="material-symbols-outlined text-base">person_add</span>

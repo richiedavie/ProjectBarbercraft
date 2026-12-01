@@ -14,7 +14,10 @@ export default async function LoginLayout({
     if (user.role === "CAPSTER") {
       redirect("/capster");
     }
-    redirect("/register/role");
+    if (user.role === "ADMIN") {
+      redirect("/admin");
+    }
+    redirect("/register");
   }
 
   return <>{children}</>;

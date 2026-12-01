@@ -14,9 +14,10 @@ export default async function RegisterLayout({
     if (user.role === "CAPSTER") {
       redirect("/capster");
     }
-    // If role is UNASSIGNED, the user can stay on /register/* to complete registration
+    if (user.role === "ADMIN") {
+      redirect("/admin");
+    }
   }
 
   return <>{children}</>;
 }
-

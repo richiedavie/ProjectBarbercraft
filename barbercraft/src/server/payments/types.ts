@@ -1,15 +1,20 @@
 import type { PaymentChannel, PayoutChannel } from "@prisma/client";
 import { DomainError } from "@/server/errors";
+import { getPlatformFeePercent } from "@/lib/env";
 import {
   ALLOWED_PAYMENT_CHANNELS,
   ALLOWED_PAYOUT_CHANNELS,
 } from "@/lib/validations/payment";
 
-export const PLATFORM_FEE_RATE = 0.05; // 5% biaya layanan platform
+export const PLATFORM_FEE_RATE = 0.05; // 5% biaya layanan platform default
 export const PLATFORM_FEE_MIN = 2500;  // Minimal Rp 2.500
 
 export function calculatePlatformFee(shiftAmount: number): number {
-  return Math.max(PLATFORM_FEE_MIN, Math.round(shiftAmount * PLATFORM_FEE_RATE));
+  const pct = getPlatformFeePercent();
+  if (pct <= 0) {
+    return 0;
+  }
+  return Math.max(PLATFORM_FEE_MIN, Math.round(shiftAmount * (pct / 100)));
 }
 
 export function assertAllowedPaymentChannel(

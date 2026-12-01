@@ -59,6 +59,9 @@ export interface OwnerMonthlyFinanceRow {
   totalAmount: number;
   status: string;
   paymentChannel: string;
+  payoutMethod: string | null;
+  proofMediaId: string | null;
+  transactionStatus: string | null;
 }
 
 export interface OwnerMonthlyFinancialReport {
@@ -180,7 +183,10 @@ export async function getOwnerMonthlyFinancialReport(
       tipAmount,
       totalAmount,
       status: b.status,
-      paymentChannel: b.paymentOrder?.channel ?? "MANUAL",
+      paymentChannel: b.paymentOrder?.channel ?? (b.transaction?.payoutMethod ?? "MANUAL"),
+      payoutMethod: b.transaction?.payoutMethod ?? null,
+      proofMediaId: b.transaction?.proofMediaId ?? null,
+      transactionStatus: b.transaction?.status ?? null,
     });
   }
 
@@ -212,6 +218,8 @@ export interface CapsterMonthlyFinanceRow {
   tipAmount: number;
   netTotal: number;
   payoutStatus: string;
+  payoutMethod: string | null;
+  proofMediaId: string | null;
 }
 
 export interface CapsterMonthlyFinancialReport {
@@ -325,6 +333,8 @@ export async function getCapsterMonthlyFinancialReport(
       tipAmount,
       netTotal,
       payoutStatus: b.transaction?.status ?? b.status,
+      payoutMethod: b.transaction?.payoutMethod ?? null,
+      proofMediaId: b.transaction?.proofMediaId ?? null,
     });
   }
 

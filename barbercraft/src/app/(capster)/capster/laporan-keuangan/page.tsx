@@ -120,7 +120,17 @@ export default async function CapsterMonthlyFinancePage({ searchParams }: PagePr
                   <td className="px-4 py-3 text-right font-bold text-[#1B1B1B]">
                     {formatRupiah(r.netTotal)}
                   </td>
-                  <td className="px-4 py-3 text-right no-print">
+                  <td className="px-4 py-3 text-right no-print space-x-3">
+                    {r.proofMediaId && (
+                      <a
+                        href={`/api/media/${r.proofMediaId}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="text-xs font-bold text-[#0F5C3A] hover:underline"
+                      >
+                        Bukti
+                      </a>
+                    )}
                     <Link
                       href={`/invoice/${r.bookingId}`}
                       className="text-xs font-bold text-[#F26B21] hover:underline"

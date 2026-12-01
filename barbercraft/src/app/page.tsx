@@ -48,65 +48,67 @@ export default async function Home() {
       {/* MAIN CANVAS */}
       <main className="w-full flex-grow">
         {/* HERO SECTION */}
-        <section className="max-w-6xl mx-auto px-4 sm:px-6 md:px-8 pt-8 sm:pt-10 pb-12 sm:pb-16 animate-fade-in-up">
+        <section className="max-w-6xl mx-auto px-4 sm:px-6 md:px-8 pt-8 sm:pt-10 pb-12 sm:pb-16">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
             {/* Left Column (60%) */}
             <div className="lg:col-span-7 flex flex-col justify-center">
+              <span className="inline-block w-fit text-xs font-bold uppercase tracking-wider text-[#F26B21] border border-[#E6DFD3] bg-white px-3 py-1 rounded-[6px] mb-4">
+                Portal Resmi Capster — Raapid Barbershop
+              </span>
               <h1 className="text-3xl sm:text-4xl md:text-5xl font-extrabold text-[#1B1B1B] leading-[1.2] sm:leading-[1.15] tracking-tight">
-                Outsourcing Capster Handal untuk Barbershop Anda.
+                Jadwal Shift &amp; Karier Capster di Raapid Barbershop.
               </h1>
               <p className="text-sm sm:text-base text-[#5C5C5C] font-medium mt-4 sm:mt-5 max-w-xl leading-relaxed">
-                Kami melatih, menguji, dan menempatkan capster profesional langsung ke barbershop Anda.
-                Tersedia untuk pengganti shift harian, kontrak bulanan, hingga tim ekspansi cabang baru tanpa pusing rekrutmen.
+                Bergabung sebagai mitra capster resmi Raapid Barbershop. Pilih jadwal shift harian yang sesuai waktu Anda, absensi langsung di gerai, dan terima pembayaran penuh tanpa potongan komisi.
               </p>
 
               {/* Buttons */}
               <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 sm:gap-3.5 mt-6 sm:mt-8">
-                <a
-                  className="bg-[#F26B21] hover:bg-[#D85812] hover:shadow-lg hover:shadow-[#F26B21]/20 active:scale-95 text-white font-bold py-3.5 px-6 sm:px-8 rounded-[10px] text-sm sm:text-base text-center transition-all duration-200 inline-flex justify-center items-center gap-2"
-                  href="#katalog-capster"
+                <Link
+                  className="bg-[#F26B21] hover:bg-[#D85812] text-white font-bold py-3.5 px-6 sm:px-8 rounded-[10px] text-sm sm:text-base text-center transition-colors inline-flex justify-center items-center gap-2"
+                  href="/register"
                 >
-                  <span className="material-symbols-outlined text-lg sm:text-xl">person_search</span>
-                  <span>Pilih Capster Siap Kerja</span>
-                </a>
-                <a
-                  className="bg-white hover:bg-[#F7F2E8] hover:border-[#F26B21] hover:shadow-sm active:scale-95 text-[#1B1B1B] border border-[#1B1B1B] font-bold py-3.5 px-6 sm:px-8 rounded-[10px] text-sm sm:text-base text-center transition-all duration-200 inline-flex justify-center items-center gap-2"
-                  href="#rekrut-sekarang"
+                  <span className="material-symbols-outlined text-lg sm:text-xl">person_add</span>
+                  <span>Daftar Jadi Capster Raapid</span>
+                </Link>
+                <Link
+                  className="bg-white hover:bg-[#FFF9F0] text-[#1B1B1B] border border-[#1B1B1B] font-bold py-3.5 px-6 sm:px-8 rounded-[10px] text-sm sm:text-base text-center transition-colors inline-flex justify-center items-center gap-2"
+                  href="/login"
                 >
-                  <span className="material-symbols-outlined text-lg sm:text-xl">support_agent</span>
-                  <span>Konsultasi Kebutuhan</span>
-                </a>
+                  <span className="material-symbols-outlined text-lg sm:text-xl">login</span>
+                  <span>Masuk Portal Shift</span>
+                </Link>
               </div>
 
               {/* Trust Badges */}
               <div className="flex flex-col sm:flex-row sm:items-center gap-4 sm:gap-6 mt-8 pt-6 border-t border-[#E6DFD3]">
-                <div className="flex items-center gap-2 transition-transform duration-200 hover:translate-x-1">
-                  <span className="material-symbols-outlined text-[#236B47]">verified_user</span>
-                  <span className="text-xs sm:text-sm font-semibold text-[#1B1B1B]">100% Lulus Uji Standar BarberCraft</span>
+                <div className="flex items-center gap-2">
+                  <span className="material-symbols-outlined text-[#0F5C3A]">verified_user</span>
+                  <span className="text-xs sm:text-sm font-semibold text-[#1B1B1B]">100% Upah Utuh Tanpa Potongan Komisi</span>
                 </div>
-                <div className="flex items-center gap-2 transition-transform duration-200 hover:translate-x-1">
-                  <span className="material-symbols-outlined text-[#236B47]">published_with_changes</span>
-                  <span className="text-xs sm:text-sm font-semibold text-[#1B1B1B]">Garansi Ganti Capster 24 Jam</span>
+                <div className="flex items-center gap-2">
+                  <span className="material-symbols-outlined text-[#0F5C3A]">payments</span>
+                  <span className="text-xs sm:text-sm font-semibold text-[#1B1B1B]">Bukti Transfer &amp; Konfirmasi 2 Arah</span>
                 </div>
               </div>
             </div>
 
             {/* Right Column (40%) */}
             <div className="lg:col-span-5">
-              <div className="relative w-full rounded-[12px] border border-[#E6DFD3] overflow-hidden bg-white shadow-sm hover:shadow-md transition-shadow duration-300 h-[280px] sm:h-[350px] lg:h-[400px] group">
+              <div className="relative w-full rounded-[12px] border border-[#E6DFD3] overflow-hidden bg-white h-[280px] sm:h-[350px] lg:h-[400px]">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
-                  alt="BarberCraft Professional Outsource Capster"
-                  className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-105"
+                  alt="Capster Profesional Raapid Barbershop"
+                  className="w-full h-full object-cover"
                   src="https://images.unsplash.com/photo-1593702295094-aea22597af65?auto=format&fit=crop&w=1000&q=85"
                 />
-                <div className="absolute bottom-3 left-3 right-3 sm:bottom-4 sm:left-4 sm:right-4 bg-white/95 backdrop-blur-sm border border-[#E6DFD3] p-3 rounded-lg shadow-sm flex items-center justify-between transition-all duration-300 group-hover:border-[#F26B21]/40">
+                <div className="absolute bottom-3 left-3 right-3 sm:bottom-4 sm:left-4 sm:right-4 bg-white border border-[#E6DFD3] p-3 rounded-[10px] flex items-center justify-between">
                   <div>
-                    <span className="text-xs font-bold text-[#1B1B1B] block">Siap Penempatan Instan</span>
-                    <span className="text-[10px] sm:text-[11px] text-[#5C5C5C]">Wilayah Jabodetabek & sekitarnya</span>
+                    <span className="text-xs font-bold text-[#1B1B1B] block">Jadwal Shift Fleksibel</span>
+                    <span className="text-[10px] sm:text-[11px] text-[#5C5C5C]">Gerai Resmi Raapid Barbershop</span>
                   </div>
-                  <span className="bg-[#E7EFEA] text-[#0F5C3A] text-[11px] sm:text-xs font-bold px-2 sm:px-2.5 py-1 rounded-md shrink-0">
-                    25+ Siap Tugaskan
+                  <span className="border border-[#0F5C3A] bg-[#FFF9F0] text-[#0F5C3A] text-[11px] sm:text-xs font-bold px-2 sm:px-2.5 py-1 rounded-[6px] shrink-0">
+                    0% Potongan
                   </span>
                 </div>
               </div>
@@ -262,475 +264,283 @@ export default async function Home() {
           )}
         </section>
 
-        {/* TIGA SKEMA OUTSOURCING */}
+        {/* TIGA SKEMA SHIFT RAAPID BARBERSHOP */}
         <section className="max-w-6xl mx-auto px-4 sm:px-6 md:px-8 py-10 sm:py-12" id="skema-outsourcing">
           <div className="mb-6 sm:mb-8">
             <h2 className="text-[24px] sm:text-[28px] md:text-[30px] font-bold text-[#1B1B1B]">
-              Skema Outsourcing yang Fleksibel
+              Skema Shift di Raapid Barbershop
             </h2>
             <p className="text-xs sm:text-sm text-[#5C5C5C] mt-1">
-              Sesuaikan dengan situasi barbershop Anda: darurat capster cuti, jam sibuk akhir pekan, atau ekspansi.
+              Pilih jadwal kerja yang sesuai dengan ketersediaan Anda: shift pengganti harian, jadwal akhir pekan, atau penugasan rutin cabang.
             </p>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
             {/* Skema 1 */}
-            <div className="bg-white border border-[#E6DFD3] rounded-[12px] p-6 shadow-sm flex flex-col justify-between hover:border-[#F26B21]/60 transition-all duration-300 hover:-translate-y-1 hover:shadow-md group">
+            <div className="bg-white border border-[#E6DFD3] rounded-[12px] p-6 flex flex-col justify-between">
               <div>
-                <div className="w-12 h-12 rounded-[10px] bg-[#FFF9F0] border border-[#E6DFD3] flex items-center justify-center text-[#F26B21] mb-5 transition-transform duration-300 group-hover:scale-110">
+                <div className="w-12 h-12 rounded-[10px] bg-[#FFF9F0] border border-[#E6DFD3] flex items-center justify-center text-[#F26B21] mb-5">
                   <span className="material-symbols-outlined text-2xl">schedule</span>
                 </div>
-                <h3 className="text-xl font-bold text-[#1B1B1B] mb-2 group-hover:text-[#F26B21] transition-colors">Shift Harian &amp; Pengganti</h3>
+                <h3 className="text-xl font-bold text-[#1B1B1B] mb-2">Shift Harian &amp; Pengganti</h3>
                 <p className="text-sm text-[#5C5C5C] leading-relaxed">
-                  Solusi cepat saat capster Anda mendadak sakit atau libur. Penempatan 1-7 hari tanpa komitmen panjang.
+                  Ambil jadwal shift harian saat gerai Raapid Barbershop membutuhkan tambahan capster atau pengganti mendadak.
                 </p>
               </div>
               <div className="mt-6 pt-4 border-t border-[#E6DFD3]">
-                <a
-                  className="text-[#F26B21] font-semibold text-sm inline-flex items-center gap-1 hover:underline transition-transform duration-200 hover:translate-x-1"
-                  href="#rekrut-sekarang"
+                <Link
+                  className="text-[#F26B21] font-semibold text-sm inline-flex items-center gap-1 hover:underline"
+                  href="/register"
                 >
-                  <span>Minta capster harian</span>
+                  <span>Daftar &amp; ambil shift</span>
                   <span className="material-symbols-outlined text-base">arrow_forward</span>
-                </a>
+                </Link>
               </div>
             </div>
 
             {/* Skema 2 */}
-            <div className="bg-white border border-[#E6DFD3] rounded-[12px] p-6 shadow-sm flex flex-col justify-between hover:border-[#F26B21]/60 transition-all duration-300 hover:-translate-y-1 hover:shadow-md group">
+            <div className="bg-white border border-[#E6DFD3] rounded-[12px] p-6 flex flex-col justify-between">
               <div>
-                <div className="w-12 h-12 rounded-[10px] bg-[#FFF9F0] border border-[#E6DFD3] flex items-center justify-center text-[#F26B21] mb-5 transition-transform duration-300 group-hover:scale-110">
-                  <span className="material-symbols-outlined text-2xl">contract</span>
+                <div className="w-12 h-12 rounded-[10px] bg-[#FFF9F0] border border-[#E6DFD3] flex items-center justify-center text-[#F26B21] mb-5">
+                  <span className="material-symbols-outlined text-2xl">bolt</span>
                 </div>
-                <h3 className="text-xl font-bold text-[#1B1B1B] mb-2 group-hover:text-[#F26B21] transition-colors">Kontrak Dedicated (3-12 Bulan)</h3>
+                <h3 className="text-xl font-bold text-[#1B1B1B] mb-2">Shift Mendesak (SOS)</h3>
                 <p className="text-sm text-[#5C5C5C] leading-relaxed">
-                  Penempatan capster tetap untuk gerai Anda. Urusan payroll, BPJS, evaluasi kinerja, dan pengganti saat cuti kami yang tanggung.
+                  Dapatkan notifikasi prioritas untuk shift mendesak hari yang sama dengan tarif yang sudah ditetapkan secara transparan.
                 </p>
               </div>
               <div className="mt-6 pt-4 border-t border-[#E6DFD3]">
-                <a
-                  className="text-[#F26B21] font-semibold text-sm inline-flex items-center gap-1 hover:underline transition-transform duration-200 hover:translate-x-1"
-                  href="#rekrut-sekarang"
+                <Link
+                  className="text-[#F26B21] font-semibold text-sm inline-flex items-center gap-1 hover:underline"
+                  href="/login"
                 >
-                  <span>Konsultasi kontrak</span>
+                  <span>Masuk portal shift</span>
                   <span className="material-symbols-outlined text-base">arrow_forward</span>
-                </a>
+                </Link>
               </div>
             </div>
 
             {/* Skema 3 */}
-            <div className="bg-white border border-[#E6DFD3] rounded-[12px] p-6 shadow-sm flex flex-col justify-between hover:border-[#F26B21]/60 transition-all duration-300 hover:-translate-y-1 hover:shadow-md group">
+            <div className="bg-white border border-[#E6DFD3] rounded-[12px] p-6 flex flex-col justify-between">
               <div>
-                <div className="w-12 h-12 rounded-[10px] bg-[#FFF9F0] border border-[#E6DFD3] flex items-center justify-center text-[#F26B21] mb-5 transition-transform duration-300 group-hover:scale-110">
+                <div className="w-12 h-12 rounded-[10px] bg-[#FFF9F0] border border-[#E6DFD3] flex items-center justify-center text-[#F26B21] mb-5">
                   <span className="material-symbols-outlined text-2xl">storefront</span>
                 </div>
-                <h3 className="text-xl font-bold text-[#1B1B1B] mb-2 group-hover:text-[#F26B21] transition-colors">Paket Cabang Baru &amp; Event</h3>
+                <h3 className="text-xl font-bold text-[#1B1B1B] mb-2">Penugasan Cabang Rutin</h3>
                 <p className="text-sm text-[#5C5C5C] leading-relaxed">
-                  Buka cabang baru tanpa hambatan SDM. Kami sediakan 2-5 capster sekaligus lengkap dengan pelatihan SOP brand Anda.
+                  Bangun skor reliabilitas dan reputasi untuk mendapatkan undangan shift langsung dari kepala cabang Raapid Barbershop.
                 </p>
               </div>
               <div className="mt-6 pt-4 border-t border-[#E6DFD3]">
-                <a
-                  className="text-[#F26B21] font-semibold text-sm inline-flex items-center gap-1 hover:underline transition-transform duration-200 hover:translate-x-1"
-                  href="#rekrut-sekarang"
+                <Link
+                  className="text-[#F26B21] font-semibold text-sm inline-flex items-center gap-1 hover:underline"
+                  href="/register"
                 >
-                  <span>Pelajari paket cabang</span>
+                  <span>Lengkapi profil capster</span>
                   <span className="material-symbols-outlined text-base">arrow_forward</span>
-                </a>
+                </Link>
               </div>
             </div>
           </div>
         </section>
 
-        {/* CARA KERJA OUTSOURCING */}
+        {/* CARA KERJA */}
         <section className="max-w-6xl mx-auto px-4 sm:px-6 md:px-8 py-10 sm:py-12" id="cara-kerja">
           <div className="mb-6 sm:mb-8">
-            <h2 className="text-[24px] sm:text-[28px] md:text-[30px] font-bold text-[#1B1B1B]">Alur Kerja Sama</h2>
+            <h2 className="text-[24px] sm:text-[28px] md:text-[30px] font-bold text-[#1B1B1B]">Alur Kerja Capster</h2>
             <p className="text-xs sm:text-sm text-[#5C5C5C] mt-1">
-              Mudah dan cepat, dari request hingga capster siap melayani pelanggan barbershop Anda.
+              Proses jelas dari pendaftaran hingga pembayaran langsung diterima dan tercatat dalam slip resmi.
             </p>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            {/* Step 1 */}
-            <div className="bg-white border border-[#E6DFD3] rounded-[12px] p-5 shadow-sm relative transition-all duration-300 hover:shadow-md hover:-translate-y-1 hover:border-[#F26B21]/50 group">
-              <div className="w-8 h-8 rounded-full bg-[#1B1B1B] text-white flex items-center justify-center font-bold text-sm mb-4 transition-transform duration-300 group-hover:scale-110 group-hover:bg-[#F26B21]">
+            <div className="bg-white border border-[#E6DFD3] rounded-[12px] p-5">
+              <div className="w-8 h-8 rounded-full bg-[#1B1B1B] text-white flex items-center justify-center font-bold text-sm mb-4">
                 1
               </div>
               <h4 className="text-base font-bold text-[#1B1B1B] mb-1.5">
-                Ajukan Kebutuhan Anda
+                Daftar &amp; Verifikasi KTP
               </h4>
               <p className="text-xs text-[#5C5C5C]">
-                Pilih profil capster atau tentukan kriteria skill, jumlah kursi, lokasi, dan durasi kerja yang diinginkan.
+                Buat akun capster, isi keahlian potong rambut, dan unggah foto KTP untuk lencana terverifikasi.
               </p>
             </div>
 
-            {/* Step 2 */}
-            <div className="bg-white border border-[#E6DFD3] rounded-[12px] p-5 shadow-sm relative transition-all duration-300 hover:shadow-md hover:-translate-y-1 hover:border-[#F26B21]/50 group">
-              <div className="w-8 h-8 rounded-full bg-[#1B1B1B] text-white flex items-center justify-center font-bold text-sm mb-4 transition-transform duration-300 group-hover:scale-110 group-hover:bg-[#F26B21]">
+            <div className="bg-white border border-[#E6DFD3] rounded-[12px] p-5">
+              <div className="w-8 h-8 rounded-full bg-[#1B1B1B] text-white flex items-center justify-center font-bold text-sm mb-4">
                 2
               </div>
-              <h4 className="text-base font-bold text-[#1B1B1B] mb-1.5">Pencocokan &amp; Briefing SOP</h4>
+              <h4 className="text-base font-bold text-[#1B1B1B] mb-1.5">Lamar atau Terima Tawaran</h4>
               <p className="text-xs text-[#5C5C5C]">
-                Kami siapkan capster terbaik dan memberikan pembekalan sesuai SOP serta standard operasional barbershop Anda.
+                Pilih jadwal shift yang cocok di cabang Raapid Barbershop dan koordinasi detailnya via diskusi shift.
               </p>
             </div>
 
-            {/* Step 3 */}
-            <div className="bg-white border border-[#E6DFD3] rounded-[12px] p-5 shadow-sm relative transition-all duration-300 hover:shadow-md hover:-translate-y-1 hover:border-[#F26B21]/50 group">
-              <div className="w-8 h-8 rounded-full bg-[#1B1B1B] text-white flex items-center justify-center font-bold text-sm mb-4 transition-transform duration-300 group-hover:scale-110 group-hover:bg-[#F26B21]">
+            <div className="bg-white border border-[#E6DFD3] rounded-[12px] p-5">
+              <div className="w-8 h-8 rounded-full bg-[#1B1B1B] text-white flex items-center justify-center font-bold text-sm mb-4">
                 3
               </div>
-              <h4 className="text-base font-bold text-[#1B1B1B] mb-1.5">Penempatan &amp; Tugas</h4>
+              <h4 className="text-base font-bold text-[#1B1B1B] mb-1.5">Check-In GPS / PIN Gerai</h4>
               <p className="text-xs text-[#5C5C5C]">
-                Capster datang tepat waktu dengan seragam rapi, peralatan lengkap, dan siap memangkas pelanggan Anda.
+                Hadir di lokasi cabang tepat waktu dan catat kehadiran menggunakan GPS atau PIN 4 digit dari pengelola.
               </p>
             </div>
 
-            {/* Step 4 */}
-            <div className="bg-white border border-[#E6DFD3] rounded-[12px] p-5 shadow-sm relative transition-all duration-300 hover:shadow-md hover:-translate-y-1 hover:border-[#F26B21]/50 group">
-              <div className="w-8 h-8 rounded-full bg-[#F26B21] text-white flex items-center justify-center font-bold text-sm mb-4 transition-transform duration-300 group-hover:scale-110">
+            <div className="bg-white border border-[#E6DFD3] rounded-[12px] p-5">
+              <div className="w-8 h-8 rounded-full bg-[#F26B21] text-white flex items-center justify-center font-bold text-sm mb-4">
                 4
               </div>
               <h4 className="text-base font-bold text-[#1B1B1B] mb-1.5">
-                Monitoring &amp; Garansi
+                Terima Bayaran &amp; Slip Resmi
               </h4>
               <p className="text-xs text-[#5C5C5C]">
-                Evaluasi kinerja berkala. Jika ada ketidakcocokan, kami sediakan capster pengganti secara instan tanpa biaya tambahan.
+                Pengelola mengunggah bukti transfer atau catatan tunai, Anda konfirmasi penerimaan, dan slip pembayaran terbit otomatis.
               </p>
             </div>
           </div>
         </section>
 
-        {/* KEUNGGULAN OUTSOURCING DENGAN KAMI */}
+        {/* KEUNGGULAN */}
         <section className="max-w-6xl mx-auto px-4 sm:px-6 md:px-8 py-10 sm:py-12" id="keunggulan">
           <div className="mb-6 sm:mb-8">
             <h2 className="text-[24px] sm:text-[28px] md:text-[30px] font-bold text-[#1B1B1B]">
-              Kenapa Memilih Outsourcing BarberCraft?
+              Kenapa Bergabung di Portal Raapid Barbershop?
             </h2>
             <p className="text-xs sm:text-sm text-[#5C5C5C] mt-1">
-              Fokus kembangkan bisnis Anda, biar urusan rekrutmen dan manajemen capster kami yang kelola.
+              Transparan, terstruktur, dan memastikan hak pendapatan capster tercatat rapi.
             </p>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-            {/* Feature 1 */}
-            <div className="bg-white border border-[#E6DFD3] rounded-[12px] p-5 sm:p-6 shadow-sm transition-all duration-300 hover:shadow-md hover:-translate-y-1 hover:border-[#236B47]/40 group">
-              <div className="w-10 h-10 rounded-lg bg-[#E7EFEA] text-[#0F5C3A] flex items-center justify-center mb-4 transition-transform duration-300 group-hover:scale-110">
+            <div className="bg-white border border-[#E6DFD3] rounded-[12px] p-5 sm:p-6">
+              <div className="w-10 h-10 rounded-[8px] border border-[#0F5C3A] bg-[#FFF9F0] text-[#0F5C3A] flex items-center justify-center mb-4">
                 <span className="material-symbols-outlined text-2xl">verified</span>
               </div>
-              <h3 className="text-base font-bold text-[#1B1B1B] mb-2">Teruji &amp; Tersertifikasi</h3>
+              <h3 className="text-base font-bold text-[#1B1B1B] mb-2">0% Potongan Komisi</h3>
               <p className="text-xs text-[#5C5C5C]">
-                Semua capster melewati tes potong langsung, uji kerapian, dan pelatihan etika pelayanan pelanggan standar tinggi.
+                Seluruh tarif shift maupun tip apresiasi yang disepakati dibayarkan 100% langsung kepada capster.
               </p>
             </div>
 
-            {/* Feature 2 */}
-            <div className="bg-white border border-[#E6DFD3] rounded-[12px] p-5 sm:p-6 shadow-sm transition-all duration-300 hover:shadow-md hover:-translate-y-1 hover:border-[#F26B21]/50 group">
-              <div className="w-10 h-10 rounded-lg bg-[#FFF9F0] text-[#F26B21] flex items-center justify-center mb-4 transition-transform duration-300 group-hover:scale-110">
-                <span className="material-symbols-outlined text-2xl">published_with_changes</span>
+            <div className="bg-white border border-[#E6DFD3] rounded-[12px] p-5 sm:p-6">
+              <div className="w-10 h-10 rounded-[8px] border border-[#F26B21] bg-[#FFF9F0] text-[#F26B21] flex items-center justify-center mb-4">
+                <span className="material-symbols-outlined text-2xl">fact_check</span>
               </div>
-              <h3 className="text-base font-bold text-[#1B1B1B] mb-2">Garansi Pengganti Cepat</h3>
+              <h3 className="text-base font-bold text-[#1B1B1B] mb-2">Konfirmasi 2 Arah</h3>
               <p className="text-xs text-[#5C5C5C]">
-                Jika capster berhalangan atau kurang cocok, tim backup kami siap menggantikan dalam waktu kurang dari 24 jam.
+                Setiap pembayaran disertai bukti transfer atau catatan tunai yang diverifikasi oleh pengelola dan capster.
               </p>
             </div>
 
-            {/* Feature 3 */}
-            <div className="bg-white border border-[#E6DFD3] rounded-[12px] p-5 sm:p-6 shadow-sm transition-all duration-300 hover:shadow-md hover:-translate-y-1 hover:border-[#1B1B1B]/40 group">
-              <div className="w-10 h-10 rounded-lg bg-[#FFF9F0] text-[#1B1B1B] flex items-center justify-center mb-4 transition-transform duration-300 group-hover:scale-110">
+            <div className="bg-white border border-[#E6DFD3] rounded-[12px] p-5 sm:p-6">
+              <div className="w-10 h-10 rounded-[8px] border border-[#E6DFD3] bg-[#FFF9F0] text-[#1B1B1B] flex items-center justify-center mb-4">
                 <span className="material-symbols-outlined text-2xl">receipt_long</span>
               </div>
-              <h3 className="text-base font-bold text-[#1B1B1B] mb-2">Bebas Beban Administrasi</h3>
+              <h3 className="text-base font-bold text-[#1B1B1B] mb-2">Slip &amp; Rekap Bulanan</h3>
               <p className="text-xs text-[#5C5C5C]">
-                Tak perlu repot urus kontrak kerja rumit, BPJS, atau pesangon. Semua tagihan transparan dalam satu invoice bulanan.
+                Unduh slip pembayaran per shift maupun laporan pendapatan bulanan WIB dalam format cetak atau CSV.
               </p>
             </div>
 
-            {/* Feature 4 */}
-            <div className="bg-white border border-[#E6DFD3] rounded-[12px] p-5 sm:p-6 shadow-sm transition-all duration-300 hover:shadow-md hover:-translate-y-1 hover:border-[#236B47]/40 group">
-              <div className="w-10 h-10 rounded-lg bg-[#E7EFEA] text-[#0F5C3A] flex items-center justify-center mb-4 transition-transform duration-300 group-hover:scale-110">
+            <div className="bg-white border border-[#E6DFD3] rounded-[12px] p-5 sm:p-6">
+              <div className="w-10 h-10 rounded-[8px] border border-[#0F5C3A] bg-[#FFF9F0] text-[#0F5C3A] flex items-center justify-center mb-4">
                 <span className="material-symbols-outlined text-2xl">trending_up</span>
               </div>
-              <h3 className="text-base font-bold text-[#1B1B1B] mb-2">Skalabilitas Bisnis</h3>
+              <h3 className="text-base font-bold text-[#1B1B1B] mb-2">Jenjang Tier Capster</h3>
               <p className="text-xs text-[#5C5C5C]">
-                Tambah atau kurangi jumlah capster kapan saja sesuai kapasitas barbershop tanpa risiko operasional berlebih.
+                Kumpulkan jam kerja dan skor reliabilitas untuk naik tier hingga Master Barber di Raapid Barbershop.
               </p>
-            </div>
-          </div>
-        </section>
-
-        {/* BAGI OWNER BARBERSHOP vs CALON CAPSTER */}
-        <section className="max-w-6xl mx-auto px-4 sm:px-6 md:px-8 py-10 sm:py-12">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            {/* Kolom Barbershop */}
-            <div className="bg-white border border-[#E6DFD3] rounded-[12px] p-6 sm:p-8 shadow-sm flex flex-col justify-between transition-all duration-300 hover:shadow-lg hover:-translate-y-1 hover:border-[#F26B21]/50 group">
-              <div>
-                <div className="flex items-center gap-3 mb-4">
-                  <div className="w-10 h-10 rounded-lg bg-[#FFF1E6] flex items-center justify-center text-[#F26B21] transition-transform duration-300 group-hover:scale-110">
-                    <span className="material-symbols-outlined text-2xl">store</span>
-                  </div>
-                  <h3 className="text-2xl sm:text-[28px] font-bold text-[#1B1B1B]">Untuk Pemilik Barbershop</h3>
-                </div>
-                <p className="text-xs sm:text-sm text-[#5C5C5C] mb-6">
-                  Atasi masalah turn-over capster tinggi dan kursi kosong. Dapatkan tenaga kerja siap pakai dengan skill terjamin.
-                </p>
-                <ul className="space-y-3.5 mb-8">
-                  <li className="flex items-start gap-3">
-                    <span className="material-symbols-outlined text-[#0F5C3A] text-lg mt-0.5 shrink-0">
-                      check_circle
-                    </span>
-                    <span className="text-xs sm:text-sm text-[#1B1B1B]">
-                      Capster telah lulus kurasi skill teknik potongan &amp; grooming
-                    </span>
-                  </li>
-                  <li className="flex items-start gap-3">
-                    <span className="material-symbols-outlined text-[#0F5C3A] text-lg mt-0.5 shrink-0">
-                      check_circle
-                    </span>
-                    <span className="text-xs sm:text-sm text-[#1B1B1B]">
-                      Garansi penggantian instan jika kinerja capster tidak memuaskan
-                    </span>
-                  </li>
-                  <li className="flex items-start gap-3">
-                    <span className="material-symbols-outlined text-[#0F5C3A] text-lg mt-0.5 shrink-0">
-                      check_circle
-                    </span>
-                    <span className="text-xs sm:text-sm text-[#1B1B1B]">
-                      Pilihan penempatan fleksibel: harian, mingguan, atau kontrak tahunan
-                    </span>
-                  </li>
-                </ul>
-              </div>
-              <Link
-                className="bg-[#F26B21] hover:bg-[#D85812] active:scale-95 text-white font-bold py-3.5 px-6 rounded-[10px] text-center transition-all duration-200 inline-block w-full text-sm sm:text-base shadow-sm hover:shadow-md hover:shadow-[#F26B21]/20"
-                href="/login"
-              >
-                Minta Penempatan Capster
-              </Link>
-            </div>
-
-            {/* Kolom Capster Ingin Bergabung */}
-            <div className="bg-white border border-[#E6DFD3] rounded-[12px] p-6 sm:p-8 shadow-sm flex flex-col justify-between transition-all duration-300 hover:shadow-lg hover:-translate-y-1 hover:border-[#1B1B1B]/40 group" id="gabung-tim">
-              <div>
-                <div className="flex items-center gap-3 mb-4">
-                  <div className="w-10 h-10 rounded-lg bg-[#F5F2EC] flex items-center justify-center text-[#1B1B1B] transition-transform duration-300 group-hover:scale-110">
-                    <span className="material-symbols-outlined text-2xl">badge</span>
-                  </div>
-                  <h3 className="text-2xl sm:text-[28px] font-bold text-[#1B1B1B]">Untuk Capster (Karier)</h3>
-                </div>
-                <p className="text-xs sm:text-sm text-[#5C5C5C] mb-6">
-                  Bergabunglah sebagai capster resmi BarberCraft. Dapatkan kepastian penempatan kerja, jenjang karier, dan penghasilan stabil.
-                </p>
-                <ul className="space-y-3.5 mb-8">
-                  <li className="flex items-start gap-3">
-                    <span className="material-symbols-outlined text-[#0F5C3A] text-lg mt-0.5 shrink-0">
-                      check_circle
-                    </span>
-                    <span className="text-xs sm:text-sm text-[#1B1B1B]">
-                      Penempatan kerja berkelanjutan di barbershop ternama
-                    </span>
-                  </li>
-                  <li className="flex items-start gap-3">
-                    <span className="material-symbols-outlined text-[#0F5C3A] text-lg mt-0.5 shrink-0">
-                      check_circle
-                    </span>
-                    <span className="text-xs sm:text-sm text-[#1B1B1B]">
-                      Pendapatan pokok, insentif potongan, dan jaminan perlindungan kerja
-                    </span>
-                  </li>
-                  <li className="flex items-start gap-3">
-                    <span className="material-symbols-outlined text-[#0F5C3A] text-lg mt-0.5 shrink-0">
-                      check_circle
-                    </span>
-                    <span className="text-xs sm:text-sm text-[#1B1B1B]">
-                      Pelatihan berkala &amp; sertifikasi keahlian barber profesional
-                    </span>
-                  </li>
-                </ul>
-              </div>
-              <Link
-                className="bg-white hover:bg-[#F7F2E8] hover:border-[#F26B21] active:scale-95 text-[#1B1B1B] border border-[#1B1B1B] font-bold py-3.5 px-6 rounded-[10px] text-center transition-all duration-200 inline-block w-full text-sm sm:text-base shadow-sm hover:shadow"
-                href="/login"
-              >
-                Lamar Jadi Capster BarberCraft
-              </Link>
-            </div>
-          </div>
-        </section>
-
-        {/* ANGKA & PENCAPAIAN */}
-        <section className="max-w-6xl mx-auto px-4 sm:px-6 md:px-8 py-6 sm:py-8">
-          <div className="bg-white border border-[#E6DFD3] rounded-[12px] p-5 sm:p-6 shadow-sm">
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4 sm:gap-6 text-center divide-y md:divide-y-0 md:divide-x divide-[#E6DFD3]">
-              <div className="pt-2 md:pt-0">
-                <span className="text-2xl sm:text-3xl md:text-4xl text-[#1B1B1B] font-extrabold block">
-                  -
-                </span>
-                <span className="text-xs sm:text-sm text-[#5C5C5C] mt-1 block">Capster Terlatih Aktif</span>
-              </div>
-              <div className="pt-2 md:pt-0">
-                <span className="text-2xl sm:text-3xl md:text-4xl text-[#1B1B1B] font-extrabold block">
-                  -
-                </span>
-                <span className="text-xs sm:text-sm text-[#5C5C5C] mt-1 block">Mitra Barbershop</span>
-              </div>
-              <div className="pt-4 md:pt-0">
-                <span className="text-2xl sm:text-3xl md:text-4xl text-[#1B1B1B] font-extrabold block">
-                  -
-                </span>
-                <span className="text-xs sm:text-sm text-[#5C5C5C] mt-1 block">Tingkat Retensi Klien</span>
-              </div>
-              <div className="pt-4 md:pt-0">
-                <div className="inline-flex items-center justify-center gap-1">
-                  <span className="text-2xl sm:text-3xl md:text-4xl text-[#1B1B1B] font-extrabold">-</span>
-                </div>
-                <span className="text-xs sm:text-sm text-[#5C5C5C] mt-1 block">Rating Kepuasan Barbershop</span>
-              </div>
             </div>
           </div>
         </section>
 
         {/* FINAL CTA */}
         <section className="max-w-6xl mx-auto px-4 sm:px-6 md:px-8 py-8 sm:py-10 mb-8" id="rekrut-sekarang">
-          <div className="bg-[#FFF1E6] border border-[#F26B21]/30 rounded-[12px] p-6 sm:p-10 md:p-12 text-center shadow-sm">
+          <div className="bg-white border border-[#E6DFD3] rounded-[12px] p-6 sm:p-10 md:p-12 text-center">
             <h2 className="text-2xl sm:text-3xl md:text-4xl font-extrabold text-[#1B1B1B] tracking-tight">
-              Butuh Capster Cepat &amp; Terpercaya Hari Ini?
+              Siap Mengambil Shift di Raapid Barbershop?
             </h2>
             <p className="text-sm sm:text-base text-[#5C5C5C] font-medium mt-3 max-w-xl mx-auto leading-relaxed">
-              Hubungi tim kami sekarang. Beritahu kebutuhan barbershop Anda, dan kami siapkan tenaga capster profesional siap kerja.
+              Daftarkan akun capster Anda sekarang atau masuk ke portal untuk melihat jadwal shift yang sedang dibuka.
             </p>
             <div className="mt-6 flex flex-col sm:flex-row items-center justify-center gap-3">
-              <a
-                className="w-full sm:w-auto bg-[#F26B21] hover:bg-[#D85812] active:scale-95 text-white px-6 sm:px-8 py-3.5 rounded-[10px] font-bold text-sm sm:text-base inline-flex items-center justify-center gap-2 transition-all duration-150 shadow-none"
-                href="https://wa.me/"
-                target="_blank"
-                rel="noreferrer"
+              <Link
+                className="w-full sm:w-auto bg-[#F26B21] hover:bg-[#D85812] text-white px-6 sm:px-8 py-3.5 rounded-[10px] font-bold text-sm sm:text-base inline-flex items-center justify-center gap-2 transition-colors"
+                href="/register"
               >
-                <span className="material-symbols-outlined text-xl">chat</span>
-                <span>Hubungi via WhatsApp</span>
-              </a>
-              <a
-                className="w-full sm:w-auto bg-white hover:bg-[#F7F2E8] active:scale-95 text-[#1B1B1B] border border-[#1B1B1B] px-6 sm:px-8 py-3.5 rounded-[10px] font-bold text-sm sm:text-base inline-flex items-center justify-center gap-2 transition-all duration-150"
-                href="#katalog-capster"
+                <span>Daftar Jadi Capster Raapid</span>
+              </Link>
+              <Link
+                className="w-full sm:w-auto bg-white hover:bg-[#FFF9F0] text-[#1B1B1B] border border-[#1B1B1B] px-6 sm:px-8 py-3.5 rounded-[10px] font-bold text-sm sm:text-base inline-flex items-center justify-center gap-2 transition-colors"
+                href="/login"
               >
-                <span>Lihat Profil Capster</span>
-              </a>
+                <span>Masuk Portal Shift</span>
+              </Link>
             </div>
           </div>
         </section>
       </main>
 
       {/* FOOTER */}
-      <footer className="w-full bg-[#f6f3f2] border-t border-[#E6DFD3] mt-8">
+      <footer className="w-full bg-white border-t border-[#E6DFD3] mt-8">
         <div className="w-full px-4 sm:px-6 md:px-8 py-10 sm:py-12 max-w-6xl mx-auto flex flex-col gap-8 sm:gap-10">
-          {/* Columns Footer Content */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-8">
-            {/* Brand Info */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-8">
             <div className="sm:col-span-2">
               <div className="flex items-center gap-2 mb-3">
-                <div className="w-8 h-8 rounded-lg bg-[#F26B21] flex items-center justify-center text-white shrink-0">
+                <div className="w-8 h-8 rounded-[8px] bg-[#F26B21] flex items-center justify-center text-white shrink-0">
                   <span className="material-symbols-outlined text-lg">content_cut</span>
                 </div>
-                <span className="text-xl text-[#1B1B1B] font-bold">BarberCraft</span>
+                <span className="text-xl text-[#1B1B1B] font-bold">Raapid Barbershop</span>
               </div>
               <p className="text-xs sm:text-sm text-[#5C5C5C] max-w-sm mb-4">
-                Agensi outsourcing dan penyedia tenaga kerja capster profesional terpercaya untuk barbershop di Indonesia.
+                Portal resmi rekrutmen, penjadwalan shift harian, absensi, dan payroll langsung mitra capster Raapid Barbershop.
               </p>
             </div>
 
-            {/* Kolom 1: Layanan */}
             <div>
-              <h4 className="text-sm text-[#1B1B1B] font-bold mb-3.5">Layanan</h4>
+              <h4 className="text-sm text-[#1B1B1B] font-bold mb-3.5">Portal Capster</h4>
               <ul className="space-y-2.5 text-xs text-[#5C5C5C]">
                 <li>
-                  <a className="hover:text-[#F26B21] transition-colors" href="#skema-outsourcing">
-                    Penempatan Harian
-                  </a>
+                  <Link className="hover:text-[#F26B21] transition-colors" href="/register">
+                    Daftar Jadi Capster Raapid
+                  </Link>
                 </li>
                 <li>
-                  <a className="hover:text-[#F26B21] transition-colors" href="#skema-outsourcing">
-                    Kontrak Dedicated
-                  </a>
+                  <Link className="hover:text-[#F26B21] transition-colors" href="/login">
+                    Masuk Portal Shift
+                  </Link>
                 </li>
                 <li>
-                  <a className="hover:text-[#F26B21] transition-colors" href="#skema-outsourcing">
-                    Tim Buka Cabang Baru
-                  </a>
-                </li>
-                <li>
-                  <a className="hover:text-[#F26B21] transition-colors" href="#skema-outsourcing">
-                    Event &amp; Grooming Show
+                  <a className="hover:text-[#F26B21] transition-colors" href="#katalog-capster">
+                    Tim Capster Aktif
                   </a>
                 </li>
               </ul>
             </div>
 
-            {/* Kolom 2: Perusahaan */}
             <div>
-              <h4 className="text-sm text-[#1B1B1B] font-bold mb-3.5">Perusahaan</h4>
+              <h4 className="text-sm text-[#1B1B1B] font-bold mb-3.5">Informasi</h4>
               <ul className="space-y-2.5 text-xs text-[#5C5C5C]">
                 <li>
-                  <a className="hover:text-[#F26B21] transition-colors" href="#tentang">
-                    Tentang Kami
+                  <a className="hover:text-[#F26B21] transition-colors" href="#skema-outsourcing">
+                    Skema Shift
                   </a>
                 </li>
                 <li>
-                  <a className="hover:text-[#F26B21] transition-colors" href="#gabung-tim">
-                    Rekrutmen Capster
+                  <a className="hover:text-[#F26B21] transition-colors" href="#cara-kerja">
+                    Alur Kerja
                   </a>
                 </li>
                 <li>
-                  <a className="hover:text-[#F26B21] transition-colors" href="#akademi">
-                    BarberCraft Academy
-                  </a>
-                </li>
-                <li>
-                  <a className="hover:text-[#F26B21] transition-colors" href="#kontak">
-                    Hubungi Kami
-                  </a>
-                </li>
-              </ul>
-            </div>
-
-            {/* Kolom 3: Bantuan & Legal */}
-            <div>
-              <h4 className="text-sm text-[#1B1B1B] font-bold mb-3.5">Bantuan &amp; Legal</h4>
-              <ul className="space-y-2.5 text-xs text-[#5C5C5C]">
-                <li>
-                  <a className="hover:text-[#F26B21] transition-colors" href="#faq">
-                    Tanya Jawab (FAQ)
-                  </a>
-                </li>
-                <li>
-                  <a className="hover:text-[#F26B21] transition-colors" href="#garansi">
-                    Kebijakan Garansi
-                  </a>
-                </li>
-                <li>
-                  <a className="hover:text-[#F26B21] transition-colors" href="#syarat">
-                    Perjanjian Layanan
-                  </a>
-                </li>
-                <li>
-                  <a className="hover:text-[#F26B21] transition-colors" href="#privasi">
-                    Kebijakan Privasi
+                  <a className="hover:text-[#F26B21] transition-colors" href="#keunggulan">
+                    Keunggulan
                   </a>
                 </li>
               </ul>
             </div>
           </div>
 
-          {/* Footer Bottom Row */}
           <div className="pt-6 border-t border-[#E6DFD3] flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-[#5C5C5C]">
-            <span>© 2026 BarberCraft - Capster Outsourcing Agency.</span>
+            <span>© 2026 Raapid Barbershop — Portal Mitra Capster &amp; Jadwal Shift.</span>
             <div className="flex flex-wrap items-center justify-center gap-4 sm:gap-6">
-              <a className="hover:text-[#1B1B1B] transition-colors" href="#kebijakan">
-                Privasi
-              </a>
-              <a className="hover:text-[#1B1B1B] transition-colors" href="#syarat">
-                Syarat &amp; Ketentuan
-              </a>
-              <a className="hover:text-[#1B1B1B] transition-colors" href="#sop">
-                Standar SOP
-              </a>
+              <span>Zona Waktu WIB (Asia/Jakarta)</span>
             </div>
           </div>
         </div>

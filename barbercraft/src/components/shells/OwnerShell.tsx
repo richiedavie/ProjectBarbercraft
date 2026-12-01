@@ -12,6 +12,7 @@ import {
   Scissors,
   UserSearch,
   BarChart3,
+  Wallet,
 } from "lucide-react";
 import { NavItem, BottomNavItem } from "@/components/shared/NavItem";
 import { AccountMenu } from "@/components/shared/AccountMenu";
@@ -64,6 +65,12 @@ export function OwnerShell({
       label: copy.ownerNav.capsters,
       icon: <UserSearch className="w-5 h-5" strokeWidth={1.5} />,
       isActive: pathname.startsWith("/owner/capster"),
+    },
+    {
+      href: "/owner/pembayaran",
+      label: copy.ownerNav.payroll,
+      icon: <Wallet className="w-5 h-5" strokeWidth={1.5} />,
+      isActive: pathname.startsWith("/owner/pembayaran"),
     },
     {
       href: "/owner/barbershop",

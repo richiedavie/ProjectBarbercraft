@@ -19,7 +19,7 @@ export default async function OwnerLayout({
   }
 
   if (user.role === "UNASSIGNED") {
-    redirect("/register/role");
+    redirect("/register");
   }
 
   if (user.role === "CAPSTER") {

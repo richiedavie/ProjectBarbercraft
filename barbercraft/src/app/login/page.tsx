@@ -25,7 +25,7 @@ export default function LoginPage() {
       if (targetRole === "SUSPENDED") {
         router.push("/ditangguhkan");
       } else {
-        router.push(targetRole === "CAPSTER" ? "/capster" : targetRole === "OWNER" ? "/owner" : targetRole === "ADMIN" ? "/admin" : "/register/role");
+        router.push(targetRole === "CAPSTER" ? "/capster" : targetRole === "OWNER" ? "/owner" : targetRole === "ADMIN" ? "/admin" : "/register");
       }
       router.refresh();
     } else {
@@ -50,25 +50,25 @@ export default function LoginPage() {
               </span>
             </div>
             <span className="text-[20px] font-bold tracking-tight text-[#1B1B1B]">
-              Barber<span className="text-[#F26B21]">Craft</span>
+              Raapid <span className="text-[#F26B21]">Barbershop</span>
             </span>
           </Link>
         </header>
 
         {/* Vertically Centered Form Container */}
-        <main className="my-auto mx-auto w-full max-w-[420px] py-4 lg:py-6 animate-fade-in-up">
+        <main className="my-auto mx-auto w-full max-w-[420px] py-4 lg:py-6">
           {/* Header Text */}
           <div className="mb-5 sm:mb-6">
             <h1 className="text-2xl sm:text-[30px] lg:text-[32px] leading-tight font-bold text-[#1B1B1B] tracking-tight mb-1.5 sm:mb-2">
-              Masuk ke BarberCraft
+              Masuk ke Portal Raapid Barbershop
             </h1>
             <p className="text-xs sm:text-sm font-normal text-[#5C5C5C]">
-              Lanjutkan untuk melihat dan mengelola shift.
+              Lanjutkan untuk melihat jadwal shift dan payroll Anda.
             </p>
           </div>
 
           {/* Form Card Container */}
-          <div className="bg-white border border-[#E6DFD3] rounded-[12px] p-5 sm:p-7 shadow-[0_1px_2px_rgba(27,27,27,0.06)] space-y-4 transition-all duration-300 hover:shadow-md">
+          <div className="bg-white border border-[#E6DFD3] rounded-[12px] p-5 sm:p-7 space-y-4">
             {errorMsg && (
               <div className="p-3 bg-red-50 border border-[#C0392B]/20 text-[#C0392B] text-xs font-semibold rounded-[8px]">
                 {errorMsg}

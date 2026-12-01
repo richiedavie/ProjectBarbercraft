@@ -44,3 +44,21 @@ export function generatePersistentReceiptNumber(
     .toUpperCase();
   return `KWT/BC/${ym}/${suffix}`;
 }
+
+/**
+ * Menghasilkan nomor slip pembayaran resmi persisten berformat SLP/RPD/YYYYMM/XXXXXX
+ * menggunakan bulan zona waktu WIB (Asia/Jakarta).
+ */
+export function generatePersistentSlipNumber(
+  transactionId: string,
+  paidAtUtc: Date = new Date()
+): string {
+  const ym = getWibYearMonth(paidAtUtc);
+  const suffix = crypto
+    .createHash("sha256")
+    .update(`slip:${transactionId}`)
+    .digest("hex")
+    .slice(0, 6)
+    .toUpperCase();
+  return `SLP/RPD/${ym}/${suffix}`;
+}

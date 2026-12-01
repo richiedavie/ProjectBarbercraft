@@ -21,7 +21,7 @@ export default async function AdminLayout({
   if (user.role !== "ADMIN") {
     if (user.role === "OWNER") redirect("/owner");
     if (user.role === "CAPSTER") redirect("/capster");
-    redirect("/register/role");
+    redirect("/register");
   }
 
   const userInitials = getInitials(user.name);

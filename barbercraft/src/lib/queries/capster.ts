@@ -169,6 +169,7 @@ export type WalletMetrics = {
   weekEarnings: number;
   totalPaid: number;
   escrowedAmount: number;
+  awaitingConfirmationAmount: number;
   pendingPayment: number;
   totalTips: number;
 };
@@ -177,12 +178,19 @@ export type WalletTransactionItem = {
   id: string;
   type: "EARNING" | "WITHDRAWAL";
   amount: number;
-  status: "PENDING" | "ESCROWED" | "COMPLETED" | "FAILED";
+  status: "PENDING" | "ESCROWED" | "AWAITING_CONFIRMATION" | "COMPLETED" | "FAILED";
   paidAt: Date | null;
   createdAt: Date;
   latestReportStatus: "OPEN" | "RESOLVED" | "REJECTED" | null;
   payoutChannel: "DANA" | "GOPAY" | null;
   payoutStatus: "PROCESSING" | "SUCCEEDED" | "FAILED" | null;
+  payoutMethod?: string | null;
+  payoutNote?: string | null;
+  proofMediaId?: string | null;
+  markedPaidAt?: Date | null;
+  confirmedByCapsterAt?: Date | null;
+  disputeReason?: string | null;
+  receiptNumber?: string | null;
   tipAmount?: number;
   tipStatus?: string | null;
   invoiceNumber?: string | null;
@@ -277,6 +285,7 @@ export async function getCapsterWalletData(userId: string): Promise<{
     let weekEarnings = 0;
     let totalPaid = 0;
     let escrowedAmount = 0;
+    let awaitingConfirmationAmount = 0;
     let pendingPayment = 0;
     let totalTips = 0;
 
@@ -285,6 +294,8 @@ export async function getCapsterWalletData(userId: string): Promise<{
         totalPaid += t.amount;
       } else if (t.status === "ESCROWED") {
         escrowedAmount += t.amount;
+      } else if (t.status === "AWAITING_CONFIRMATION") {
+        awaitingConfirmationAmount += t.amount;
       } else if (t.status === "PENDING") {
         pendingPayment += t.amount;
       }
@@ -308,6 +319,7 @@ export async function getCapsterWalletData(userId: string): Promise<{
         weekEarnings,
         totalPaid,
         escrowedAmount,
+        awaitingConfirmationAmount,
         pendingPayment,
         totalTips,
       },
@@ -321,6 +333,13 @@ export async function getCapsterWalletData(userId: string): Promise<{
         latestReportStatus: t.reports[0]?.status ?? null,
         payoutChannel: t.payoutRecord?.channel ?? null,
         payoutStatus: t.payoutRecord?.status ?? null,
+        payoutMethod: t.payoutMethod ?? null,
+        payoutNote: t.payoutNote ?? null,
+        proofMediaId: t.proofMediaId ?? null,
+        markedPaidAt: t.markedPaidAt ?? null,
+        confirmedByCapsterAt: t.confirmedByCapsterAt ?? null,
+        disputeReason: t.disputeReason ?? null,
+        receiptNumber: t.receiptNumber ?? null,
         tipAmount:
           t.booking?.tip &&
           (t.booking.tip.status === "PAID" || t.booking.tip.status === "DISBURSED")
@@ -352,6 +371,7 @@ export async function getCapsterWalletData(userId: string): Promise<{
         weekEarnings: 0,
         totalPaid: 0,
         escrowedAmount: 0,
+        awaitingConfirmationAmount: 0,
         pendingPayment: 0,
         totalTips: 0,
       },

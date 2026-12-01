@@ -6,6 +6,7 @@ import { recalculateCapsterReliability } from "./reliability";
 import { isEscrowEnabled } from "./payments";
 import { validateCounterOfferAgainstShift } from "@/lib/validations/negotiation";
 import { sanitizeBookingMessage } from "@/lib/security/chat-sanitizer";
+import { isCounterOfferAllowed } from "@/lib/env";
 import {
   checkCapsterAvailabilityForDate,
   type CapsterUnavailableReason,
@@ -317,6 +318,12 @@ export async function respondToShiftOffer(params: {
 
     // Jika Capster mengajukan negosiasi tarif saat merespons tawaran INVITED -> transisi ke PENDING
     if (params.proposedPayAmount !== undefined && params.proposedPayAmount !== null) {
+      if (!isCounterOfferAllowed()) {
+        throw new DomainError(
+          "FORBIDDEN",
+          "Negosiasi tarif tidak diaktifkan untuk shift Raapid Barbershop."
+        );
+      }
       validateCounterOfferAgainstShift({
         proposedPayAmount: params.proposedPayAmount,
         basePayAmount: shift.payAmount,

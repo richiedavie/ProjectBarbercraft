@@ -94,7 +94,7 @@ export function AdminShell({
           </div>
           <div>
             <div className="text-[17px] font-bold tracking-tight text-[#1B1B1B]">
-              Barber<span className="text-[#F26B21]">Craft</span>
+              Raapid <span className="text-[#F26B21]">Barbershop</span>
             </div>
             <div className="text-[10px] font-semibold text-neutral-400 tracking-wider uppercase">
               Admin Panel

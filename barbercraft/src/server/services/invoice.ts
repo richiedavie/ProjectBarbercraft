@@ -12,8 +12,16 @@ export interface InvoiceDTO {
   invoiceNumber: string;
   issuedAt: string;
   paidAt: string | null;
-  paymentStatus: "PAID" | "PENDING" | "CANCELLED";
+  paymentStatus: "PAID" | "AWAITING_CONFIRMATION" | "PENDING" | "CANCELLED";
   viewMode: "OWNER" | "CAPSTER" | "ADMIN";
+  isDirectPayroll: boolean;
+  payoutMethod: string | null;
+  payoutNote: string | null;
+  proofMediaId: string | null;
+  markedPaidAt: string | null;
+  confirmedByCapsterAt: string | null;
+  disputeReason: string | null;
+  transactionStatus: string | null;
   employer: {
     shopName: string;
     address: string;
@@ -113,7 +121,7 @@ export async function getAuthorizedInvoiceData(
       ? booking.tip.amount
       : 0;
 
-  let paymentStatus: "PAID" | "PENDING" | "CANCELLED" = "PENDING";
+  let paymentStatus: "PAID" | "AWAITING_CONFIRMATION" | "PENDING" | "CANCELLED" = "PENDING";
   if (
     booking.status === "CANCELLED" ||
     booking.status === "REJECTED" ||
@@ -127,11 +135,16 @@ export async function getAuthorizedInvoiceData(
     booking.transaction?.status === "ESCROWED"
   ) {
     paymentStatus = "PAID";
+  } else if (booking.transaction?.status === "AWAITING_CONFIRMATION") {
+    paymentStatus = "AWAITING_CONFIRMATION";
   }
+
+  const isDirectPayroll = !booking.paymentOrder;
 
   const issuedDate =
     booking.paymentOrder?.paidAt ??
     booking.transaction?.paidAt ??
+    booking.transaction?.markedPaidAt ??
     booking.completedAt ??
     booking.createdAt;
 
@@ -144,7 +157,13 @@ export async function getAuthorizedInvoiceData(
       ? generatePersistentReceiptNumber(booking.transaction.id, issuedDate)
       : generatePersistentInvoiceNumber(booking.id, issuedDate));
 
-  const paymentMethod = booking.paymentOrder?.channel ?? "MANUAL";
+  const paymentMethod = booking.paymentOrder?.channel
+    ? booking.paymentOrder.channel
+    : booking.transaction?.payoutMethod === "TRANSFER"
+    ? "Transfer Bank / E-Wallet"
+    : booking.transaction?.payoutMethod === "CASH"
+    ? "Tunai di Gerai"
+    : "Payroll Langsung";
   const gatewayReference = booking.paymentOrder?.externalId ?? null;
 
   return {
@@ -157,6 +176,14 @@ export async function getAuthorizedInvoiceData(
       null,
     paymentStatus,
     viewMode,
+    isDirectPayroll,
+    payoutMethod: booking.transaction?.payoutMethod ?? null,
+    payoutNote: booking.transaction?.payoutNote ?? null,
+    proofMediaId: booking.transaction?.proofMediaId ?? null,
+    markedPaidAt: booking.transaction?.markedPaidAt?.toISOString() ?? null,
+    confirmedByCapsterAt: booking.transaction?.confirmedByCapsterAt?.toISOString() ?? null,
+    disputeReason: booking.transaction?.disputeReason ?? null,
+    transactionStatus: booking.transaction?.status ?? null,
     employer: {
       shopName: booking.shift.shop.shopName,
       address: booking.shift.shop.address,

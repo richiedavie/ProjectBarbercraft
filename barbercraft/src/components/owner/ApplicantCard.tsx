@@ -7,10 +7,11 @@ import { Star, Check, MessageSquare, Clock, Calendar, X, AlertCircle, Ban, Walle
 import { SkillChip } from "@/components/shared/Chips";
 import { formatDateId, formatRupiah, formatTimeRange, formatWhatsAppLink, getInitials } from "@/lib/format";
 import { copy } from "@/lib/copy";
-import { acceptApplicantAction, rejectApplicantAction, cancelBookingOwnerAction, markEarningPaidAction, decideCounterOfferAction } from "@/app/(owner)/owner/pelamar/actions";
+import { acceptApplicantAction, rejectApplicantAction, cancelBookingOwnerAction, decideCounterOfferAction } from "@/app/(owner)/owner/pelamar/actions";
 import { CancelReasonModal } from "@/components/shared/CancelReasonModal";
 import { FavoriteCapsterButton } from "@/components/owner/FavoriteCapsterButton";
 import { RebookCapsterModal } from "@/components/owner/RebookCapsterModal";
+import { MarkPaidModal } from "@/components/owner/MarkPaidModal";
 import { CapsterTierBadge, KycVerifiedBadge } from "@/components/shared/CapsterBadges";
 import { BookingChatDrawer } from "@/components/shared/BookingChatDrawer";
 import type { ApplicantItem } from "@/lib/queries/owner";
@@ -25,6 +26,7 @@ export function ApplicantCard({ applicant }: ApplicantCardProps) {
   const [error, setError] = React.useState<string | null>(null);
   const [isCancelModalOpen, setIsCancelModalOpen] = React.useState(false);
   const [isRejectModalOpen, setIsRejectModalOpen] = React.useState(false);
+  const [isMarkPaidModalOpen, setIsMarkPaidModalOpen] = React.useState(false);
 
   const { capster, shift, status } = applicant;
 
@@ -76,15 +78,7 @@ export function ApplicantCard({ applicant }: ApplicantCardProps) {
 
   const handleMarkPaid = () => {
     if (!applicant.transaction?.id) return;
-    setError(null);
-    startTransition(async () => {
-      const res = await markEarningPaidAction({
-        transactionId: applicant.transaction!.id,
-      });
-      if (!res.ok) {
-        setError(res.error || "Gagal menandai pembayaran.");
-      }
-    });
+    setIsMarkPaidModalOpen(true);
   };
 
   const handleDecideCounterOffer = (decision: "ACCEPT" | "REJECT") => {
@@ -370,6 +364,11 @@ export function ApplicantCard({ applicant }: ApplicantCardProps) {
                   <Check className="w-3.5 h-3.5" />
                   <span>{copy.ownerPayment.statusPaid}</span>
                 </div>
+              ) : applicant.transaction?.status === "AWAITING_CONFIRMATION" ? (
+                <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[8px] bg-[#FFF9F0] text-[#F26B21] text-xs font-bold border border-[#F26B21]">
+                  <Clock className="w-3.5 h-3.5" />
+                  <span>{copy.payroll.statusAwaiting}</span>
+                </div>
               ) : applicant.transaction ? (
                 <button
                   type="button"
@@ -444,6 +443,18 @@ export function ApplicantCard({ applicant }: ApplicantCardProps) {
         onConfirm={handleReject}
         isPending={isPending}
       />
+
+      {applicant.transaction && isMarkPaidModalOpen && (
+        <MarkPaidModal
+          isOpen={isMarkPaidModalOpen}
+          onClose={() => setIsMarkPaidModalOpen(false)}
+          transactionId={applicant.transaction.id}
+          capsterName={capster.name}
+          shiftTitle={shift.title}
+          amount={applicant.transaction.amount}
+          onSuccess={() => router.refresh()}
+        />
+      )}
     </div>
   );
 }
