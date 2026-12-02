@@ -1,10 +1,10 @@
 "use client";
 
 import * as React from "react";
-import { MessageSquare, Send, X, AlertCircle } from "lucide-react";
+import { MessageSquare, Send, X, AlertCircle, CheckCheck, Lock } from "lucide-react";
 import type { BookingStatus } from "@prisma/client";
 import { copy } from "@/lib/copy";
-import { formatDateTimeWib } from "@/lib/format";
+import { getInitials } from "@/lib/format";
 import { sendBookingMessageAction } from "@/app/actions/chat";
 import type { BookingMessageDTO } from "@/server/services/chat";
 
@@ -15,6 +15,28 @@ interface BookingChatDrawerProps {
   counterpartyName: string;
   initialUnreadCount?: number;
   compact?: boolean;
+}
+
+function formatTimeWib(dateInput: Date | string): string {
+  const date = typeof dateInput === "string" ? new Date(dateInput) : dateInput;
+  if (Number.isNaN(date.getTime())) return "";
+  return new Intl.DateTimeFormat("id-ID", {
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+    timeZone: "Asia/Jakarta",
+  }).format(date);
+}
+
+function formatDatePillWib(dateInput: Date | string): string {
+  const date = typeof dateInput === "string" ? new Date(dateInput) : dateInput;
+  if (Number.isNaN(date.getTime())) return "";
+  return new Intl.DateTimeFormat("id-ID", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: "Asia/Jakarta",
+  }).format(date);
 }
 
 export function BookingChatDrawer({
@@ -130,73 +152,115 @@ export function BookingChatDrawer({
       </button>
 
       {isOpen && (
-        <div className="fixed inset-0 z-50 bg-[#1B1B1B]/50 flex justify-end">
-          <div className="w-full max-w-md bg-[#FFF9F0] border-l border-[#E6DFD3] h-full flex flex-col">
-            {/* Header */}
-            <div className="p-4 bg-white border-b border-[#E6DFD3] flex items-start justify-between gap-3">
-              <div className="min-w-0">
-                <h3 className="text-sm font-bold text-[#1B1B1B] truncate">
-                  {copy.chat.drawerTitle}: {counterpartyName}
-                </h3>
-                <p className="text-xs text-[#5C5C5C] truncate mt-0.5">{shiftTitle}</p>
+        <div
+          className="fixed inset-0 z-50 bg-[#1B1B1B]/50 flex items-center justify-center sm:p-6"
+          onClick={() => setIsOpen(false)}
+        >
+          <div
+            className="w-full h-full sm:h-[82vh] sm:max-w-3xl bg-[#F6F0E4] sm:border border-[#E6DFD3] sm:rounded-[12px] overflow-hidden flex flex-col"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Header ala WhatsApp Desktop */}
+            <div className="px-4 py-3 bg-white border-b border-[#E6DFD3] flex items-center justify-between gap-3 shrink-0">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-10 h-10 rounded-full bg-[#FFF9F0] border border-[#E6DFD3] flex items-center justify-center text-[#F26B21] font-extrabold text-sm shrink-0">
+                  {getInitials(counterpartyName)}
+                </div>
+                <div className="min-w-0">
+                  <h3 className="text-sm font-bold text-[#1B1B1B] truncate leading-tight">
+                    {counterpartyName}
+                  </h3>
+                  <p className="text-xs text-[#5C5C5C] truncate mt-0.5">{shiftTitle}</p>
+                </div>
               </div>
+
               <button
                 type="button"
                 onClick={() => setIsOpen(false)}
                 aria-label={copy.chat.closeBtn}
-                className="p-1.5 rounded-[8px] border border-[#E6DFD3] text-[#1B1B1B] hover:border-[#1B1B1B] cursor-pointer"
+                className="w-9 h-9 rounded-full border border-[#E6DFD3] bg-[#FFF9F0] text-[#1B1B1B] hover:border-[#1B1B1B] flex items-center justify-center cursor-pointer shrink-0"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            {/* Messages */}
-            <div className="flex-1 overflow-y-auto p-4 space-y-3">
+            {/* Area Percakapan ala WhatsApp Desktop */}
+            <div className="flex-1 overflow-y-auto px-4 sm:px-8 py-4 space-y-2.5">
+              {canSend && isMaskedMode && (
+                <div className="flex justify-center mb-3">
+                  <div className="inline-flex items-center gap-1.5 bg-white border border-[#E6DFD3] rounded-[8px] px-3 py-1.5 text-[11px] text-[#5C5C5C] max-w-lg text-center">
+                    <Lock className="w-3 h-3 text-[#F26B21] shrink-0" />
+                    <span>{copy.chat.antiBypassBanner}</span>
+                  </div>
+                </div>
+              )}
+
               {loading ? (
-                <p className="text-xs text-[#5C5C5C] text-center py-6">Memuat percakapan...</p>
+                <p className="text-xs text-[#5C5C5C] text-center py-8">Memuat percakapan...</p>
               ) : messages.length === 0 ? (
-                <div className="bg-white border border-[#E6DFD3] rounded-[10px] p-5 text-center text-xs text-[#5C5C5C]">
-                  {copy.chat.emptyMessages}
+                <div className="flex justify-center py-8">
+                  <div className="bg-white border border-[#E6DFD3] rounded-[10px] px-5 py-3 text-center text-xs text-[#5C5C5C] max-w-sm">
+                    {copy.chat.emptyMessages}
+                  </div>
                 </div>
               ) : (
-                messages.map((msg) => {
+                messages.map((msg, idx) => {
                   const isMine = currentUserId !== null && msg.senderId === currentUserId;
+                  const currentDateLabel = formatDatePillWib(msg.createdAt);
+                  const prevDateLabel =
+                    idx > 0 ? formatDatePillWib(messages[idx - 1].createdAt) : null;
+                  const showDatePill = idx === 0 || currentDateLabel !== prevDateLabel;
+
                   return (
-                    <div
-                      key={msg.id}
-                      className={`flex flex-col ${isMine ? "items-end" : "items-start"}`}
-                    >
-                      <div
-                        className={`max-w-[85%] rounded-[10px] p-3 border bg-white ${
-                          isMine ? "border-[#F26B21]" : "border-[#E6DFD3]"
-                        }`}
-                      >
-                        <div className="flex items-center justify-between gap-3 mb-1">
-                          <span className="text-[11px] font-bold text-[#1B1B1B]">
-                            {msg.sender.name}
-                          </span>
-                          <span className="text-[10px] text-[#5C5C5C]">
-                            {formatDateTimeWib(msg.createdAt)}
+                    <React.Fragment key={msg.id}>
+                      {showDatePill && (
+                        <div className="flex justify-center py-2">
+                          <span className="bg-white border border-[#E6DFD3] text-[#5C5C5C] text-[11px] font-semibold px-3 py-1 rounded-[8px]">
+                            {currentDateLabel}
                           </span>
                         </div>
-                        <p className="text-xs text-[#1B1B1B] whitespace-pre-wrap break-words">
-                          {msg.body}
-                        </p>
-                        {msg.isMasked && (
-                          <p className="text-[10px] text-[#C0392B] mt-1 font-medium">
-                            {copy.chat.maskedNotice}
-                          </p>
-                        )}
+                      )}
+
+                      <div className={`flex ${isMine ? "justify-end" : "justify-start"}`}>
+                        <div
+                          className={`max-w-[82%] sm:max-w-[68%] px-3.5 py-2 border ${
+                            isMine
+                              ? "bg-[#FDECE2] border-[#F26B21]/40 rounded-[12px] rounded-tr-[2px]"
+                              : "bg-white border-[#E6DFD3] rounded-[12px] rounded-tl-[2px]"
+                          }`}
+                        >
+                          {!isMine && (
+                            <p className="text-[11px] font-bold text-[#F26B21] mb-0.5">
+                              {msg.sender.name}
+                            </p>
+                          )}
+
+                          <div className="flex flex-wrap items-end justify-between gap-x-3 gap-y-0.5">
+                            <p className="text-[13px] text-[#1B1B1B] leading-relaxed whitespace-pre-wrap break-words">
+                              {msg.body}
+                            </p>
+                            <span className="inline-flex items-center gap-1 text-[10px] text-[#5C5C5C] ml-auto shrink-0 pt-0.5">
+                              <span>{formatTimeWib(msg.createdAt)}</span>
+                              {isMine && <CheckCheck className="w-3.5 h-3.5 text-[#0F5C3A]" />}
+                            </span>
+                          </div>
+
+                          {msg.isMasked && (
+                            <p className="text-[10px] text-[#C0392B] mt-1 font-medium">
+                              {copy.chat.maskedNotice}
+                            </p>
+                          )}
+                        </div>
                       </div>
-                    </div>
+                    </React.Fragment>
                   );
                 })
               )}
               <div ref={bottomRef} />
             </div>
 
-            {/* Footer / Input */}
-            <div className="p-4 bg-white border-t border-[#E6DFD3] space-y-2.5">
+            {/* Composer Input Bar ala WhatsApp Desktop */}
+            <div className="px-4 py-3 bg-white border-t border-[#E6DFD3] space-y-2 shrink-0">
               {error && (
                 <div className="p-2.5 rounded-[8px] border border-[#C0392B] bg-[#FFF9F0] text-[#C0392B] text-xs flex items-center gap-2">
                   <AlertCircle className="w-3.5 h-3.5 shrink-0" />
@@ -205,31 +269,24 @@ export function BookingChatDrawer({
               )}
 
               {canSend ? (
-                <>
-                  {isMaskedMode && (
-                    <div className="p-2.5 rounded-[8px] border border-[#E6DFD3] bg-[#FFF9F0] text-[11px] text-[#5C5C5C]">
-                      {copy.chat.antiBypassBanner}
-                    </div>
-                  )}
-                  <form onSubmit={handleSend} className="flex items-center gap-2">
-                    <input
-                      type="text"
-                      value={draft}
-                      onChange={(e) => setDraft(e.target.value)}
-                      maxLength={500}
-                      placeholder={copy.chat.inputPlaceholder}
-                      className="flex-1 h-10 px-3 rounded-[8px] border border-[#E6DFD3] bg-[#FFF9F0] text-xs text-[#1B1B1B] focus:outline-none focus:border-[#F26B21]"
-                    />
-                    <button
-                      type="submit"
-                      disabled={sending || !draft.trim()}
-                      className="h-10 px-4 rounded-[8px] bg-[#F26B21] hover:bg-[#D85812] text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-                    >
-                      <Send className="w-3.5 h-3.5" />
-                      <span>{sending ? copy.chat.sendingBtn : copy.chat.sendBtn}</span>
-                    </button>
-                  </form>
-                </>
+                <form onSubmit={handleSend} className="flex items-center gap-2.5">
+                  <input
+                    type="text"
+                    value={draft}
+                    onChange={(e) => setDraft(e.target.value)}
+                    maxLength={500}
+                    placeholder={copy.chat.inputPlaceholder}
+                    className="flex-1 h-11 px-4 rounded-full border border-[#E6DFD3] bg-[#FFF9F0] text-sm text-[#1B1B1B] placeholder:text-[#8C8375] focus:outline-none focus:border-[#F26B21]"
+                  />
+                  <button
+                    type="submit"
+                    disabled={sending || !draft.trim()}
+                    aria-label={sending ? copy.chat.sendingBtn : copy.chat.sendBtn}
+                    className="w-11 h-11 rounded-full bg-[#F26B21] hover:bg-[#D85812] text-white inline-flex items-center justify-center cursor-pointer disabled:opacity-40 shrink-0 transition-colors"
+                  >
+                    <Send className="w-4 h-4" />
+                  </button>
+                </form>
               ) : (
                 <div className="p-2.5 rounded-[8px] border border-[#E6DFD3] bg-[#FFF9F0] text-xs text-[#5C5C5C] text-center">
                   {copy.chat.readOnlyBanner}
@@ -242,4 +299,3 @@ export function BookingChatDrawer({
     </>
   );
 }
-
