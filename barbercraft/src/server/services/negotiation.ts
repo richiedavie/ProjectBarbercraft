@@ -6,6 +6,7 @@ import { createNotification } from "./notifications";
 import { recalculateCapsterReliability } from "./reliability";
 import { syncShiftStatus } from "./shifts";
 import { decideCounterOfferSchema } from "@/lib/validations/negotiation";
+import { emitRealtimeEvent } from "@/server/realtime/event-bus";
 
 export type PrismaTransaction = Prisma.TransactionClient;
 
@@ -34,6 +35,12 @@ export async function decideCounterOffer(
       parsed.error.issues[0]?.message || "Data keputusan negosiasi tidak valid."
     );
   }
+
+  let realtimeContext: {
+    ownerUserId: string;
+    capsterUserId: string;
+    shiftId: string;
+  } | null = null;
 
   const execute = async (client: PrismaTransaction) => {
 
@@ -112,6 +119,12 @@ export async function decideCounterOffer(
           amount: booking.proposedPayAmount,
         },
       });
+
+      realtimeContext = {
+        ownerUserId: booking.shift.shop.userId,
+        capsterUserId: booking.capster.userId,
+        shiftId: lockedShift.id,
+      };
 
       return {
         id: booking.id,
@@ -194,6 +207,12 @@ export async function decideCounterOffer(
     await syncShiftStatus(client, lockedShift.id);
     await recalculateCapsterReliability(booking.capsterId, client);
 
+    realtimeContext = {
+      ownerUserId: booking.shift.shop.userId,
+      capsterUserId: booking.capster.userId,
+      shiftId: lockedShift.id,
+    };
+
     return {
       id: booking.id,
       status: targetStatus,
@@ -205,5 +224,35 @@ export async function decideCounterOffer(
   if (tx) {
     return await execute(tx);
   }
-  return await prisma.$transaction(execute);
+  const result = await prisma.$transaction(execute);
+  const ctx = realtimeContext as {
+    ownerUserId: string;
+    capsterUserId: string;
+    shiftId: string;
+  } | null;
+  if (ctx) {
+    const userIds = [ctx.ownerUserId, ctx.capsterUserId];
+    emitRealtimeEvent({
+      topic: "BOOKING_UPDATED",
+      userIds,
+      roles: ["ADMIN"],
+      bookingId: params.bookingId,
+      shiftId: ctx.shiftId,
+    });
+    emitRealtimeEvent({
+      topic: "NOTIFICATION_UPDATED",
+      userIds,
+      roles: ["ADMIN"],
+      bookingId: params.bookingId,
+      shiftId: ctx.shiftId,
+    });
+    if (params.decision === "ACCEPT") {
+      emitRealtimeEvent({
+        topic: "SHIFT_UPDATED",
+        roles: ["CAPSTER", "OWNER", "ADMIN"],
+        shiftId: ctx.shiftId,
+      });
+    }
+  }
+  return result;
 }

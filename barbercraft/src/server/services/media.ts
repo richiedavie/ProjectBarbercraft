@@ -6,6 +6,7 @@ import { defaultStorageDriver } from "@/server/storage/local";
 import type { StorageDriver } from "@/server/storage/types";
 import { recordAuditLog } from "@/server/services/audit";
 import { NotificationDataSchema } from "@/lib/validations/notification";
+import { emitRealtimeEvent } from "@/server/realtime/event-bus";
 
 export const MAX_MEDIA_BYTES = 5 * 1024 * 1024; // 5 MB
 export const MAX_IMAGE_DIMENSION = 2000;
@@ -413,6 +414,18 @@ export async function uploadUserMedia(params: UploadMediaParams) {
       return media;
     });
 
+    if (params.kind === "KYC_ID") {
+      emitRealtimeEvent({
+        topic: "KYC_UPDATED",
+        userIds: [params.userId],
+        roles: ["ADMIN"],
+      });
+      emitRealtimeEvent({
+        topic: "NOTIFICATION_UPDATED",
+        roles: ["ADMIN"],
+      });
+    }
+
     return created;
   } catch (err) {
     if (promoted) {
@@ -615,7 +628,7 @@ export async function adminRemoveMedia(
     throw new MediaError("INVALID_INPUT", "Alasan penghapusan minimal 3 karakter.", 400);
   }
 
-  return prisma.$transaction(async (tx) => {
+  const updatedMedia = await prisma.$transaction(async (tx) => {
     const admin = await tx.user.findUnique({
       where: { id: adminId },
       select: { id: true, role: true },
@@ -682,6 +695,19 @@ export async function adminRemoveMedia(
 
     return updated;
   });
+
+  emitRealtimeEvent({
+    topic: "REPORT_UPDATED",
+    userIds: [updatedMedia.ownerUserId],
+    roles: ["ADMIN"],
+  });
+  emitRealtimeEvent({
+    topic: "NOTIFICATION_UPDATED",
+    userIds: [updatedMedia.ownerUserId],
+    roles: ["ADMIN"],
+  });
+
+  return updatedMedia;
 }
 
 /**

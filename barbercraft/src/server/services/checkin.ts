@@ -5,6 +5,7 @@ import { haversineDistanceKm } from "@/lib/geo";
 import { formatTimeFromDate } from "@/lib/format";
 import { checkInShiftSchema, type CheckInShiftInput } from "@/lib/validations/checkin";
 import { createNotification } from "./notifications";
+import { emitRealtimeEvent } from "@/server/realtime/event-bus";
 
 export const MAX_GEO_CHECKIN_METERS = 150;
 export const MAX_PIN_ATTEMPTS = 5;
@@ -151,7 +152,13 @@ export async function checkInBooking(params: CheckInBookingParams) {
         },
       });
 
-      return { ok: true as const, booking: updatedBooking };
+      return {
+        ok: true as const,
+        booking: updatedBooking,
+        ownerUserId: booking.shift.shop.userId,
+        capsterUserId: booking.capster.user.id,
+        shiftId: booking.shift.id,
+      };
     }
 
     // Metode 2: PIN Harian Gerai + Anti Brute-Force (maksimal 5 percobaan salah)
@@ -204,7 +211,13 @@ export async function checkInBooking(params: CheckInBookingParams) {
       },
     });
 
-    return { ok: true as const, booking: updatedBooking };
+    return {
+      ok: true as const,
+      booking: updatedBooking,
+      ownerUserId: booking.shift.shop.userId,
+      capsterUserId: booking.capster.user.id,
+      shiftId: booking.shift.id,
+    };
   });
 
   if (!txOutcome.ok) {
@@ -219,6 +232,29 @@ export async function checkInBooking(params: CheckInBookingParams) {
       `PIN kehadiran tidak sesuai. Sisa percobaan: ${txOutcome.remainingAttempts} kali.`
     );
   }
+
+  const userIds = [txOutcome.ownerUserId, txOutcome.capsterUserId];
+  emitRealtimeEvent({
+    topic: "ATTENDANCE_UPDATED",
+    userIds,
+    roles: ["ADMIN"],
+    bookingId: txOutcome.booking.id,
+    shiftId: txOutcome.shiftId,
+  });
+  emitRealtimeEvent({
+    topic: "BOOKING_UPDATED",
+    userIds,
+    roles: ["ADMIN"],
+    bookingId: txOutcome.booking.id,
+    shiftId: txOutcome.shiftId,
+  });
+  emitRealtimeEvent({
+    topic: "NOTIFICATION_UPDATED",
+    userIds,
+    roles: ["ADMIN"],
+    bookingId: txOutcome.booking.id,
+    shiftId: txOutcome.shiftId,
+  });
 
   return txOutcome.booking;
 }

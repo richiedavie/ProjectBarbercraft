@@ -5,6 +5,10 @@ import { MessageSquare, Send, X, AlertCircle, CheckCheck, Lock } from "lucide-re
 import type { BookingStatus } from "@prisma/client";
 import { copy } from "@/lib/copy";
 import { getInitials } from "@/lib/format";
+import {
+  REALTIME_BROWSER_EVENT,
+  type RealtimeClientEvent,
+} from "@/lib/realtime";
 import { sendBookingMessageAction } from "@/app/actions/chat";
 import type { BookingMessageDTO } from "@/server/services/chat";
 
@@ -49,6 +53,13 @@ export function BookingChatDrawer({
 }: BookingChatDrawerProps) {
   const [isOpen, setIsOpen] = React.useState(false);
   const [unreadCount, setUnreadCount] = React.useState(initialUnreadCount);
+  const [prevInitialUnread, setPrevInitialUnread] = React.useState(initialUnreadCount);
+  if (initialUnreadCount !== prevInitialUnread) {
+    setPrevInitialUnread(initialUnreadCount);
+    if (!isOpen) {
+      setUnreadCount(initialUnreadCount);
+    }
+  }
   const [messages, setMessages] = React.useState<BookingMessageDTO[]>([]);
   const [currentUserId, setCurrentUserId] = React.useState<string | null>(null);
   const [canSend, setCanSend] = React.useState(
@@ -98,13 +109,33 @@ export function BookingChatDrawer({
 
     const interval = window.setInterval(() => {
       void loadMessages();
-    }, 5000);
+    }, 15000);
 
     return () => {
       active = false;
       window.clearInterval(interval);
     };
   }, [isOpen, loadMessages]);
+
+  React.useEffect(() => {
+    const handleRealtime = (event: Event) => {
+      const detail = (event as CustomEvent<RealtimeClientEvent>).detail;
+      if (!detail) return;
+
+      if (
+        (detail.topic === "CHAT_UPDATED" || detail.topic === "BOOKING_UPDATED") &&
+        (!detail.bookingId || detail.bookingId === bookingId) &&
+        isOpen
+      ) {
+        void loadMessages();
+      }
+    };
+
+    window.addEventListener(REALTIME_BROWSER_EVENT, handleRealtime);
+    return () => {
+      window.removeEventListener(REALTIME_BROWSER_EVENT, handleRealtime);
+    };
+  }, [bookingId, isOpen, loadMessages]);
 
   React.useEffect(() => {
     if (isOpen && messages.length > 0) {

@@ -6,6 +6,7 @@ import { recalculateCapsterReliability } from "./reliability";
 import { validateCounterOfferAgainstShift } from "@/lib/validations/negotiation";
 import { sanitizeBookingMessage } from "@/lib/security/chat-sanitizer";
 import { isCounterOfferAllowed } from "@/lib/env";
+import { emitRealtimeEvent } from "@/server/realtime/event-bus";
 import {
   checkCapsterAvailabilityForDate,
   type CapsterUnavailableReason,
@@ -99,7 +100,7 @@ export async function inviteCapsterToShift(params: {
 }) {
   const now = new Date();
 
-  return prisma.$transaction(async (tx) => {
+  const txResult = await prisma.$transaction(async (tx) => {
     const locked = await tx.$queryRaw<{ id: string }[]>`
       SELECT id FROM "Shift" WHERE id = ${params.shiftId} FOR UPDATE
     `;
@@ -201,8 +202,26 @@ export async function inviteCapsterToShift(params: {
       },
     });
 
-    return booking;
+    return { booking, capsterUserId: capster.user.id, ownerUserId: shift.shop.userId };
   });
+
+  const userIds = [txResult.ownerUserId, txResult.capsterUserId];
+  emitRealtimeEvent({
+    topic: "BOOKING_UPDATED",
+    userIds,
+    roles: ["ADMIN"],
+    bookingId: txResult.booking.id,
+    shiftId: params.shiftId,
+  });
+  emitRealtimeEvent({
+    topic: "NOTIFICATION_UPDATED",
+    userIds,
+    roles: ["ADMIN"],
+    bookingId: txResult.booking.id,
+    shiftId: params.shiftId,
+  });
+
+  return txResult.booking;
 }
 
 export async function respondToShiftOffer(params: {
@@ -214,8 +233,14 @@ export async function respondToShiftOffer(params: {
   counterOfferReason?: string | null;
 }) {
   const now = new Date();
+  let realtimeContext: {
+    ownerUserId: string;
+    shiftId: string;
+    extraCapsterUserIds: string[];
+    shiftBooked: boolean;
+  } | null = null;
 
-  return prisma.$transaction(async (tx) => {
+  const result = await prisma.$transaction(async (tx) => {
     const booking = await tx.booking.findUnique({
       where: { id: params.bookingId },
       include: {
@@ -273,6 +298,13 @@ export async function respondToShiftOffer(params: {
           actorName: booking.capster.user.name,
         },
       });
+
+      realtimeContext = {
+        ownerUserId: shift.shop.userId,
+        shiftId: shift.id,
+        extraCapsterUserIds: [],
+        shiftBooked: false,
+      };
 
       return updated;
     }
@@ -358,6 +390,13 @@ export async function respondToShiftOffer(params: {
         },
       });
 
+      realtimeContext = {
+        ownerUserId: shift.shop.userId,
+        shiftId: shift.id,
+        extraCapsterUserIds: [],
+        shiftBooked: false,
+      };
+
       return countered;
     }
 
@@ -381,8 +420,12 @@ export async function respondToShiftOffer(params: {
       },
     });
 
+    let shiftBooked = false;
+    let extraCapsterUserIds: string[] = [];
+
     // Jika kuota penuh setelah diterima, ubah shift -> BOOKED dan batalkan sisa PENDING/INVITED
     if (reservedCount + 1 >= shift.capsterCount) {
+      shiftBooked = true;
       await tx.shift.update({
         where: { id: shift.id },
         data: { status: "BOOKED" },
@@ -395,6 +438,7 @@ export async function respondToShiftOffer(params: {
       );
 
       if (remaining.length > 0) {
+        extraCapsterUserIds = remaining.map((r) => r.capster.userId);
         await tx.booking.updateMany({
           where: { id: { in: remaining.map((r) => r.id) } },
           data: {
@@ -423,8 +467,52 @@ export async function respondToShiftOffer(params: {
       }
     }
 
+    realtimeContext = {
+      ownerUserId: shift.shop.userId,
+      shiftId: shift.id,
+      extraCapsterUserIds,
+      shiftBooked,
+    };
+
     return updated;
   });
+
+  const ctx = realtimeContext as {
+    ownerUserId: string;
+    shiftId: string;
+    extraCapsterUserIds: string[];
+    shiftBooked: boolean;
+  } | null;
+  if (ctx) {
+    const userIds = [
+      ctx.ownerUserId,
+      params.capsterUserId,
+      ...ctx.extraCapsterUserIds,
+    ];
+    emitRealtimeEvent({
+      topic: "BOOKING_UPDATED",
+      userIds,
+      roles: ["ADMIN"],
+      bookingId: params.bookingId,
+      shiftId: ctx.shiftId,
+    });
+    emitRealtimeEvent({
+      topic: "NOTIFICATION_UPDATED",
+      userIds,
+      roles: ["ADMIN"],
+      bookingId: params.bookingId,
+      shiftId: ctx.shiftId,
+    });
+    if (ctx.shiftBooked) {
+      emitRealtimeEvent({
+        topic: "SHIFT_UPDATED",
+        roles: ["CAPSTER", "OWNER", "ADMIN"],
+        shiftId: ctx.shiftId,
+      });
+    }
+  }
+
+  return result;
 }
 
 export async function cancelShiftOffer(params: {
@@ -434,7 +522,7 @@ export async function cancelShiftOffer(params: {
 }) {
   const now = new Date();
 
-  return prisma.$transaction(async (tx) => {
+  const updated = await prisma.$transaction(async (tx) => {
     const booking = await tx.booking.findUnique({
       where: { id: params.bookingId },
       include: {
@@ -453,7 +541,7 @@ export async function cancelShiftOffer(params: {
     }
 
     assertBookingTransition(booking.status, "CANCELLED");
-    const updated = await tx.booking.update({
+    const cancelled = await tx.booking.update({
       where: { id: booking.id },
       data: {
         status: "CANCELLED",
@@ -474,7 +562,29 @@ export async function cancelShiftOffer(params: {
       },
     });
 
-    return updated;
+    return {
+      booking: cancelled,
+      capsterUserId: booking.capster.userId,
+      shiftId: booking.shift.id,
+    };
   });
+
+  const userIds = [params.ownerUserId, updated.capsterUserId];
+  emitRealtimeEvent({
+    topic: "BOOKING_UPDATED",
+    userIds,
+    roles: ["ADMIN"],
+    bookingId: params.bookingId,
+    shiftId: updated.shiftId,
+  });
+  emitRealtimeEvent({
+    topic: "NOTIFICATION_UPDATED",
+    userIds,
+    roles: ["ADMIN"],
+    bookingId: params.bookingId,
+    shiftId: updated.shiftId,
+  });
+
+  return updated.booking;
 }
 

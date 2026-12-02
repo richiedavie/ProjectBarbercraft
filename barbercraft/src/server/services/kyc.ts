@@ -4,6 +4,7 @@ import { DomainError } from "@/server/errors";
 import { recordAuditLog } from "./audit";
 import { createNotification } from "./notifications";
 import { recalculateCapsterReliability } from "./reliability";
+import { emitRealtimeEvent } from "@/server/realtime/event-bus";
 
 export type PrismaTransaction = Prisma.TransactionClient;
 
@@ -91,7 +92,18 @@ export async function approveCapsterKyc(
   if (tx) {
     return await execute(tx);
   }
-  return await prisma.$transaction(execute);
+  const updated = await prisma.$transaction(execute);
+  emitRealtimeEvent({
+    topic: "KYC_UPDATED",
+    userIds: [updated.userId],
+    roles: ["ADMIN", "OWNER"],
+  });
+  emitRealtimeEvent({
+    topic: "NOTIFICATION_UPDATED",
+    userIds: [updated.userId],
+    roles: ["ADMIN"],
+  });
+  return updated;
 }
 
 /**
@@ -188,6 +200,17 @@ export async function rejectCapsterKyc(
   if (tx) {
     return await execute(tx);
   }
-  return await prisma.$transaction(execute);
+  const updated = await prisma.$transaction(execute);
+  emitRealtimeEvent({
+    topic: "KYC_UPDATED",
+    userIds: [updated.userId],
+    roles: ["ADMIN", "OWNER"],
+  });
+  emitRealtimeEvent({
+    topic: "NOTIFICATION_UPDATED",
+    userIds: [updated.userId],
+    roles: ["ADMIN"],
+  });
+  return updated;
 }
 

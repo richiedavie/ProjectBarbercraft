@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { DomainError } from "@/server/errors";
 import { sanitizeBookingMessage } from "@/lib/security/chat-sanitizer";
 import { createNotification } from "./notifications";
+import { emitRealtimeEvent } from "@/server/realtime/event-bus";
 
 export type PrismaTransaction = Prisma.TransactionClient;
 
@@ -129,7 +130,7 @@ export async function sendBookingMessage(params: {
 
   const now = params.now ?? new Date();
 
-  return await prisma.$transaction(async (tx) => {
+  const txOutcome = await prisma.$transaction(async (tx) => {
     const { booking, recipientUserId, senderDisplayName } =
       await authorizeBookingChatParticipant(tx, params.bookingId, params.senderId);
 
@@ -216,16 +217,36 @@ export async function sendBookingMessage(params: {
     }
 
     return {
-      id: created.id,
-      bookingId: created.bookingId,
-      senderId: created.senderId,
-      body: created.body,
-      isMasked: created.isMasked,
-      readAt: created.readAt ? created.readAt.toISOString() : null,
-      createdAt: created.createdAt.toISOString(),
-      sender: created.sender,
+      dto: {
+        id: created.id,
+        bookingId: created.bookingId,
+        senderId: created.senderId,
+        body: created.body,
+        isMasked: created.isMasked,
+        readAt: created.readAt ? created.readAt.toISOString() : null,
+        createdAt: created.createdAt.toISOString(),
+        sender: created.sender,
+      },
+      recipientUserId,
+      shiftId: booking.shiftId,
     };
   });
+
+  emitRealtimeEvent({
+    topic: "CHAT_UPDATED",
+    userIds: [txOutcome.recipientUserId, params.senderId],
+    roles: ["ADMIN"],
+    bookingId: params.bookingId,
+    shiftId: txOutcome.shiftId,
+  });
+  emitRealtimeEvent({
+    topic: "NOTIFICATION_UPDATED",
+    userIds: [txOutcome.recipientUserId],
+    bookingId: params.bookingId,
+    shiftId: txOutcome.shiftId,
+  });
+
+  return txOutcome.dto;
 }
 
 /**

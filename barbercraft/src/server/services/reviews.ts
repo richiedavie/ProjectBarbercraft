@@ -3,6 +3,7 @@ import type { Prisma } from "@prisma/client";
 import { DomainError } from "../errors";
 import { createNotification } from "./notifications";
 import { recalculateCapsterReliability } from "./reliability";
+import { emitRealtimeEvent } from "@/server/realtime/event-bus";
 
 export type PrismaTransaction = Prisma.TransactionClient;
 
@@ -28,6 +29,12 @@ export async function createReview(
   params: CreateReviewParams,
   tx?: PrismaTransaction
 ) {
+  let realtimeContext: {
+    ownerUserId: string;
+    capsterUserId: string;
+    shiftId: string;
+  } | null = null;
+
   const execute = async (client: PrismaTransaction) => {
     const { bookingId, reviewerUserId, rating, comment } = params;
 
@@ -132,6 +139,12 @@ export async function createReview(
         },
       });
 
+      realtimeContext = {
+        ownerUserId,
+        capsterUserId,
+        shiftId: booking.shiftId,
+      };
+
       return review;
     } catch (err: unknown) {
       // Prisma Unique Constraint Violation
@@ -153,7 +166,30 @@ export async function createReview(
   if (tx) {
     return await execute(tx);
   } else {
-    return await prisma.$transaction(execute);
+    const result = await prisma.$transaction(execute);
+    const ctx = realtimeContext as {
+      ownerUserId: string;
+      capsterUserId: string;
+      shiftId: string;
+    } | null;
+    if (ctx) {
+      const userIds = [ctx.ownerUserId, ctx.capsterUserId];
+      emitRealtimeEvent({
+        topic: "BOOKING_UPDATED",
+        userIds,
+        roles: ["ADMIN"],
+        bookingId: params.bookingId,
+        shiftId: ctx.shiftId,
+      });
+      emitRealtimeEvent({
+        topic: "NOTIFICATION_UPDATED",
+        userIds,
+        roles: ["ADMIN"],
+        bookingId: params.bookingId,
+        shiftId: ctx.shiftId,
+      });
+    }
+    return result;
   }
 }
 

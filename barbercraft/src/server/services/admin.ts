@@ -8,6 +8,7 @@ import { syncShiftStatus } from "./shifts";
 import { recalculateCapsterReliability } from "./reliability";
 import { assertBookingTransition } from "../lifecycle";
 import { auth } from "@/lib/auth/better-auth";
+import { emitRealtimeEvent } from "@/server/realtime/event-bus";
 import {
   createBranchOwnerSchema,
   normalizeWhatsApp,
@@ -41,6 +42,13 @@ export async function reverseNoShowToCompleted(
   params: ReverseNoShowParams,
   tx?: PrismaTransaction
 ) {
+  let realtimeContext: {
+    capsterUserId: string;
+    ownerUserId: string;
+    bookingId: string;
+    shiftId: string;
+  } | null = null;
+
   const execute = async (client: PrismaTransaction) => {
     const { reportId, adminUserId, resolutionNote } = params;
     const note = resolutionNote?.trim() || "";
@@ -220,13 +228,58 @@ export async function reverseNoShowToCompleted(
       },
     });
 
+    realtimeContext = {
+      capsterUserId: booking.capster.userId,
+      ownerUserId: booking.shift.shop.userId,
+      bookingId: booking.id,
+      shiftId: booking.shift.id,
+    };
+
     return { booking: updatedBooking, report: updatedReport };
   };
 
   if (tx) {
     return await execute(tx);
   } else {
-    return await prisma.$transaction(execute);
+    const result = await prisma.$transaction(execute);
+    const ctx = realtimeContext as {
+      capsterUserId: string;
+      ownerUserId: string;
+      bookingId: string;
+      shiftId: string;
+    } | null;
+    if (ctx) {
+      const userIds = [ctx.capsterUserId, ctx.ownerUserId];
+      emitRealtimeEvent({
+        topic: "REPORT_UPDATED",
+        userIds,
+        roles: ["ADMIN"],
+        bookingId: ctx.bookingId,
+        shiftId: ctx.shiftId,
+      });
+      emitRealtimeEvent({
+        topic: "BOOKING_UPDATED",
+        userIds,
+        roles: ["ADMIN"],
+        bookingId: ctx.bookingId,
+        shiftId: ctx.shiftId,
+      });
+      emitRealtimeEvent({
+        topic: "PAYOUT_UPDATED",
+        userIds,
+        roles: ["ADMIN"],
+        bookingId: ctx.bookingId,
+        shiftId: ctx.shiftId,
+      });
+      emitRealtimeEvent({
+        topic: "NOTIFICATION_UPDATED",
+        userIds,
+        roles: ["ADMIN"],
+        bookingId: ctx.bookingId,
+        shiftId: ctx.shiftId,
+      });
+    }
+    return result;
   }
 }
 
@@ -253,6 +306,8 @@ export async function suspendUser(
   params: SuspendUserParams,
   tx?: PrismaTransaction
 ) {
+  const affectedUserIds = new Set<string>();
+
   const execute = async (client: PrismaTransaction) => {
     const { adminUserId, targetUserId, reason } = params;
     const trimmedReason = reason?.trim() || "";
@@ -343,6 +398,7 @@ export async function suspendUser(
         }
 
         // Notifikasi ke owner
+        affectedUserIds.add(b.shift.shop.userId);
         await createNotification(client, {
           userId: b.shift.shop.userId,
           type: "BOOKING_CANCELLED",
@@ -397,6 +453,7 @@ export async function suspendUser(
           });
 
           // Notifikasi ke capster
+          affectedUserIds.add(b.capster.userId);
           await createNotification(client, {
             userId: b.capster.userId,
             type: "SHIFT_CANCELLED",
@@ -432,7 +489,30 @@ export async function suspendUser(
   if (tx) {
     return await execute(tx);
   } else {
-    return await prisma.$transaction(execute);
+    const result = await prisma.$transaction(execute);
+    const affected = Array.from(affectedUserIds);
+    emitRealtimeEvent({
+      topic: "REPORT_UPDATED",
+      userIds: [params.targetUserId, ...affected],
+      roles: ["ADMIN"],
+    });
+    if (affected.length > 0) {
+      emitRealtimeEvent({
+        topic: "SHIFT_UPDATED",
+        roles: ["CAPSTER", "OWNER", "ADMIN"],
+      });
+      emitRealtimeEvent({
+        topic: "BOOKING_UPDATED",
+        userIds: affected,
+        roles: ["ADMIN"],
+      });
+      emitRealtimeEvent({
+        topic: "NOTIFICATION_UPDATED",
+        userIds: affected,
+        roles: ["ADMIN"],
+      });
+    }
+    return result;
   }
 }
 
@@ -497,7 +577,13 @@ export async function unsuspendUser(
   if (tx) {
     return await execute(tx);
   } else {
-    return await prisma.$transaction(execute);
+    const result = await prisma.$transaction(execute);
+    emitRealtimeEvent({
+      topic: "REPORT_UPDATED",
+      userIds: [params.targetUserId],
+      roles: ["ADMIN"],
+    });
+    return result;
   }
 }
 
@@ -586,7 +672,18 @@ export async function hideReview(
   if (tx) {
     return await execute(tx);
   } else {
-    return await prisma.$transaction(execute);
+    const result = await prisma.$transaction(execute);
+    emitRealtimeEvent({
+      topic: "REPORT_UPDATED",
+      userIds: [result.reviewerId, result.revieweeId],
+      roles: ["ADMIN"],
+    });
+    emitRealtimeEvent({
+      topic: "NOTIFICATION_UPDATED",
+      userIds: [result.reviewerId, result.revieweeId],
+      roles: ["ADMIN"],
+    });
+    return result;
   }
 }
 
@@ -646,7 +743,18 @@ export async function unhideReview(
   if (tx) {
     return await execute(tx);
   } else {
-    return await prisma.$transaction(execute);
+    const result = await prisma.$transaction(execute);
+    emitRealtimeEvent({
+      topic: "REPORT_UPDATED",
+      userIds: [result.reviewerId, result.revieweeId],
+      roles: ["ADMIN"],
+    });
+    emitRealtimeEvent({
+      topic: "NOTIFICATION_UPDATED",
+      userIds: [result.reviewerId, result.revieweeId],
+      roles: ["ADMIN"],
+    });
+    return result;
   }
 }
 

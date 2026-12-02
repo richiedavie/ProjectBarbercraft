@@ -21,6 +21,7 @@ import { recalculateCapsterReliability } from "./reliability";
 import { notifyFavoriteCapstersForNewShifts } from "./favorites";
 import { broadcastUrgentShift } from "./urgent";
 import { isUrgentShift } from "@/lib/urgent";
+import { emitRealtimeEvent } from "@/server/realtime/event-bus";
 
 export type PrismaTransaction = Prisma.TransactionClient;
 
@@ -218,6 +219,7 @@ export async function createShift(
 
   const shouldUrgentBroadcast = isUrgentShift(startAt, now, "OPEN");
 
+  let createdShift;
   if (data.notifyFavorites || shouldUrgentBroadcast) {
     const runWithTx = async (tx: PrismaTransaction) => {
       const created = await tx.shift.create({ data: shiftData });
@@ -234,14 +236,32 @@ export async function createShift(
     };
 
     if (client === prisma) {
-      return await prisma.$transaction(runWithTx);
+      createdShift = await prisma.$transaction(runWithTx);
+    } else {
+      return await runWithTx(client);
     }
-    return await runWithTx(client);
+  } else {
+    createdShift = await client.shift.create({
+      data: shiftData,
+    });
   }
 
-  return await client.shift.create({
-    data: shiftData,
-  });
+  if (client === prisma) {
+    emitRealtimeEvent({
+      topic: "SHIFT_UPDATED",
+      roles: ["CAPSTER", "OWNER", "ADMIN"],
+      shiftId: createdShift.id,
+    });
+    if (data.notifyFavorites || shouldUrgentBroadcast) {
+      emitRealtimeEvent({
+        topic: "NOTIFICATION_UPDATED",
+        roles: ["CAPSTER"],
+        shiftId: createdShift.id,
+      });
+    }
+  }
+
+  return createdShift;
 }
 
 export interface CreateBulkShiftsParams {
@@ -301,7 +321,10 @@ export async function createBulkShifts(params: CreateBulkShiftsParams) {
     };
   });
 
-  return await prisma.$transaction(async (tx) => {
+  const now = params.now ?? new Date();
+  let hasUrgent = false;
+
+  const createdShifts = await prisma.$transaction(async (tx) => {
     const created = [];
     for (const row of preparedRows) {
       const shift = await tx.shift.create({ data: row });
@@ -313,14 +336,31 @@ export async function createBulkShifts(params: CreateBulkShiftsParams) {
         shifts: created,
       });
     }
-    const now = params.now ?? new Date();
     for (const s of created) {
       if (isUrgentShift(s.startAt, now, "OPEN")) {
+        hasUrgent = true;
         await broadcastUrgentShift(tx, { shiftId: s.id, now });
       }
     }
     return created;
   });
+
+  if (createdShifts.length > 0) {
+    emitRealtimeEvent({
+      topic: "SHIFT_UPDATED",
+      roles: ["CAPSTER", "OWNER", "ADMIN"],
+      shiftId: createdShifts[0]?.id,
+    });
+    if (valid.notifyFavorites || hasUrgent) {
+      emitRealtimeEvent({
+        topic: "NOTIFICATION_UPDATED",
+        roles: ["CAPSTER"],
+        shiftId: createdShifts[0]?.id,
+      });
+    }
+  }
+
+  return createdShifts;
 }
 
 /**
@@ -441,6 +481,8 @@ export async function cancelShift(
   params: CancelShiftParams,
   tx?: PrismaTransaction
 ) {
+  let affectedCapsterUserIds: string[] = [];
+
   const execute = async (client: PrismaTransaction) => {
     const { shiftId, ownerUserId, reason } = params;
     const trimmedReason = reason?.trim() || "";
@@ -531,6 +573,7 @@ export async function cancelShift(
 
     // Kirim notifikasi pembatalan shift ke semua pelamar / capster
     if (affectedBookings.length > 0) {
+      affectedCapsterUserIds = affectedBookings.map((b) => b.capster.userId);
       const notifs = affectedBookings.map((b) => ({
         userId: b.capster.userId,
         type: "SHIFT_CANCELLED" as const,
@@ -560,7 +603,26 @@ export async function cancelShift(
   if (tx) {
     return await execute(tx);
   } else {
-    return await prisma.$transaction(execute);
+    const result = await prisma.$transaction(execute);
+    emitRealtimeEvent({
+      topic: "SHIFT_UPDATED",
+      roles: ["CAPSTER", "OWNER", "ADMIN"],
+      shiftId: params.shiftId,
+    });
+    if (affectedCapsterUserIds.length > 0) {
+      emitRealtimeEvent({
+        topic: "BOOKING_UPDATED",
+        userIds: [params.ownerUserId, ...affectedCapsterUserIds],
+        roles: ["ADMIN"],
+        shiftId: params.shiftId,
+      });
+      emitRealtimeEvent({
+        topic: "NOTIFICATION_UPDATED",
+        userIds: affectedCapsterUserIds,
+        shiftId: params.shiftId,
+      });
+    }
+    return result;
   }
 }
 
@@ -619,7 +681,13 @@ export async function deleteShift(
   if (tx) {
     return await execute(tx);
   } else {
-    return await prisma.$transaction(execute);
+    const result = await prisma.$transaction(execute);
+    emitRealtimeEvent({
+      topic: "SHIFT_UPDATED",
+      roles: ["CAPSTER", "OWNER", "ADMIN"],
+      shiftId: params.shiftId,
+    });
+    return result;
   }
 }
 
@@ -676,6 +744,8 @@ export async function expireUnfilledShifts() {
     }
 
     try {
+      let notifTargets: string[] = [];
+      let expiredNow = false;
       await prisma.$transaction(async (tx) => {
         // Row lock shift
         const locked = await tx.$queryRaw<{ id: string }[]>`
@@ -753,8 +823,26 @@ export async function expireUnfilledShifts() {
           await createManyNotifications(tx, notifs);
         }
 
+        notifTargets = [
+          current.shop.userId,
+          ...pendingBookings.map((b) => b.capster.userId),
+        ];
+        expiredNow = true;
         expiredShiftIds.push(item.id);
       });
+
+      if (expiredNow) {
+        emitRealtimeEvent({
+          topic: "SHIFT_UPDATED",
+          roles: ["CAPSTER", "OWNER", "ADMIN"],
+          shiftId: item.id,
+        });
+        emitRealtimeEvent({
+          topic: "NOTIFICATION_UPDATED",
+          userIds: notifTargets,
+          shiftId: item.id,
+        });
+      }
     } catch (err) {
       console.error(`[expireUnfilledShifts] Gagal memproses shift ${item.id}:`, err);
     }
@@ -804,6 +892,10 @@ export async function autoCompleteOverdueBookings(limit: number = 100) {
 
   for (const candidate of candidateShifts) {
     try {
+      let emittedOwnerId: string | null = null;
+      let completedCapsterUserIds: string[] = [];
+      let notifiedMissingOwner = false;
+
       await prisma.$transaction(async (tx) => {
         // 1. Kunci baris shift
         const locked = await tx.$queryRaw<{ id: string }[]>`
@@ -874,6 +966,8 @@ export async function autoCompleteOverdueBookings(limit: number = 100) {
               },
             });
             missingCheckInNotified++;
+            notifiedMissingOwner = true;
+            emittedOwnerId = shift.shop.userId;
           }
         }
 
@@ -914,8 +1008,42 @@ export async function autoCompleteOverdueBookings(limit: number = 100) {
 
           await syncShiftStatus(tx, shift.id);
           processedCount++;
+          emittedOwnerId = shift.shop.userId;
+          completedCapsterUserIds = bookingsToComplete.map((b) => b.capster.userId);
         }
       });
+
+      if (completedCapsterUserIds.length > 0 && emittedOwnerId) {
+        const targets = [emittedOwnerId, ...completedCapsterUserIds];
+        emitRealtimeEvent({
+          topic: "SHIFT_UPDATED",
+          roles: ["CAPSTER", "OWNER", "ADMIN"],
+          shiftId: candidate.id,
+        });
+        emitRealtimeEvent({
+          topic: "BOOKING_UPDATED",
+          userIds: targets,
+          roles: ["ADMIN"],
+          shiftId: candidate.id,
+        });
+        emitRealtimeEvent({
+          topic: "PAYOUT_UPDATED",
+          userIds: targets,
+          roles: ["ADMIN"],
+          shiftId: candidate.id,
+        });
+        emitRealtimeEvent({
+          topic: "NOTIFICATION_UPDATED",
+          userIds: targets,
+          shiftId: candidate.id,
+        });
+      } else if (notifiedMissingOwner && emittedOwnerId) {
+        emitRealtimeEvent({
+          topic: "NOTIFICATION_UPDATED",
+          userIds: [emittedOwnerId],
+          shiftId: candidate.id,
+        });
+      }
     } catch (err) {
       console.error(`[autoCompleteOverdueBookings] Gagal memproses shift ${candidate.id}:`, err);
     }

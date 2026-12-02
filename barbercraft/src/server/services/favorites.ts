@@ -10,6 +10,7 @@ import {
   type RebookFavoriteCapsterInput,
 } from "@/lib/validations/offer";
 import { createManyNotifications, createNotification } from "./notifications";
+import { emitRealtimeEvent } from "@/server/realtime/event-bus";
 
 export type PrismaTransaction = Prisma.TransactionClient;
 
@@ -240,7 +241,7 @@ export async function rebookFavoriteCapster(params: {
     );
   }
 
-  return prisma.$transaction(async (tx) => {
+  const txResult = await prisma.$transaction(async (tx) => {
     const shop = await tx.barberProfile.findUnique({
       where: { id: params.barberProfileId },
       select: { id: true, userId: true, shopName: true },
@@ -335,7 +336,30 @@ export async function rebookFavoriteCapster(params: {
       },
     });
 
-    return { shift, booking };
+    return { shift, booking, capsterUserId: capster.user.id };
   });
+
+  const userIds = [params.ownerUserId, txResult.capsterUserId];
+  emitRealtimeEvent({
+    topic: "SHIFT_UPDATED",
+    roles: ["CAPSTER", "OWNER", "ADMIN"],
+    shiftId: txResult.shift.id,
+  });
+  emitRealtimeEvent({
+    topic: "BOOKING_UPDATED",
+    userIds,
+    roles: ["ADMIN"],
+    bookingId: txResult.booking.id,
+    shiftId: txResult.shift.id,
+  });
+  emitRealtimeEvent({
+    topic: "NOTIFICATION_UPDATED",
+    userIds,
+    roles: ["ADMIN"],
+    bookingId: txResult.booking.id,
+    shiftId: txResult.shift.id,
+  });
+
+  return { shift: txResult.shift, booking: txResult.booking };
 }
 

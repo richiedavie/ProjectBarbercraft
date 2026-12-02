@@ -9,6 +9,7 @@ import { recalculateCapsterReliability } from "./reliability";
 import { validateCounterOfferAgainstShift } from "@/lib/validations/negotiation";
 import { sanitizeBookingMessage } from "@/lib/security/chat-sanitizer";
 import { isCounterOfferAllowed } from "@/lib/env";
+import { emitRealtimeEvent } from "@/server/realtime/event-bus";
 
 export type PrismaTransaction = Prisma.TransactionClient;
 
@@ -31,6 +32,12 @@ export async function applyShift(
   params: ApplyShiftParams,
   tx?: PrismaTransaction
 ) {
+  let realtimeContext: {
+    ownerUserId: string;
+    capsterUserId: string;
+    bookingId: string;
+  } | null = null;
+
   const execute = async (client: PrismaTransaction) => {
     const { shiftId, capsterProfileId, proposedPayAmount, counterOfferReason } = params;
 
@@ -157,7 +164,7 @@ export async function applyShift(
         // Ambil nama capster untuk notifikasi owner
         const capsterUser = await client.capsterProfile.findUnique({
           where: { id: capsterProfileId },
-          include: { user: { select: { name: true } } },
+          select: { userId: true, user: { select: { name: true } } },
         });
 
         await createNotification(client, {
@@ -171,6 +178,14 @@ export async function applyShift(
             ...(hasCounterOffer ? { amount: proposedPayAmount! } : {}),
           },
         });
+
+        if (capsterUser) {
+          realtimeContext = {
+            ownerUserId: shift.shop.userId,
+            capsterUserId: capsterUser.userId,
+            bookingId: existingBooking.id,
+          };
+        }
 
         return updated;
       }
@@ -208,7 +223,7 @@ export async function applyShift(
     // Ambil nama capster untuk notifikasi owner
     const capsterUser = await client.capsterProfile.findUnique({
       where: { id: capsterProfileId },
-      include: { user: { select: { name: true } } },
+      select: { userId: true, user: { select: { name: true } } },
     });
 
     await createNotification(client, {
@@ -224,13 +239,43 @@ export async function applyShift(
     });
 
     await syncShiftStatus(client, shiftId);
+    if (capsterUser) {
+      realtimeContext = {
+        ownerUserId: shift.shop.userId,
+        capsterUserId: capsterUser.userId,
+        bookingId: newBooking.id,
+      };
+    }
     return newBooking;
   };
 
   if (tx) {
     return await execute(tx);
   } else {
-    return await prisma.$transaction(execute);
+    const result = await prisma.$transaction(execute);
+    const ctx = realtimeContext as {
+      ownerUserId: string;
+      capsterUserId: string;
+      bookingId: string;
+    } | null;
+    if (ctx) {
+      const userIds = [ctx.ownerUserId, ctx.capsterUserId];
+      emitRealtimeEvent({
+        topic: "BOOKING_UPDATED",
+        userIds,
+        roles: ["ADMIN"],
+        bookingId: ctx.bookingId,
+        shiftId: params.shiftId,
+      });
+      emitRealtimeEvent({
+        topic: "NOTIFICATION_UPDATED",
+        userIds,
+        roles: ["ADMIN"],
+        bookingId: ctx.bookingId,
+        shiftId: params.shiftId,
+      });
+    }
+    return result;
   }
 }
 
@@ -252,6 +297,12 @@ export async function cancelBookingByCapster(
   params: CancelBookingByCapsterParams,
   tx?: PrismaTransaction
 ) {
+  let realtimeContext: {
+    ownerUserId: string;
+    capsterUserId: string;
+    shiftId: string;
+  } | null = null;
+
   const execute = async (client: PrismaTransaction) => {
     const { bookingId, capsterProfileId, reason } = params;
 
@@ -336,13 +387,47 @@ export async function cancelBookingByCapster(
     await syncShiftStatus(client, booking.shiftId);
     await recalculateCapsterReliability(booking.capsterId, client);
 
+    realtimeContext = {
+      ownerUserId: booking.shift.shop.userId,
+      capsterUserId: booking.capster.userId,
+      shiftId: booking.shiftId,
+    };
+
     return updated;
   };
 
   if (tx) {
     return await execute(tx);
   } else {
-    return await prisma.$transaction(execute);
+    const result = await prisma.$transaction(execute);
+    const ctx = realtimeContext as {
+      ownerUserId: string;
+      capsterUserId: string;
+      shiftId: string;
+    } | null;
+    if (ctx) {
+      const userIds = [ctx.ownerUserId, ctx.capsterUserId];
+      emitRealtimeEvent({
+        topic: "BOOKING_UPDATED",
+        userIds,
+        roles: ["ADMIN"],
+        bookingId: params.bookingId,
+        shiftId: ctx.shiftId,
+      });
+      emitRealtimeEvent({
+        topic: "NOTIFICATION_UPDATED",
+        userIds,
+        roles: ["ADMIN"],
+        bookingId: params.bookingId,
+        shiftId: ctx.shiftId,
+      });
+      emitRealtimeEvent({
+        topic: "SHIFT_UPDATED",
+        roles: ["CAPSTER", "OWNER", "ADMIN"],
+        shiftId: ctx.shiftId,
+      });
+    }
+    return result;
   }
 }
 
@@ -363,6 +448,12 @@ export async function cancelBookingByOwner(
   params: CancelBookingByOwnerParams,
   tx?: PrismaTransaction
 ) {
+  let realtimeContext: {
+    ownerUserId: string;
+    capsterUserId: string;
+    shiftId: string;
+  } | null = null;
+
   const execute = async (client: PrismaTransaction) => {
     const { bookingId, ownerUserId, reason } = params;
     const trimmedReason = reason?.trim() || "";
@@ -441,13 +532,46 @@ export async function cancelBookingByOwner(
 
     await syncShiftStatus(client, booking.shiftId);
 
+    realtimeContext = {
+      ownerUserId: params.ownerUserId,
+      capsterUserId: booking.capster.userId,
+      shiftId: booking.shiftId,
+    };
+
     return updated;
   };
 
   if (tx) {
     return await execute(tx);
   } else {
-    return await prisma.$transaction(execute);
+    const result = await prisma.$transaction(execute);
+    const ctx = realtimeContext as {
+      capsterUserId: string;
+      shiftId: string;
+    } | null;
+    if (ctx) {
+      const userIds = [params.ownerUserId, ctx.capsterUserId];
+      emitRealtimeEvent({
+        topic: "BOOKING_UPDATED",
+        userIds,
+        roles: ["ADMIN"],
+        bookingId: params.bookingId,
+        shiftId: ctx.shiftId,
+      });
+      emitRealtimeEvent({
+        topic: "NOTIFICATION_UPDATED",
+        userIds,
+        roles: ["ADMIN"],
+        bookingId: params.bookingId,
+        shiftId: ctx.shiftId,
+      });
+      emitRealtimeEvent({
+        topic: "SHIFT_UPDATED",
+        roles: ["CAPSTER", "OWNER", "ADMIN"],
+        shiftId: ctx.shiftId,
+      });
+    }
+    return result;
   }
 }
 
@@ -460,6 +584,12 @@ export async function acceptApplicant(
   params: ManageApplicantParams,
   tx?: PrismaTransaction
 ) {
+  let realtimeContext: {
+    ownerUserId: string;
+    capsterUserId: string;
+    shiftId: string;
+  } | null = null;
+
   const execute = async (client: PrismaTransaction) => {
     const { bookingId, shopId } = params;
 
@@ -572,13 +702,47 @@ export async function acceptApplicant(
     await syncShiftStatus(client, lockedShift.id);
     await recalculateCapsterReliability(booking.capsterId, client);
 
+    realtimeContext = {
+      ownerUserId: booking.shift.shop.userId,
+      capsterUserId: booking.capster.userId,
+      shiftId: lockedShift.id,
+    };
+
     return { id: bookingId, status: targetStatus };
   };
 
   if (tx) {
     return await execute(tx);
   } else {
-    return await prisma.$transaction(execute);
+    const result = await prisma.$transaction(execute);
+    const ctx = realtimeContext as {
+      ownerUserId: string;
+      capsterUserId: string;
+      shiftId: string;
+    } | null;
+    if (ctx) {
+      const userIds = [ctx.ownerUserId, ctx.capsterUserId];
+      emitRealtimeEvent({
+        topic: "BOOKING_UPDATED",
+        userIds,
+        roles: ["ADMIN"],
+        bookingId: params.bookingId,
+        shiftId: ctx.shiftId,
+      });
+      emitRealtimeEvent({
+        topic: "NOTIFICATION_UPDATED",
+        userIds,
+        roles: ["ADMIN"],
+        bookingId: params.bookingId,
+        shiftId: ctx.shiftId,
+      });
+      emitRealtimeEvent({
+        topic: "SHIFT_UPDATED",
+        roles: ["CAPSTER", "OWNER", "ADMIN"],
+        shiftId: ctx.shiftId,
+      });
+    }
+    return result;
   }
 }
 
@@ -592,6 +756,12 @@ export async function rejectApplicant(
   params: RejectApplicantParams,
   tx?: PrismaTransaction
 ) {
+  let realtimeContext: {
+    ownerUserId: string;
+    capsterUserId: string;
+    shiftId: string;
+  } | null = null;
+
   const execute = async (client: PrismaTransaction) => {
     const { bookingId, shopId, reason } = params;
 
@@ -603,7 +773,11 @@ export async function rejectApplicant(
     const booking = await client.booking.findUnique({
       where: { id: bookingId },
       include: {
-        shift: true,
+        shift: {
+          include: {
+            shop: { select: { userId: true } },
+          },
+        },
         capster: { select: { userId: true } },
       },
     });
@@ -665,13 +839,49 @@ export async function rejectApplicant(
     await syncShiftStatus(client, lockedShift.id);
     await recalculateCapsterReliability(booking.capsterId, client);
 
+    realtimeContext = {
+      ownerUserId: booking.shift.shop.userId,
+      capsterUserId: booking.capster.userId,
+      shiftId: lockedShift.id,
+    };
+
     return { id: bookingId };
   };
 
   if (tx) {
     return await execute(tx);
   } else {
-    return await prisma.$transaction(execute);
+    const result = await prisma.$transaction(execute);
+    const ctx = realtimeContext as {
+      ownerUserId: string;
+      capsterUserId: string;
+      shiftId: string;
+    } | null;
+    if (ctx) {
+      const userIds = [ctx.ownerUserId, ctx.capsterUserId];
+      emitRealtimeEvent({
+        topic: "BOOKING_UPDATED",
+        userIds,
+        roles: ["ADMIN"],
+        bookingId: params.bookingId,
+        shiftId: ctx.shiftId,
+      });
+      emitRealtimeEvent({
+        topic: "ATTENDANCE_UPDATED",
+        userIds,
+        roles: ["ADMIN"],
+        bookingId: params.bookingId,
+        shiftId: ctx.shiftId,
+      });
+      emitRealtimeEvent({
+        topic: "NOTIFICATION_UPDATED",
+        userIds,
+        roles: ["ADMIN"],
+        bookingId: params.bookingId,
+        shiftId: ctx.shiftId,
+      });
+    }
+    return result;
   }
 }
 
@@ -694,6 +904,12 @@ export async function completeBooking(
   params: CompleteBookingParams,
   tx?: PrismaTransaction
 ) {
+  let realtimeContext: {
+    ownerUserId: string;
+    capsterUserId: string;
+    shiftId: string;
+  } | null = null;
+
   const execute = async (client: PrismaTransaction) => {
     const { bookingId, ownerUserId } = params;
 
@@ -783,13 +999,49 @@ export async function completeBooking(
     await syncShiftStatus(client, lockedShift.id);
     await recalculateCapsterReliability(booking.capsterId, client);
 
+    realtimeContext = {
+      ownerUserId: booking.shift.shop.userId,
+      capsterUserId: booking.capster.userId,
+      shiftId: lockedShift.id,
+    };
+
     return { id: bookingId };
   };
 
   if (tx) {
     return await execute(tx);
   } else {
-    return await prisma.$transaction(execute);
+    const result = await prisma.$transaction(execute);
+    const ctx = realtimeContext as {
+      ownerUserId: string;
+      capsterUserId: string;
+      shiftId: string;
+    } | null;
+    if (ctx) {
+      const userIds = [ctx.ownerUserId, ctx.capsterUserId];
+      emitRealtimeEvent({
+        topic: "BOOKING_UPDATED",
+        userIds,
+        roles: ["ADMIN"],
+        bookingId: params.bookingId,
+        shiftId: ctx.shiftId,
+      });
+      emitRealtimeEvent({
+        topic: "PAYOUT_UPDATED",
+        userIds,
+        roles: ["ADMIN"],
+        bookingId: params.bookingId,
+        shiftId: ctx.shiftId,
+      });
+      emitRealtimeEvent({
+        topic: "NOTIFICATION_UPDATED",
+        userIds,
+        roles: ["ADMIN"],
+        bookingId: params.bookingId,
+        shiftId: ctx.shiftId,
+      });
+    }
+    return result;
   }
 }
 
@@ -811,6 +1063,12 @@ export async function markBookingNoShow(
   params: MarkBookingNoShowParams,
   tx?: PrismaTransaction
 ) {
+  let realtimeContext: {
+    ownerUserId: string;
+    capsterUserId: string;
+    shiftId: string;
+  } | null = null;
+
   const execute = async (client: PrismaTransaction) => {
     const { bookingId, ownerUserId, reason } = params;
     const trimmedReason = reason?.trim() || "";
@@ -898,12 +1156,48 @@ export async function markBookingNoShow(
     await syncShiftStatus(client, lockedShift.id);
     await recalculateCapsterReliability(booking.capsterId, client);
 
+    realtimeContext = {
+      ownerUserId: booking.shift.shop.userId,
+      capsterUserId: booking.capster.userId,
+      shiftId: lockedShift.id,
+    };
+
     return { id: bookingId };
   };
 
   if (tx) {
     return await execute(tx);
   } else {
-    return await prisma.$transaction(execute);
+    const result = await prisma.$transaction(execute);
+    const ctx = realtimeContext as {
+      ownerUserId: string;
+      capsterUserId: string;
+      shiftId: string;
+    } | null;
+    if (ctx) {
+      const userIds = [ctx.ownerUserId, ctx.capsterUserId];
+      emitRealtimeEvent({
+        topic: "BOOKING_UPDATED",
+        userIds,
+        roles: ["ADMIN"],
+        bookingId: params.bookingId,
+        shiftId: ctx.shiftId,
+      });
+      emitRealtimeEvent({
+        topic: "ATTENDANCE_UPDATED",
+        userIds,
+        roles: ["ADMIN"],
+        bookingId: params.bookingId,
+        shiftId: ctx.shiftId,
+      });
+      emitRealtimeEvent({
+        topic: "NOTIFICATION_UPDATED",
+        userIds,
+        roles: ["ADMIN"],
+        bookingId: params.bookingId,
+        shiftId: ctx.shiftId,
+      });
+    }
+    return result;
   }
 }

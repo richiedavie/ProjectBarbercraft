@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth";
 import { AdminShell } from "@/components/shells/AdminShell";
+import { RealtimeSyncProvider } from "@/components/realtime/RealtimeSyncProvider";
 import { getInitials } from "@/lib/format";
 
 export default async function AdminLayout({
@@ -27,13 +28,15 @@ export default async function AdminLayout({
   const userInitials = getInitials(user.name);
 
   return (
-    <AdminShell
-      userInitials={userInitials}
-      userName={user.name}
-      userEmail={user.email}
-    >
-      {children}
-    </AdminShell>
+    <RealtimeSyncProvider>
+      <AdminShell
+        userInitials={userInitials}
+        userName={user.name}
+        userEmail={user.email}
+      >
+        {children}
+      </AdminShell>
+    </RealtimeSyncProvider>
   );
 }
 

@@ -1024,5 +1024,11 @@ export const copy = {
     pendingPayoutError:
       "Akun tidak dapat dihapus karena masih ada honor shift yang menunggu konfirmasi.",
   },
+  realtime: {
+    connected: "Sinkron",
+    reconnecting: "Menyambungkan...",
+    offline: "Terputus",
+    statusAriaLabel: "Status sinkronisasi real-time",
+  },
 } as const;
 

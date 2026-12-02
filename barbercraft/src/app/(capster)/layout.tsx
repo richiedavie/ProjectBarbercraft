@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth";
 import { CapsterShell } from "@/components/shells/CapsterShell";
+import { RealtimeSyncProvider } from "@/components/realtime/RealtimeSyncProvider";
 import { getInitials } from "@/lib/format";
 
 export default async function CapsterLayout({
@@ -29,14 +30,16 @@ export default async function CapsterLayout({
   const userInitials = getInitials(user.name);
 
   return (
-    <CapsterShell
-      userInitials={userInitials}
-      userName={user.name}
-      userEmail={user.email}
-      avatarUrl={user.avatarUrl}
-    >
-      {children}
-    </CapsterShell>
+    <RealtimeSyncProvider>
+      <CapsterShell
+        userInitials={userInitials}
+        userName={user.name}
+        userEmail={user.email}
+        avatarUrl={user.avatarUrl}
+      >
+        {children}
+      </CapsterShell>
+    </RealtimeSyncProvider>
   );
 }
 

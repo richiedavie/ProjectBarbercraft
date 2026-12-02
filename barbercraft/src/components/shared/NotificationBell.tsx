@@ -5,6 +5,10 @@ import Link from "next/link";
 import { Bell, CheckCheck } from "lucide-react";
 import { copy } from "@/lib/copy";
 import {
+  REALTIME_BROWSER_EVENT,
+  type RealtimeClientEvent,
+} from "@/lib/realtime";
+import {
   getNotificationsAction,
   markAsReadAction,
   markAllAsReadAction,
@@ -20,6 +24,11 @@ export function NotificationBell() {
 
   const popoverRef = useRef<HTMLDivElement>(null);
   const isPollingEnabledRef = useRef(true);
+  const isOpenRef = useRef(false);
+
+  useEffect(() => {
+    isOpenRef.current = isOpen;
+  }, [isOpen]);
 
   // 1. Polling unread count (setiap 30 detik, berhenti saat 401 atau tab hidden)
   const fetchUnreadCount = useCallback(async () => {
@@ -68,14 +77,35 @@ export function NotificationBell() {
   }, [fetchUnreadCount]);
 
   // 2. Fetch daftar 30 notifikasi saat popover dibuka
-  const loadNotifications = useCallback(async () => {
-    setIsLoading(true);
+  const loadNotifications = useCallback(async (silent: boolean = false) => {
+    if (!silent) {
+      setIsLoading(true);
+    }
     const res = await getNotificationsAction();
     if (res.ok && res.data) {
       setNotifications(res.data);
     }
-    setIsLoading(false);
+    if (!silent) {
+      setIsLoading(false);
+    }
   }, []);
+
+  useEffect(() => {
+    const handleRealtime = (event: Event) => {
+      const detail = (event as CustomEvent<RealtimeClientEvent>).detail;
+      if (detail?.topic !== "NOTIFICATION_UPDATED") return;
+
+      void fetchUnreadCount();
+      if (isOpenRef.current) {
+        void loadNotifications(true);
+      }
+    };
+
+    window.addEventListener(REALTIME_BROWSER_EVENT, handleRealtime);
+    return () => {
+      window.removeEventListener(REALTIME_BROWSER_EVENT, handleRealtime);
+    };
+  }, [fetchUnreadCount, loadNotifications]);
 
   const handleToggle = () => {
     const nextState = !isOpen;

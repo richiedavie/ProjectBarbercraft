@@ -18,6 +18,7 @@ import {
 import { NavItem, BottomNavItem } from "@/components/shared/NavItem";
 import { AccountMenu } from "@/components/shared/AccountMenu";
 import { NotificationBell } from "@/components/shared/NotificationBell";
+import { RealtimeStatusBadge } from "@/components/realtime/RealtimeSyncProvider";
 import { logoutAction } from "@/app/actions/auth";
 import { switchActiveBranchAction } from "@/app/(owner)/actions";
 import { copy } from "@/lib/copy";
@@ -223,6 +224,7 @@ export function OwnerShell({
                 <span>Admin</span>
               </Link>
             )}
+            <RealtimeStatusBadge compact />
             <NotificationBell />
             <div className="md:hidden text-right">
               <span className="text-xs text-[#5C5C5C] block max-w-[110px] truncate">

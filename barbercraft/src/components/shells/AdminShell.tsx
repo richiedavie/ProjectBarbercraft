@@ -17,6 +17,7 @@ import {
   Info,
 } from "lucide-react";
 import { logoutAction } from "@/app/actions/auth";
+import { RealtimeStatusBadge } from "@/components/realtime/RealtimeSyncProvider";
 import { copy } from "@/lib/copy";
 
 interface AdminShellProps {
@@ -107,6 +108,9 @@ export function AdminShell({
             <div className="text-[10px] font-semibold text-neutral-400 tracking-wider uppercase">
               Admin Panel
             </div>
+            <div className="mt-1.5">
+              <RealtimeStatusBadge />
+            </div>
           </div>
         </div>
 
@@ -177,6 +181,7 @@ export function AdminShell({
             </span>
           </div>
           <div className="flex items-center gap-3">
+            <RealtimeStatusBadge compact />
             <Link
               href="/owner"
               className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-[8px] bg-[#FFF9F0] border border-[#E6DFD3] text-[#F26B21] text-xs font-bold"

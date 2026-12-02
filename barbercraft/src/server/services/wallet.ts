@@ -7,6 +7,7 @@ import {
   generatePersistentSlipNumber,
 } from "@/lib/invoice";
 import { sanitizeBookingMessage } from "@/lib/security/chat-sanitizer";
+import { emitRealtimeEvent } from "@/server/realtime/event-bus";
 
 export type PrismaTransaction = Prisma.TransactionClient;
 
@@ -89,6 +90,12 @@ export async function markEarningPaid(
   params: MarkEarningPaidParams,
   tx?: PrismaTransaction
 ) {
+  let realtimeContext: {
+    capsterUserId: string;
+    bookingId: string;
+    shiftId: string;
+  } | null = null;
+
   const execute = async (client: PrismaTransaction) => {
     const { transactionId, ownerUserId } = params;
 
@@ -166,6 +173,12 @@ export async function markEarningPaid(
       },
     });
 
+    realtimeContext = {
+      capsterUserId: transaction.userId,
+      bookingId: transaction.booking.id,
+      shiftId: transaction.booking.shift.id,
+    };
+
     return await client.transaction.findUnique({
       where: { id: transactionId },
     });
@@ -174,7 +187,30 @@ export async function markEarningPaid(
   if (tx) {
     return await execute(tx);
   } else {
-    return await prisma.$transaction(execute);
+    const result = await prisma.$transaction(execute);
+    const ctx = realtimeContext as {
+      capsterUserId: string;
+      bookingId: string;
+      shiftId: string;
+    } | null;
+    if (ctx) {
+      const userIds = [params.ownerUserId, ctx.capsterUserId];
+      emitRealtimeEvent({
+        topic: "PAYOUT_UPDATED",
+        userIds,
+        roles: ["ADMIN"],
+        bookingId: ctx.bookingId,
+        shiftId: ctx.shiftId,
+      });
+      emitRealtimeEvent({
+        topic: "NOTIFICATION_UPDATED",
+        userIds,
+        roles: ["ADMIN"],
+        bookingId: ctx.bookingId,
+        shiftId: ctx.shiftId,
+      });
+    }
+    return result;
   }
 }
 
@@ -223,6 +259,12 @@ export async function markTransactionPaid(
   } else if (cleanNote && cleanNote.length > 300) {
     throw new DomainError("VALIDATION_ERROR", "Catatan pembayaran maksimal 300 karakter.");
   }
+
+  let realtimeContext: {
+    capsterUserId: string;
+    bookingId: string;
+    shiftId: string;
+  } | null = null;
 
   const execute = async (client: PrismaTransaction) => {
     const lockedTransactions = await client.$queryRaw<{ id: string }[]>`
@@ -324,13 +366,42 @@ export async function markTransactionPaid(
       },
     });
 
+    realtimeContext = {
+      capsterUserId: transaction.userId,
+      bookingId: transaction.booking.id,
+      shiftId: transaction.booking.shift.id,
+    };
+
     return updated;
   };
 
   if (tx) {
     return await execute(tx);
   }
-  return await prisma.$transaction(execute);
+  const result = await prisma.$transaction(execute);
+  const ctx = realtimeContext as {
+    capsterUserId: string;
+    bookingId: string;
+    shiftId: string;
+  } | null;
+  if (ctx) {
+    const userIds = [params.ownerUserId, ctx.capsterUserId];
+    emitRealtimeEvent({
+      topic: "PAYOUT_UPDATED",
+      userIds,
+      roles: ["ADMIN"],
+      bookingId: ctx.bookingId,
+      shiftId: ctx.shiftId,
+    });
+    emitRealtimeEvent({
+      topic: "NOTIFICATION_UPDATED",
+      userIds,
+      roles: ["ADMIN"],
+      bookingId: ctx.bookingId,
+      shiftId: ctx.shiftId,
+    });
+  }
+  return result;
 }
 
 /**
@@ -343,6 +414,12 @@ export async function confirmPayoutReceived(
   tx?: PrismaTransaction
 ) {
   const { transactionId, capsterUserId } = params;
+
+  let realtimeContext: {
+    ownerUserId?: string;
+    bookingId?: string;
+    shiftId?: string;
+  } | null = null;
 
   const execute = async (client: PrismaTransaction) => {
     const lockedTransactions = await client.$queryRaw<{ id: string }[]>`
@@ -411,6 +488,12 @@ export async function confirmPayoutReceived(
           transactionId: transaction.id,
         },
       });
+
+      realtimeContext = {
+        ownerUserId: transaction.booking.shift.shop.userId,
+        bookingId: transaction.booking.id,
+        shiftId: transaction.booking.shift.id,
+      };
     }
 
     return updated;
@@ -419,7 +502,32 @@ export async function confirmPayoutReceived(
   if (tx) {
     return await execute(tx);
   }
-  return await prisma.$transaction(execute);
+  const result = await prisma.$transaction(execute);
+  const ctx = realtimeContext as {
+    ownerUserId?: string;
+    bookingId?: string;
+    shiftId?: string;
+  } | null;
+  if (ctx) {
+    const userIds = [ctx.ownerUserId, params.capsterUserId].filter(
+      (id): id is string => Boolean(id)
+    );
+    emitRealtimeEvent({
+      topic: "PAYOUT_UPDATED",
+      userIds,
+      roles: ["ADMIN"],
+      bookingId: ctx.bookingId,
+      shiftId: ctx.shiftId,
+    });
+    emitRealtimeEvent({
+      topic: "NOTIFICATION_UPDATED",
+      userIds,
+      roles: ["ADMIN"],
+      bookingId: ctx.bookingId,
+      shiftId: ctx.shiftId,
+    });
+  }
+  return result;
 }
 
 /**
@@ -441,6 +549,12 @@ export async function disputePayout(
       "Alasan sanggahan wajib diisi minimal 10 hingga 500 karakter."
     );
   }
+
+  let realtimeContext: {
+    ownerUserId?: string;
+    bookingId?: string;
+    shiftId?: string;
+  } | null = null;
 
   const execute = async (client: PrismaTransaction) => {
     const lockedTransactions = await client.$queryRaw<{ id: string }[]>`
@@ -539,13 +653,51 @@ export async function disputePayout(
       }))
     );
 
+    realtimeContext = {
+      ownerUserId: transaction.booking?.shift.shop.userId,
+      bookingId: transaction.booking?.id,
+      shiftId: transaction.booking?.shift.id,
+    };
+
     return updated;
   };
 
   if (tx) {
     return await execute(tx);
   }
-  return await prisma.$transaction(execute);
+  const result = await prisma.$transaction(execute);
+  const ctx = realtimeContext as {
+    ownerUserId?: string;
+    bookingId?: string;
+    shiftId?: string;
+  } | null;
+  if (ctx) {
+    const userIds = [ctx.ownerUserId, params.capsterUserId].filter(
+      (id): id is string => Boolean(id)
+    );
+    emitRealtimeEvent({
+      topic: "PAYOUT_UPDATED",
+      userIds,
+      roles: ["ADMIN"],
+      bookingId: ctx.bookingId,
+      shiftId: ctx.shiftId,
+    });
+    emitRealtimeEvent({
+      topic: "REPORT_UPDATED",
+      userIds,
+      roles: ["ADMIN"],
+      bookingId: ctx.bookingId,
+      shiftId: ctx.shiftId,
+    });
+    emitRealtimeEvent({
+      topic: "NOTIFICATION_UPDATED",
+      userIds,
+      roles: ["ADMIN"],
+      bookingId: ctx.bookingId,
+      shiftId: ctx.shiftId,
+    });
+  }
+  return result;
 }
 
 export const AUTO_CONFIRM_PAYOUT_MS = 48 * 60 * 60 * 1000;
@@ -579,6 +731,12 @@ export async function autoConfirmOverduePayouts(params?: {
 
   for (const cand of candidates) {
     try {
+      let emitInfo: {
+        userIds: string[];
+        bookingId?: string;
+        shiftId?: string;
+      } | null = null;
+
       const confirmed = await prisma.$transaction(async (tx) => {
         const locked = await tx.$queryRaw<{ id: string }[]>`
           SELECT id FROM "Transaction" WHERE id = ${cand.id} FOR UPDATE
@@ -649,10 +807,41 @@ export async function autoConfirmOverduePayouts(params?: {
           });
         }
 
+        emitInfo = {
+          userIds: [trx.userId, trx.booking?.shift.shop.userId].filter(
+            (id): id is string => Boolean(id)
+          ),
+          bookingId: trx.booking?.id,
+          shiftId: trx.booking?.shift.id,
+        };
+
         return true;
       });
 
-      if (confirmed) autoConfirmedCount++;
+      if (confirmed) {
+        autoConfirmedCount++;
+        const info = emitInfo as {
+          userIds: string[];
+          bookingId?: string;
+          shiftId?: string;
+        } | null;
+        if (info) {
+          emitRealtimeEvent({
+            topic: "PAYOUT_UPDATED",
+            userIds: info.userIds,
+            roles: ["ADMIN"],
+            bookingId: info.bookingId,
+            shiftId: info.shiftId,
+          });
+          emitRealtimeEvent({
+            topic: "NOTIFICATION_UPDATED",
+            userIds: info.userIds,
+            roles: ["ADMIN"],
+            bookingId: info.bookingId,
+            shiftId: info.shiftId,
+          });
+        }
+      }
     } catch (err) {
       console.error(`[autoConfirmOverduePayouts] Gagal memproses transaksi ${cand.id}:`, err);
     }

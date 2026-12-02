@@ -14,6 +14,7 @@ import {
 import { NavItem, BottomNavItem } from "@/components/shared/NavItem";
 import { AccountMenu } from "@/components/shared/AccountMenu";
 import { NotificationBell } from "@/components/shared/NotificationBell";
+import { RealtimeStatusBadge } from "@/components/realtime/RealtimeSyncProvider";
 import { logoutAction } from "@/app/actions/auth";
 import { copy } from "@/lib/copy";
 
@@ -122,6 +123,7 @@ export function CapsterShell({
           </div>
 
           <div className="flex items-center gap-2 sm:gap-3">
+            <RealtimeStatusBadge compact />
             <NotificationBell />
             <span className="text-xs font-bold px-2 py-1 border border-[#E6DFD3] rounded-[6px] text-[#5C5C5C]">
               {copy.roles.capster}

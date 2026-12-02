@@ -3,6 +3,7 @@ import type { Prisma, ReportType, ReportStatus } from "@prisma/client";
 import { DomainError } from "../errors";
 import { recordAuditLog } from "./audit";
 import { createNotification } from "./notifications";
+import { emitRealtimeEvent } from "@/server/realtime/event-bus";
 
 export type PrismaTransaction = Prisma.TransactionClient;
 
@@ -186,7 +187,19 @@ export async function createReport(
   if (tx) {
     return await execute(tx);
   } else {
-    return await prisma.$transaction(execute);
+    const report = await prisma.$transaction(execute);
+    emitRealtimeEvent({
+      topic: "REPORT_UPDATED",
+      userIds: [params.reporterUserId],
+      roles: ["ADMIN"],
+      bookingId: report.bookingId ?? undefined,
+    });
+    emitRealtimeEvent({
+      topic: "NOTIFICATION_UPDATED",
+      roles: ["ADMIN"],
+      bookingId: report.bookingId ?? undefined,
+    });
+    return report;
   }
 }
 
@@ -300,6 +313,19 @@ export async function updateReportStatus(
   if (tx) {
     return await execute(tx);
   } else {
-    return await prisma.$transaction(execute);
+    const updated = await prisma.$transaction(execute);
+    emitRealtimeEvent({
+      topic: "REPORT_UPDATED",
+      userIds: [updated.reporterId],
+      roles: ["ADMIN"],
+      bookingId: updated.bookingId ?? undefined,
+    });
+    emitRealtimeEvent({
+      topic: "NOTIFICATION_UPDATED",
+      userIds: [updated.reporterId],
+      roles: ["ADMIN"],
+      bookingId: updated.bookingId ?? undefined,
+    });
+    return updated;
   }
 }
