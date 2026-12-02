@@ -29,6 +29,7 @@ import { inviteCapsterToShift, respondToShiftOffer } from "@/server/services/off
 import { createBranchOwnerByAdmin } from "@/server/services/admin";
 import { sendBookingMessage, getBookingMessages } from "@/server/services/chat";
 import { resolveOwnerBranchContext } from "@/server/auth";
+import { deleteCapsterAccount } from "@/server/services/account-status";
 import { DomainError } from "@/server/errors";
 
 const testStorageDir = path.join(os.tmpdir(), `barbercraft-phase30-${process.pid}`);
@@ -538,5 +539,120 @@ describe("Phase 30 Automated Tests: Raapid Barbershop Single-Company & Direct Pa
       userId: admin.id,
     });
     expect(thread.messages).toHaveLength(1);
+  });
+
+  it("8. deleteCapsterAccount: tolak email salah, tolak booking ACCEPTED / honor AWAITING_CONFIRMATION, dan hard-delete akun bersih beserta media", async () => {
+    const owner = await createTestOwner();
+    const capster = await createTestCapster({
+      email: "capster.hapus@raapid.id",
+      name: "Capster Hapus",
+    });
+
+    // 1. Email salah -> VALIDATION_ERROR
+    await expect(
+      deleteCapsterAccount(capster.user.id, "salah@raapid.id", testStorage)
+    ).rejects.toMatchObject({ code: "VALIDATION_ERROR" });
+
+    // 2. Booking ACCEPTED aktif -> INVALID_STATUS
+    const shift = await createTestShift({ shopId: owner.profile.id, payAmount: 200000 });
+    const booking = await createTestBooking({
+      shiftId: shift.id,
+      capsterId: capster.profile.id,
+      status: "ACCEPTED",
+    });
+    await expect(
+      deleteCapsterAccount(capster.user.id, "CAPSTER.HAPUS@RAAPID.ID", testStorage)
+    ).rejects.toMatchObject({ code: "INVALID_STATUS" });
+
+    // Ubah booking ke CANCELLED agar tidak aktif lagi, lalu uji transaksi AWAITING_CONFIRMATION
+    await testPrisma.booking.update({
+      where: { id: booking.id },
+      data: { status: "CANCELLED" },
+    });
+    const trx = await testPrisma.$transaction((tx) =>
+      recordEarning(tx, {
+        bookingId: booking.id,
+        shiftId: shift.id,
+        capsterUserId: capster.user.id,
+        payAmount: 200000,
+      })
+    );
+    await markTransactionPaid({
+      transactionId: trx.id,
+      ownerUserId: owner.user.id,
+      payoutMethod: "CASH",
+      payoutNote: "Tunai kasir",
+    });
+
+    await expect(
+      deleteCapsterAccount(capster.user.id, capster.user.email, testStorage)
+    ).rejects.toMatchObject({ code: "INVALID_STATUS" });
+
+    // Uji hard-delete pada capster bersih dengan media AVATAR
+    const cleanCapster = await createTestCapster({
+      email: "clean.capster@raapid.id",
+      name: "Clean Capster",
+    });
+    const jpg = await makeValidJpeg();
+    const avatar = await uploadUserMedia({
+      userId: cleanCapster.user.id,
+      userRole: "CAPSTER",
+      kind: "AVATAR",
+      buffer: jpg,
+      storage: testStorage,
+    });
+
+    const res = await deleteCapsterAccount(
+      cleanCapster.user.id,
+      "  CLEAN.CAPSTER@raapid.id  ",
+      testStorage
+    );
+    expect(res.mode).toBe("HARD_DELETED");
+
+    const deletedUser = await testPrisma.user.findUnique({
+      where: { id: cleanCapster.user.id },
+    });
+    expect(deletedUser).toBeNull();
+
+    const deletedMedia = await testPrisma.media.findUnique({
+      where: { id: avatar.id },
+    });
+    expect(deletedMedia).toBeNull();
+  });
+
+  it("9. deleteCapsterAccount: menganonimkan akun & membebaskan email jika capster memiliki riwayat AuditLog/Transaction", async () => {
+    const capster = await createTestCapster({
+      email: "riwayat@raapid.id",
+      name: "Capster Riwayat",
+    });
+
+    await testPrisma.auditLog.create({
+      data: {
+        actorId: capster.user.id,
+        action: "EXPORT_CSV",
+        entityType: "USER",
+        entityId: capster.user.id,
+        metadata: {},
+      },
+    });
+
+    const res = await deleteCapsterAccount(
+      capster.user.id,
+      "riwayat@raapid.id",
+      testStorage
+    );
+    expect(res.mode).toBe("ANONYMIZED");
+
+    const updated = await testPrisma.user.findUniqueOrThrow({
+      where: { id: capster.user.id },
+      include: { capsterProfile: true },
+    });
+    expect(updated.email).toBe(`deleted-${capster.user.id}@deleted.raapid.local`);
+    expect(updated.name).toBe("Akun Dihapus");
+    expect(updated.role).toBe("UNASSIGNED");
+    expect(updated.suspendedAt).toBeInstanceOf(Date);
+    expect(updated.suspendedReason).toBe("ACCOUNT_DELETED");
+    expect(updated.capsterProfile?.isProfileVisible).toBe(false);
+    expect(updated.capsterProfile?.isAvailable).toBe(false);
   });
 });

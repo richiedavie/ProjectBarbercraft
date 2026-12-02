@@ -1008,5 +1008,20 @@ export const copy = {
     cancelBtn: "Batal",
     successMsg: "Akun pengelola dan cabang Raapid Barbershop berhasil dibuat.",
   },
+  deleteAccount: {
+    sectionTitle: "Hapus Akun Capster",
+    sectionHint:
+      "Menghapus akun bersifat permanen. Seluruh sesi aktif, profil capster, dan data media akan dihapus atau dinonaktifkan secara permanen.",
+    emailLabel: "Konfirmasi Email Akun",
+    emailHint: "Ketik alamat email akun Anda untuk mengonfirmasi penghapusan akun.",
+    emailPlaceholder: "nama@email.com",
+    deleteBtn: "Hapus Akun Permanen",
+    deletingBtn: "Menghapus Akun...",
+    emailMismatchError: "Email konfirmasi tidak sesuai dengan email akun Anda.",
+    activeBookingError:
+      "Akun tidak dapat dihapus karena masih ada jadwal shift aktif yang belum selesai.",
+    pendingPayoutError:
+      "Akun tidak dapat dihapus karena masih ada honor shift yang menunggu konfirmasi.",
+  },
 } as const;
 

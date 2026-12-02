@@ -3,6 +3,7 @@ import { CapsterProfileForm } from "@/components/forms/CapsterProfileForm";
 import { VisibilityToggleCard } from "@/components/capster/VisibilityToggleCard";
 import { AvailabilityScheduleCard } from "@/components/capster/AvailabilityScheduleCard";
 import { KycVerificationCard } from "@/components/capster/KycVerificationCard";
+import { DeleteCapsterAccountCard } from "@/components/capster/DeleteCapsterAccountCard";
 import { CapsterTierBadge, KycVerifiedBadge } from "@/components/shared/CapsterBadges";
 import { MediaUploader } from "@/components/shared/MediaUploader";
 import { PushNotificationToggle } from "@/components/shared/PushNotificationToggle";
@@ -154,6 +155,8 @@ export default async function CapsterProfilePage() {
       />
 
       {user && <RevokeAllSessionsCard />}
+
+      {user && <DeleteCapsterAccountCard userEmail={user.email} />}
     </div>
   );
 }

@@ -3,9 +3,10 @@
 import { headers } from "next/headers";
 import { auth } from "@/lib/auth/better-auth";
 import { runAction } from "@/server/action-helper";
-import { requireUser } from "@/server/auth";
+import { requireUser, requireCapster } from "@/server/auth";
 import { DomainError } from "@/server/errors";
 import {
+  deleteCapsterAccount,
   revokeAllUserSessions,
   revokeSessionsIfSuspended,
 } from "@/server/services/account-status";
@@ -130,5 +131,34 @@ export async function revokeAllSessionsAction(): Promise<
     }
 
     return { revokedCount };
+  });
+}
+
+/**
+ * Server Action untuk menghapus/menganonimkan akun Capster secara permanen.
+ * Memerlukan konfirmasi email akun yang sesuai.
+ */
+export async function deleteCapsterAccountAction(input: {
+  confirmEmail: string;
+}): Promise<ActionResult<{ mode: "HARD_DELETED" | "ANONYMIZED" }>> {
+  return runAction(async () => {
+    const { user } = await requireCapster();
+    const result = await deleteCapsterAccount(user.id, input.confirmEmail);
+
+    try {
+      const h = await headers();
+      await auth.api.signOut({ headers: h }).catch(() => {});
+    } catch {
+      // Abaikan jika dipanggil di luar request HTTP (mis. saat test unit)
+    }
+
+    try {
+      const { revalidatePath } = await import("next/cache");
+      revalidatePath("/", "layout");
+    } catch {
+      // Abaikan saat dipanggil di luar Next.js request context
+    }
+
+    return result;
   });
 }
