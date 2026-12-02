@@ -54,19 +54,19 @@ export function LandingNavbarClient({ user }: LandingNavbarClientProps) {
         <nav className="hidden lg:flex items-center gap-7">
           <a
             className="text-sm font-bold text-[#1B1B1B] hover:text-[#F26B21] transition-colors"
-            href="#layanan"
+            href="#keuntungan"
           >
             {copy.landingNav.services}
           </a>
           <a
             className="text-sm font-bold text-[#1B1B1B] hover:text-[#F26B21] transition-colors"
-            href="#keunggulan"
+            href="#alur-kerja"
           >
             {copy.landingNav.advantages}
           </a>
           <a
             className="text-sm font-bold text-[#1B1B1B] hover:text-[#F26B21] transition-colors"
-            href="#tim-barber"
+            href="#capster-aktif"
           >
             {copy.landingNav.catalog}
           </a>
@@ -99,19 +99,18 @@ export function LandingNavbarClient({ user }: LandingNavbarClientProps) {
               />
             </div>
           ) : (
-            /* Logged out state — subtle Career & Internal Portal links in corner */
+            /* Logged out state — Masuk & Daftar Jadi Capster */
             <>
               <Link
-                className="hidden md:inline-block text-xs sm:text-sm font-semibold text-[#5C5C5C] hover:text-[#F26B21] transition-colors py-2"
-                href="/register"
+                className="hidden md:inline-block text-xs sm:text-sm font-bold text-[#1B1B1B] hover:text-[#F26B21] transition-colors py-2"
+                href="/login"
               >
                 {copy.landingNav.careerLink}
               </Link>
               <Link
-                className="bg-white hover:bg-[#FFF9F0] text-[#1B1B1B] border border-[#1B1B1B] text-xs px-3.5 sm:px-4 py-2 sm:py-2.5 rounded-[10px] transition-colors font-bold inline-flex items-center gap-1.5 shrink-0"
-                href="/login"
+                className="bg-[#F26B21] hover:bg-[#D85812] text-white text-xs sm:text-sm px-3.5 sm:px-5 py-2 sm:py-2.5 rounded-[10px] transition-colors font-bold inline-flex items-center gap-1.5 shrink-0"
+                href="/register"
               >
-                <span className="material-symbols-outlined text-base">login</span>
                 <span>{copy.landingNav.portalBtn}</span>
               </Link>
             </>
@@ -136,21 +135,21 @@ export function LandingNavbarClient({ user }: LandingNavbarClientProps) {
         <div className="lg:hidden bg-[#FFF9F0] border-b border-[#E6DFD3] px-4 py-4 space-y-3">
           <a
             className="block text-sm font-bold text-[#1B1B1B] hover:text-[#F26B21] py-1.5 transition-colors"
-            href="#layanan"
+            href="#keuntungan"
             onClick={() => setMobileMenuOpen(false)}
           >
             {copy.landingNav.services}
           </a>
           <a
             className="block text-sm font-bold text-[#1B1B1B] hover:text-[#F26B21] py-1.5 transition-colors"
-            href="#keunggulan"
+            href="#alur-kerja"
             onClick={() => setMobileMenuOpen(false)}
           >
             {copy.landingNav.advantages}
           </a>
           <a
             className="block text-sm font-bold text-[#1B1B1B] hover:text-[#F26B21] py-1.5 transition-colors"
-            href="#tim-barber"
+            href="#capster-aktif"
             onClick={() => setMobileMenuOpen(false)}
           >
             {copy.landingNav.catalog}
@@ -196,18 +195,17 @@ export function LandingNavbarClient({ user }: LandingNavbarClientProps) {
             /* Logged out mobile menu */
             <div className="pt-2 border-t border-[#E6DFD3] flex flex-col gap-2">
               <Link
-                className="text-sm font-semibold text-[#5C5C5C] hover:text-[#F26B21] py-1.5 transition-colors"
-                href="/register"
+                className="text-sm font-bold text-[#1B1B1B] hover:text-[#F26B21] py-1.5 transition-colors"
+                href="/login"
                 onClick={() => setMobileMenuOpen(false)}
               >
                 {copy.landingNav.careerLink}
               </Link>
               <Link
-                className="bg-white hover:bg-[#FFF9F0] text-[#1B1B1B] border border-[#1B1B1B] text-xs px-3.5 py-2.5 rounded-[10px] font-bold flex items-center justify-center gap-1.5"
-                href="/login"
+                className="bg-[#F26B21] hover:bg-[#D85812] text-white text-xs px-3.5 py-2.5 rounded-[10px] font-bold flex items-center justify-center gap-1.5"
+                href="/register"
                 onClick={() => setMobileMenuOpen(false)}
               >
-                <span className="material-symbols-outlined text-base">login</span>
                 <span>{copy.landingNav.portalBtn}</span>
               </Link>
             </div>

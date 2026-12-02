@@ -93,20 +93,20 @@ export default async function Home() {
 
               {/* Buttons */}
               <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 sm:gap-3.5 mt-6 sm:mt-8">
-                <a
+                <Link
                   className="bg-[#F26B21] hover:bg-[#D85812] text-white font-bold py-3.5 px-6 sm:px-8 rounded-[10px] text-sm sm:text-base text-center transition-colors inline-flex justify-center items-center gap-2"
-                  href="#layanan"
+                  href="/register"
                 >
-                  <span className="material-symbols-outlined text-lg sm:text-xl">content_cut</span>
+                  <span className="material-symbols-outlined text-lg sm:text-xl">badge</span>
                   <span>{copy.landing.heroPrimaryCta}</span>
-                </a>
-                <a
+                </Link>
+                <Link
                   className="bg-white hover:bg-[#FFF9F0] text-[#1B1B1B] border border-[#1B1B1B] font-bold py-3.5 px-6 sm:px-8 rounded-[10px] text-sm sm:text-base text-center transition-colors inline-flex justify-center items-center gap-2"
-                  href="#lokasi"
+                  href="/login"
                 >
-                  <span className="material-symbols-outlined text-lg sm:text-xl">location_on</span>
+                  <span className="material-symbols-outlined text-lg sm:text-xl">login</span>
                   <span>{copy.landing.heroSecondaryCta}</span>
-                </a>
+                </Link>
               </div>
 
               {/* Trust Strip */}
@@ -153,8 +153,8 @@ export default async function Home() {
           </div>
         </section>
 
-        {/* LAYANAN & PAKET CUKUR UNGGULAN */}
-        <section className="max-w-6xl mx-auto px-4 sm:px-6 md:px-8 py-10 sm:py-12" id="layanan">
+        {/* KEUNTUNGAN BERGABUNG SEBAGAI CAPSTER RAAPID */}
+        <section className="max-w-6xl mx-auto px-4 sm:px-6 md:px-8 py-10 sm:py-12" id="keuntungan">
           <div className="mb-6 sm:mb-8">
             <h2 className="text-[24px] sm:text-[28px] md:text-[30px] leading-tight text-[#1B1B1B] font-bold mb-1.5">
               {copy.landing.servicesTitle}
@@ -191,8 +191,8 @@ export default async function Home() {
           </div>
         </section>
 
-        {/* STANDAR KUALITAS RAAPID BARBERSHOP */}
-        <section className="max-w-6xl mx-auto px-4 sm:px-6 md:px-8 py-10 sm:py-12" id="keunggulan">
+        {/* CARA MULAI MENGAMBIL SHIFT (4 LANGKAH) */}
+        <section className="max-w-6xl mx-auto px-4 sm:px-6 md:px-8 py-10 sm:py-12" id="alur-kerja">
           <div className="mb-6 sm:mb-8">
             <h2 className="text-[24px] sm:text-[28px] md:text-[30px] font-bold text-[#1B1B1B] mb-1.5">
               {copy.landing.standardsTitle}
@@ -222,8 +222,8 @@ export default async function Home() {
           </div>
         </section>
 
-        {/* TIM BARBER RAAPID BARBERSHOP (Tanpa Tarif Shift & Tanpa Tombol Request Penempatan) */}
-        <section className="max-w-6xl mx-auto px-4 sm:px-6 md:px-8 py-10 sm:py-12" id="tim-barber">
+        {/* CAPSTER AKTIF DI RAAPID BARBERSHOP */}
+        <section className="max-w-6xl mx-auto px-4 sm:px-6 md:px-8 py-10 sm:py-12" id="capster-aktif">
           <div className="mb-6 sm:mb-8">
             <h2 className="text-[24px] sm:text-[28px] md:text-[30px] leading-tight text-[#1B1B1B] font-bold mb-1.5">
               {copy.featuredCapsters.sectionTitle}
@@ -477,17 +477,17 @@ export default async function Home() {
               </h4>
               <ul className="space-y-2.5 text-xs text-[#5C5C5C]">
                 <li>
-                  <a className="hover:text-[#F26B21] transition-colors" href="#layanan">
+                  <a className="hover:text-[#F26B21] transition-colors" href="#keuntungan">
                     {copy.landingNav.services}
                   </a>
                 </li>
                 <li>
-                  <a className="hover:text-[#F26B21] transition-colors" href="#keunggulan">
+                  <a className="hover:text-[#F26B21] transition-colors" href="#alur-kerja">
                     {copy.landingNav.advantages}
                   </a>
                 </li>
                 <li>
-                  <a className="hover:text-[#F26B21] transition-colors" href="#tim-barber">
+                  <a className="hover:text-[#F26B21] transition-colors" href="#capster-aktif">
                     {copy.landingNav.catalog}
                   </a>
                 </li>

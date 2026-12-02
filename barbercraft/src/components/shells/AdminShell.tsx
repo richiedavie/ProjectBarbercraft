@@ -14,6 +14,7 @@ import {
   Scissors,
   Store,
   LogOut,
+  Info,
 } from "lucide-react";
 import { logoutAction } from "@/app/actions/auth";
 import { copy } from "@/lib/copy";
@@ -81,6 +82,12 @@ export function AdminShell({
       label: "Analitik",
       icon: <LayoutDashboard className="w-5 h-5" strokeWidth={1.5} />,
       isActive: pathname.startsWith("/admin/analitik"),
+    },
+    {
+      href: "/admin/about-me",
+      label: "About Me",
+      icon: <Info className="w-5 h-5" strokeWidth={1.5} />,
+      isActive: pathname.startsWith("/admin/about-me"),
     },
   ];
 
