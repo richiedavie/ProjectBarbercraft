@@ -56,7 +56,10 @@ export const capsterProfileSchema = z.object({
   name: z.string().min(2, "Nama lengkap minimal 2 karakter"),
   whatsapp: whatsAppSchema,
   experienceYears: z.number().min(0, "Tahun pengalaman minimal 0").max(50, "Tahun pengalaman maksimal 50"),
-  skills: z.array(z.string()).min(1, "Pilih minimal 1 keahlian"),
+  skills: z
+    .array(z.string().trim().min(2, "Nama keahlian minimal 2 karakter").max(40, "Nama keahlian maksimal 40 karakter"))
+    .min(1, "Pilih minimal 1 keahlian")
+    .max(15, "Maksimal 15 keahlian"),
   dailyRate: z.number().min(50000, "Tarif harian minimal Rp 50.000"),
 });
 

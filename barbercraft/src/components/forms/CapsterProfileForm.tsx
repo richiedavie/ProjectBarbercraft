@@ -1,21 +1,10 @@
 "use client";
 
 import * as React from "react";
-import { SkillChip } from "@/components/shared/Chips";
 import { MoneyInput, Stepper } from "@/components/shared/FormComponents";
+import { SkillSelector } from "@/components/shared/SkillSelector";
 import { updateCapsterProfileAction } from "@/app/actions/profile";
 import type { CapsterProfile } from "@prisma/client";
-
-const SKILL_OPTIONS = [
-  "Skin Fade",
-  "Classic Cut",
-  "French Crop",
-  "Pompadour",
-  "Hair Tattoo",
-  "Beard Trim",
-  "Coloring",
-  "Hot Towel Massage",
-];
 
 interface CapsterProfileFormProps {
   initialData: Partial<CapsterProfile>;
@@ -39,12 +28,6 @@ export function CapsterProfileForm({
   const [experienceYears, setExperienceYears] = React.useState(initialData.experienceYears ?? 1);
   const [selectedSkills, setSelectedSkills] = React.useState<string[]>(initialData.skills ?? ["Skin Fade", "Classic Cut"]);
   const [dailyRate, setDailyRate] = React.useState(initialData.dailyRate ?? 200000);
-
-  const toggleSkill = (skill: string) => {
-    setSelectedSkills((prev) =>
-      prev.includes(skill) ? prev.filter((s) => s !== skill) : [...prev, skill]
-    );
-  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -148,16 +131,7 @@ export function CapsterProfileForm({
           <label className="block text-xs font-bold text-[#1B1B1B] uppercase mb-2">
             Keahlian Utama
           </label>
-          <div className="flex flex-wrap gap-2">
-            {SKILL_OPTIONS.map((skill) => (
-              <SkillChip
-                key={skill}
-                label={skill}
-                selected={selectedSkills.includes(skill)}
-                onClick={() => toggleSkill(skill)}
-              />
-            ))}
-          </div>
+          <SkillSelector selectedSkills={selectedSkills} onChange={setSelectedSkills} />
           {fieldErrors.skills && (
             <p className="text-xs text-[#C0392B] mt-1">{fieldErrors.skills[0]}</p>
           )}

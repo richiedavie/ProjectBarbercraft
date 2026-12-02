@@ -4,16 +4,7 @@ import React, { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { registerBarberAction } from "@/app/actions/register";
-
-const SKILL_OPTIONS = [
-  "Skin Fade",
-  "Classic Cut",
-  "Hair Tattoo",
-  "Beard Trim",
-  "Coloring",
-  "Hot Towel Massage",
-  "Pompadour",
-];
+import { SkillSelector } from "@/components/shared/SkillSelector";
 
 const EXPERIENCE_OPTIONS = [
   "Kurang dari 1 tahun",
@@ -73,12 +64,6 @@ export default function RegisterBarberPage() {
       if (target) URL.revokeObjectURL(target.previewUrl);
       return prev.filter((_, i) => i !== index);
     });
-  };
-
-  const toggleSkill = (skill: string) => {
-    setSelectedSkills((prev) =>
-      prev.includes(skill) ? prev.filter((s) => s !== skill) : [...prev, skill]
-    );
   };
 
   // Form valid jika Nama, Email, Password, Pengalaman, dan WhatsApp terisi
@@ -324,32 +309,16 @@ export default function RegisterBarberPage() {
                   </p>
                 </div>
 
-                {/* 6. Keahlian Utama (Chips selector) */}
+                {/* 6. Keahlian Utama (Chips selector + custom input) */}
                 <div className="flex flex-col space-y-1.5 sm:space-y-2">
                   <label className="text-xs sm:text-sm font-bold text-[#1b1b1b]">
                     Keahlian Utama
                   </label>
-                  <div className="flex flex-wrap gap-2 pt-1">
-                    {SKILL_OPTIONS.map((skill) => {
-                      const isSelected = selectedSkills.includes(skill);
-                      return (
-                        <button
-                          key={skill}
-                          type="button"
-                          onClick={() => toggleSkill(skill)}
-                          className={`h-9 px-3.5 rounded-full border text-xs sm:text-sm font-bold transition-all duration-200 cursor-pointer flex items-center gap-1.5 active:scale-95 ${
-                            isSelected
-                              ? "bg-[#1b1b1b] text-white border-[#1b1b1b] shadow-xs scale-102"
-                              : "bg-white text-[#1b1b1b] border-[#e0c0b2]/80 hover:border-[#f26b21] hover:bg-[#fff9f0]"
-                          }`}
-                        >
-                          <span>{skill}</span>
-                          {isSelected && (
-                            <span className="material-symbols-outlined text-sm">check</span>
-                          )}
-                        </button>
-                      );
-                    })}
+                  <div className="pt-1">
+                    <SkillSelector
+                      selectedSkills={selectedSkills}
+                      onChange={setSelectedSkills}
+                    />
                   </div>
                 </div>
 
