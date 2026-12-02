@@ -15,7 +15,7 @@ export async function inviteCapsterToShiftAction(input: {
   notes?: string;
 }): Promise<ActionResult<{ bookingId: string }>> {
   return runAction(async () => {
-    const { user, profile: barberProfile } = await requireOwner();
+    const { ownerUserId, profile: barberProfile } = await requireOwner();
     const parsed = inviteCapsterSchema.safeParse(input);
     if (!parsed.success) {
       throw new DomainError(
@@ -25,7 +25,7 @@ export async function inviteCapsterToShiftAction(input: {
     }
 
     const booking = await inviteCapsterToShift({
-      ownerUserId: user.id,
+      ownerUserId,
       barberProfileId: barberProfile.id,
       shiftId: parsed.data.shiftId,
       capsterProfileId: parsed.data.capsterProfileId,
@@ -43,9 +43,9 @@ export async function cancelShiftOfferAction(
   bookingId: string
 ): Promise<ActionResult<{ success: boolean }>> {
   return runAction(async () => {
-    const { user, profile: barberProfile } = await requireOwner();
+    const { ownerUserId, profile: barberProfile } = await requireOwner();
     await cancelShiftOffer({
-      ownerUserId: user.id,
+      ownerUserId,
       barberProfileId: barberProfile.id,
       bookingId,
     });
@@ -60,9 +60,9 @@ export async function rebookFavoriteCapsterAction(
   input: RebookFavoriteCapsterInput
 ): Promise<ActionResult<{ shiftId: string; bookingId: string }>> {
   return runAction(async () => {
-    const { user, profile: barberProfile } = await requireOwner();
+    const { ownerUserId, profile: barberProfile } = await requireOwner();
     const res = await rebookFavoriteCapster({
-      ownerUserId: user.id,
+      ownerUserId,
       barberProfileId: barberProfile.id,
       input,
     });

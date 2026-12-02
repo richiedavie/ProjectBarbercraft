@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   LayoutDashboard,
   Calendar,
@@ -13,17 +13,28 @@ import {
   UserSearch,
   BarChart3,
   Wallet,
+  ShieldCheck,
 } from "lucide-react";
 import { NavItem, BottomNavItem } from "@/components/shared/NavItem";
 import { AccountMenu } from "@/components/shared/AccountMenu";
 import { NotificationBell } from "@/components/shared/NotificationBell";
 import { logoutAction } from "@/app/actions/auth";
+import { switchActiveBranchAction } from "@/app/(owner)/actions";
 import { copy } from "@/lib/copy";
+
+export interface BranchOption {
+  id: string;
+  shopName: string;
+  city: string;
+}
 
 interface OwnerShellProps {
   children: React.ReactNode;
   shopName: string;
   city: string;
+  activeBranchId?: string | null;
+  branches?: BranchOption[];
+  isAdmin?: boolean;
   userInitials: string;
   userName?: string;
   userEmail?: string;
@@ -34,12 +45,26 @@ export function OwnerShell({
   children,
   shopName,
   city,
+  activeBranchId = null,
+  branches = [],
+  isAdmin = false,
   userInitials,
-  userName = "Roots Barbershop Owner",
-  userEmail = "owner@rootsbarbershop.com",
+  userName = "Raapid Barbershop",
+  userEmail = "owner@raapidbarbershop.id",
   avatarUrl = null,
 }: OwnerShellProps) {
   const pathname = usePathname();
+  const router = useRouter();
+  const [switchingBranch, setSwitchingBranch] = React.useState(false);
+
+  const handleBranchChange = async (e: React.ChangeEvent<HTMLSelectElement>) => {
+    const nextId = e.target.value;
+    if (!nextId) return;
+    setSwitchingBranch(true);
+    await switchActiveBranchAction(nextId);
+    setSwitchingBranch(false);
+    router.refresh();
+  };
 
   const navItems = [
     {
@@ -113,6 +138,18 @@ export function OwnerShell({
               />
             ))}
           </nav>
+
+          {isAdmin && (
+            <div className="pt-3 mt-3 border-t border-[#E6DFD3]">
+              <Link
+                href="/admin"
+                className="flex items-center gap-3 px-3 py-2.5 rounded-[10px] text-sm font-bold text-[#1B1B1B] bg-[#FFF9F0] border border-[#E6DFD3] hover:border-[#F26B21] transition-colors"
+              >
+                <ShieldCheck className="w-5 h-5 text-[#F26B21]" strokeWidth={1.5} />
+                <span>{copy.ownerNav.backToAdmin}</span>
+              </Link>
+            </div>
+          )}
         </div>
 
         {/* Logout */}
@@ -136,31 +173,60 @@ export function OwnerShell({
       {/* Main Area */}
       <div className="flex-1 flex flex-col min-h-screen pb-20 md:pb-8">
         {/* Top Bar: 72px */}
-        <header className="sticky top-0 z-30 h-[72px] bg-white border-b border-[#E6DFD3] px-4 md:px-8 flex items-center justify-between shrink-0">
-          <div className="md:hidden flex items-center gap-2">
-            <div className="w-7 h-7 rounded-[6px] bg-[#F26B21] flex items-center justify-center text-white">
+        <header className="sticky top-0 z-30 h-[72px] bg-white border-b border-[#E6DFD3] px-4 md:px-8 flex items-center justify-between gap-3 shrink-0">
+          <div className="md:hidden flex items-center gap-2 min-w-0">
+            <div className="w-7 h-7 rounded-[6px] bg-[#F26B21] flex items-center justify-center text-white shrink-0">
               <Scissors className="w-3.5 h-3.5" strokeWidth={1.5} />
             </div>
-            <span className="font-bold text-base text-[#1B1B1B]">
+            <span className="font-bold text-base text-[#1B1B1B] truncate">
               {copy.brand}
             </span>
           </div>
 
-          <div className="hidden md:flex items-center gap-3">
-            <span className="text-xs font-bold px-2 py-1 border border-[#E6DFD3] rounded-[6px] text-[#5C5C5C]">
-              {copy.roles.owner}
+          <div className="hidden md:flex items-center gap-3 min-w-0">
+            <span className="text-xs font-bold px-2 py-1 border border-[#E6DFD3] rounded-[6px] text-[#5C5C5C] shrink-0">
+              {isAdmin ? copy.ownerBranch.adminActingBadge : copy.roles.owner}
             </span>
-            <span className="text-sm font-semibold text-[#1B1B1B]">
-              {shopName || "Barbershop"} • {city || "Indonesia"}
-            </span>
+            {isAdmin && branches.length > 1 ? (
+              <div className="flex items-center gap-2">
+                <span className="text-xs text-[#5C5C5C] font-medium">
+                  {copy.ownerBranch.branchSelectorLabel}:
+                </span>
+                <select
+                  value={activeBranchId ?? ""}
+                  disabled={switchingBranch}
+                  onChange={handleBranchChange}
+                  className="h-9 px-2.5 rounded-[8px] border border-[#E6DFD3] bg-[#FFF9F0] text-xs font-bold text-[#1B1B1B] focus:outline-none focus:border-[#F26B21] cursor-pointer"
+                >
+                  {branches.map((b) => (
+                    <option key={b.id} value={b.id}>
+                      {b.shopName} ({b.city})
+                    </option>
+                  ))}
+                </select>
+              </div>
+            ) : (
+              <span className="text-sm font-semibold text-[#1B1B1B] truncate">
+                {shopName || "Raapid Barbershop"} • {city || "Indonesia"}
+              </span>
+            )}
           </div>
 
           {/* User Initial Avatar / Account Menu & Notification Bell */}
-          <div className="flex items-center gap-2 sm:gap-3">
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+            {isAdmin && (
+              <Link
+                href="/admin"
+                className="md:hidden inline-flex items-center gap-1 px-2.5 py-1.5 rounded-[8px] border border-[#E6DFD3] bg-[#FFF9F0] text-xs font-bold text-[#1B1B1B]"
+              >
+                <ShieldCheck className="w-3.5 h-3.5 text-[#F26B21]" />
+                <span>Admin</span>
+              </Link>
+            )}
             <NotificationBell />
             <div className="md:hidden text-right">
-              <span className="text-xs text-[#5C5C5C] block">
-                {shopName || "Barbershop"}
+              <span className="text-xs text-[#5C5C5C] block max-w-[110px] truncate">
+                {shopName || "Raapid Barbershop"}
               </span>
             </div>
             <AccountMenu
@@ -194,4 +260,3 @@ export function OwnerShell({
     </div>
   );
 }
-

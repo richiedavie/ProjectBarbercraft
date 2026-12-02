@@ -27,11 +27,11 @@ export async function cancelShiftAction(params: {
   reason: string;
 }): Promise<ActionResult> {
   return runAction(async () => {
-    const { user } = await requireOwner();
+    const { ownerUserId } = await requireOwner();
 
     await cancelShift({
       shiftId: params.shiftId,
-      ownerUserId: user.id,
+      ownerUserId,
       reason: params.reason,
     });
 

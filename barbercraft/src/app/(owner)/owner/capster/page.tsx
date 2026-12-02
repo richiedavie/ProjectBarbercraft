@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth";
+import { resolveOwnerBranchContext } from "@/server/auth";
 import { getCapsterDirectory } from "@/server/services/profiles";
 import { StarRatingDisplay } from "@/components/shared/StarRating";
 import { SkillChip } from "@/components/shared/Chips";
@@ -44,6 +45,9 @@ export default async function OwnerCapsterDirectoryPage({ searchParams }: PagePr
     redirect("/capster");
   }
 
+  const activeBranch = await resolveOwnerBranchContext(user);
+  const canManageFavorites = Boolean(activeBranch);
+
   const sp = await searchParams;
   const selectedSkills = Array.isArray(sp.skills)
     ? sp.skills.filter(Boolean)
@@ -58,14 +62,14 @@ export default async function OwnerCapsterDirectoryPage({ searchParams }: PagePr
       : sp.sort === "best_match"
       ? "best_match"
       : "rating";
-  const onlyFavorites = sp.tab === "favorites" && user.role === "OWNER";
+  const onlyFavorites = sp.tab === "favorites" && canManageFavorites;
   const page = sp.page ? Math.max(1, parseInt(sp.page, 10) || 1) : 1;
 
   const result = await getCapsterDirectory(
     {
       userId: user.id,
       role: user.role,
-      barberProfileId: user.barberProfile?.id ?? null,
+      barberProfileId: activeBranch?.id ?? null,
     },
     {
       skills: selectedSkills,
@@ -108,7 +112,7 @@ export default async function OwnerCapsterDirectoryPage({ searchParams }: PagePr
       </div>
 
       {/* Tab Semua Capster vs Capster Langganan Saya */}
-      {user.role === "OWNER" && (
+      {canManageFavorites && (
         <div className="flex flex-wrap gap-2">
           <Link
             href={buildTabHref(false)}

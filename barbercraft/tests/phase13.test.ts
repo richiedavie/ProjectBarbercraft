@@ -539,6 +539,7 @@ describe("Phase 13 Automated Tests: Admin, Reports, Review Moderation & Audit Lo
     expect(actionEntries.map(([n]) => n).sort()).toEqual(
       [
         "approveKycAction",
+        "createBranchOwnerAction",
         "hideReviewAction",
         "rejectKycAction",
         "removeMediaAction",

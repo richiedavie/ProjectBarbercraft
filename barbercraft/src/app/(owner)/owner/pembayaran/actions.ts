@@ -13,11 +13,11 @@ export async function markTransactionPaidAction(params: {
   payoutNote?: string | null;
 }): Promise<ActionResult<{ id: string; status: string }>> {
   return runAction(async () => {
-    const { user } = await requireOwner();
+    const { ownerUserId } = await requireOwner();
 
     const updated = await markTransactionPaid({
       transactionId: params.transactionId,
-      ownerUserId: user.id,
+      ownerUserId,
       payoutMethod: params.payoutMethod,
       proofMediaId: params.proofMediaId,
       payoutNote: params.payoutNote,

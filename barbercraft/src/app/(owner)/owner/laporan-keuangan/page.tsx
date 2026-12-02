@@ -1,10 +1,13 @@
 import Link from "next/link";
-import { requireOwner } from "@/server/auth";
+import { redirect } from "next/navigation";
+import { getCurrentUser } from "@/lib/auth";
+import { resolveOwnerBranchContext } from "@/server/auth";
 import {
   getCurrentWibYearMonth,
   getOwnerMonthlyFinancialReport,
 } from "@/lib/queries/monthly-finance";
 import { MonthlyFinanceControls } from "@/components/shared/MonthlyFinanceControls";
+import { OwnerNoBranchNotice } from "@/components/owner/OwnerNoBranchNotice";
 import { formatDateId, formatRupiah } from "@/lib/format";
 import { copy } from "@/lib/copy";
 
@@ -15,13 +18,31 @@ interface PageProps {
 }
 
 export default async function OwnerMonthlyFinancePage({ searchParams }: PageProps) {
-  const { profile } = await requireOwner();
+  const user = await getCurrentUser();
+  if (!user) redirect("/login");
+  if (user.suspendedAt) redirect("/ditangguhkan");
+  if (user.role !== "OWNER" && user.role !== "ADMIN") {
+    redirect("/capster");
+  }
+
+  const activeBranch = await resolveOwnerBranchContext(user);
+  if (!activeBranch) {
+    return (
+      <div className="space-y-6">
+        <h1 className="text-2xl font-bold text-[#1B1B1B]">
+          {copy.monthlyFinance.ownerPageTitle}
+        </h1>
+        <OwnerNoBranchNotice isAdmin={user.role === "ADMIN"} />
+      </div>
+    );
+  }
+
   const sp = await searchParams;
   const current = getCurrentWibYearMonth();
   const year = parseInt(sp.year ?? String(current.year), 10) || current.year;
   const month = parseInt(sp.month ?? String(current.month), 10) || current.month;
 
-  const report = await getOwnerMonthlyFinancialReport(profile.id, year, month);
+  const report = await getOwnerMonthlyFinancialReport(activeBranch.id, year, month);
 
   return (
     <div className="space-y-6">

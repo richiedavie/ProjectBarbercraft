@@ -1,22 +1,24 @@
 import { getCurrentUser } from "@/lib/auth";
-import { getOwnerAllShifts, getFirstBarberProfile } from "@/lib/queries/owner";
+import { resolveOwnerBranchContext } from "@/server/auth";
+import { getOwnerAllShifts } from "@/lib/queries/owner";
 import { OwnerShiftList } from "@/components/owner/OwnerShiftList";
+import { OwnerNoBranchNotice } from "@/components/owner/OwnerNoBranchNotice";
+import { copy } from "@/lib/copy";
 
 export default async function OwnerShiftPage() {
   const user = await getCurrentUser();
-  let shopId = user?.barberProfile?.id;
+  const activeBranch = await resolveOwnerBranchContext(user);
 
-  // Jika barberProfile di memory belum terisi ID asli, cari profile pertama di DB
-  if (!shopId || shopId === "mock-barber-id") {
-    try {
-      const firstShop = await getFirstBarberProfile();
-      if (firstShop) shopId = firstShop.id;
-    } catch {
-      // ignore
-    }
+  if (!activeBranch) {
+    return (
+      <div className="space-y-6">
+        <h1 className="text-2xl font-bold text-[#1B1B1B]">{copy.ownerNav.shift}</h1>
+        <OwnerNoBranchNotice isAdmin={user?.role === "ADMIN"} />
+      </div>
+    );
   }
 
-  const shifts = await getOwnerAllShifts(shopId ?? "mock-barber-id");
+  const shifts = await getOwnerAllShifts(activeBranch.id);
 
   return <OwnerShiftList shifts={shifts} />;
 }

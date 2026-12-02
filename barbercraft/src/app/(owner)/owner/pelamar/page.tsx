@@ -1,24 +1,26 @@
 import { getCurrentUser } from "@/lib/auth";
-import { getOwnerApplicants, getOwnerApplicantCounts, getFirstBarberProfile } from "@/lib/queries/owner";
+import { resolveOwnerBranchContext } from "@/server/auth";
+import { getOwnerApplicants, getOwnerApplicantCounts } from "@/lib/queries/owner";
 import { OwnerApplicantList } from "@/components/owner/OwnerApplicantList";
+import { OwnerNoBranchNotice } from "@/components/owner/OwnerNoBranchNotice";
+import { copy } from "@/lib/copy";
 
 export default async function OwnerApplicantsPage() {
   const user = await getCurrentUser();
-  let shopId = user?.barberProfile?.id;
+  const activeBranch = await resolveOwnerBranchContext(user);
 
-  if (!shopId || shopId === "mock-barber-id") {
-    try {
-      const firstShop = await getFirstBarberProfile();
-      if (firstShop) shopId = firstShop.id;
-    } catch {
-      // ignore
-    }
+  if (!activeBranch) {
+    return (
+      <div className="space-y-6">
+        <h1 className="text-2xl font-bold text-[#1B1B1B]">{copy.ownerNav.applicants}</h1>
+        <OwnerNoBranchNotice isAdmin={user?.role === "ADMIN"} />
+      </div>
+    );
   }
 
-  const resolvedShopId = shopId ?? "mock-barber-id";
   const [applicants, counts] = await Promise.all([
-    getOwnerApplicants(resolvedShopId),
-    getOwnerApplicantCounts(resolvedShopId),
+    getOwnerApplicants(activeBranch.id),
+    getOwnerApplicantCounts(activeBranch.id),
   ]);
 
   return <OwnerApplicantList applicants={applicants} counts={counts} />;

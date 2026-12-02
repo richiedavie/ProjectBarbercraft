@@ -2,7 +2,11 @@
 
 import { revalidatePath } from "next/cache";
 import { runAction } from "@/server/action-helper";
-import { requireOwner, requireCapster } from "@/server/auth";
+import {
+  requireCapster,
+  requireUser,
+  resolveOwnerBranchContext,
+} from "@/server/auth";
 import {
   updateBarberProfile,
   updateCapsterProfile,
@@ -20,25 +24,32 @@ import {
 import { DomainError } from "@/server/errors";
 import type { ActionResult } from "@/server/types";
 
-// 1. Update Profile Barbershop (Owner)
+// 1. Update Profile Barbershop (Owner atau Admin)
 export async function updateBarberProfileAction(
   input: BarberProfileInput
 ): Promise<ActionResult> {
   return runAction(async () => {
-    const { user } = await requireOwner();
+    const user = await requireUser();
+    if (user.role !== "OWNER" && user.role !== "ADMIN") {
+      throw new DomainError("FORBIDDEN", "Akses khusus pengelola barbershop atau admin.");
+    }
 
     const validation = barberProfileSchema.safeParse(input);
     if (!validation.success) {
       throw new DomainError("VALIDATION_ERROR", "Data yang dimasukkan belum valid.");
     }
 
+    const activeBranch = await resolveOwnerBranchContext(user);
+    const targetUserId = activeBranch?.userId ?? user.id;
+
     await updateBarberProfile({
-      userId: user.id,
+      userId: targetUserId,
       data: validation.data,
     });
 
     revalidatePath("/owner/barbershop");
     revalidatePath("/owner");
+    revalidatePath("/", "layout");
   });
 }
 

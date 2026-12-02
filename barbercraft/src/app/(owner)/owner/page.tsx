@@ -1,29 +1,30 @@
 import Link from "next/link";
 import { Plus } from "lucide-react";
 import { getCurrentUser } from "@/lib/auth";
-import { getOwnerMetrics, getOwnerUpcomingShifts, getFirstBarberProfile } from "@/lib/queries/owner";
+import { resolveOwnerBranchContext } from "@/server/auth";
+import { getOwnerMetrics, getOwnerUpcomingShifts } from "@/lib/queries/owner";
 import { StatCard } from "@/components/shared/StatCard";
 import { ShiftCard } from "@/components/shared/ShiftCard";
 import { EmptyState } from "@/components/shared/EmptyState";
+import { OwnerNoBranchNotice } from "@/components/owner/OwnerNoBranchNotice";
 import { formatRupiah } from "@/lib/format";
 import { copy } from "@/lib/copy";
 
 export default async function OwnerSummaryPage() {
   const user = await getCurrentUser();
-  let shopId = user?.barberProfile?.id;
+  const activeBranch = await resolveOwnerBranchContext(user);
 
-  if (!shopId || shopId === "mock-barber-id") {
-    try {
-      const firstShop = await getFirstBarberProfile();
-      if (firstShop) shopId = firstShop.id;
-    } catch {
-      // ignore
-    }
+  if (!activeBranch) {
+    return (
+      <div className="space-y-6">
+        <h1 className="text-2xl font-bold text-[#1B1B1B]">{copy.ownerSummary.title}</h1>
+        <OwnerNoBranchNotice isAdmin={user?.role === "ADMIN"} />
+      </div>
+    );
   }
 
-  const resolvedShopId = shopId ?? "mock-barber-id";
-  const metrics = await getOwnerMetrics(resolvedShopId);
-  const upcomingShifts = await getOwnerUpcomingShifts(resolvedShopId);
+  const metrics = await getOwnerMetrics(activeBranch.id);
+  const upcomingShifts = await getOwnerUpcomingShifts(activeBranch.id);
 
   return (
     <div className="space-y-6">

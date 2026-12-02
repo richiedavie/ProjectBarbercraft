@@ -76,18 +76,27 @@ async function authorizeBookingChatParticipant(
   const ownerUserId = booking.shift.shop.userId;
   const capsterUserId = booking.capster.userId;
 
+  let isAdminActor = false;
   if (userId !== ownerUserId && userId !== capsterUserId) {
-    throw new DomainError(
-      "FORBIDDEN",
-      "Anda tidak memiliki izin untuk mengakses diskusi booking ini."
-    );
+    const actor = await client.user.findUnique({
+      where: { id: userId },
+      select: { role: true, suspendedAt: true },
+    });
+    if (actor && actor.role === "ADMIN" && !actor.suspendedAt) {
+      isAdminActor = true;
+    } else {
+      throw new DomainError(
+        "FORBIDDEN",
+        "Anda tidak memiliki izin untuk mengakses diskusi booking ini."
+      );
+    }
   }
 
-  const recipientUserId = userId === ownerUserId ? capsterUserId : ownerUserId;
-  const senderDisplayName =
-    userId === ownerUserId
-      ? booking.shift.shop.shopName
-      : booking.capster.user.name;
+  const actingAsOwnerSide = userId === ownerUserId || isAdminActor;
+  const recipientUserId = actingAsOwnerSide ? capsterUserId : ownerUserId;
+  const senderDisplayName = actingAsOwnerSide
+    ? booking.shift.shop.shopName
+    : booking.capster.user.name;
 
   return {
     booking,

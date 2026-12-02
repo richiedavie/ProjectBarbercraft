@@ -96,6 +96,7 @@ enum AuditAction {
   KYC_VIEWED
   KYC_APPROVED
   KYC_REJECTED
+  BRANCH_OWNER_CREATED
 }
 
 enum ReportType {

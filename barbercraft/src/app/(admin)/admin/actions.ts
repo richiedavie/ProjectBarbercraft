@@ -9,7 +9,9 @@ import {
   unsuspendUser,
   hideReview,
   unhideReview,
+  createBranchOwnerByAdmin,
 } from "@/server/services/admin";
+import type { CreateBranchOwnerInput } from "@/lib/validations/profile";
 import { updateReportStatus } from "@/server/services/reports";
 import { adminRemoveMedia } from "@/server/services/media";
 import { approveCapsterKyc, rejectCapsterKyc } from "@/server/services/kyc";
@@ -210,6 +212,35 @@ export async function rejectKycAction(params: {
     revalidatePath("/admin");
     revalidatePath("/capster/profil");
     return { success: true };
+  });
+}
+
+/**
+ * Admin Action: Membuat akun Pengelola & Cabang Raapid Barbershop (OWNER + BarberProfile)
+ */
+export async function createBranchOwnerAction(
+  input: CreateBranchOwnerInput
+): Promise<ActionResult<{ userId: string; branchId: string; shopName: string }>> {
+  return runAction(async () => {
+    const admin = await requireAdmin();
+
+    const created = await createBranchOwnerByAdmin({
+      ...input,
+      adminUserId: admin.id,
+    });
+
+    revalidatePath("/admin/pengguna");
+    revalidatePath("/admin/audit");
+    revalidatePath("/admin");
+    revalidatePath("/owner");
+    revalidatePath("/owner/barbershop");
+    revalidatePath("/");
+
+    return {
+      userId: created.userId,
+      branchId: created.branchId,
+      shopName: created.shopName,
+    };
   });
 }
 

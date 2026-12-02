@@ -30,6 +30,7 @@ export const copy = {
     capsters: "Direktori Capster",
     payroll: "Payroll & Bayar",
     barbershop: "Cabang",
+    backToAdmin: "Ke Panel Admin",
   },
 
   capsterNav: {
@@ -45,6 +46,7 @@ export const copy = {
     reviews: "Moderasi Ulasan",
     users: "Kelola Pengguna",
     audit: "Log Audit",
+    branchDashboard: "Dashboard Barbershop",
   },
 
   reports: {
@@ -971,6 +973,40 @@ export const copy = {
     footerInternalHeading: "Karier & Internal",
     footerCopyright: "© 2026 Raapid Barbershop. Seluruh hak cipta dilindungi.",
     footerTimezone: "Operasional WIB (Asia/Jakarta)",
+  },
+  ownerBranch: {
+    adminActingBadge: "MODE ADMIN",
+    branchSelectorLabel: "Cabang Aktif",
+    emptyTitle: "Belum Ada Cabang Raapid Barbershop Terdaftar",
+    emptySubtitle:
+      "Buat profil cabang utama langsung di menu Cabang atau tambahkan akun Pengelola Cabang melalui Panel Admin.",
+    setupBranchBtn: "Isi Profil Cabang Sekarang",
+    addManagerBtn: "Tambah Pengelola di Admin",
+  },
+  adminBranchOwner: {
+    addBtn: "Tambah Pengelola Cabang",
+    modalTitle: "Buat Akun Pengelola / Cabang Raapid",
+    modalSubtitle:
+      "Akun ini langsung ber-role OWNER dan memiliki akses penuh ke Dashboard Barbershop untuk cabang terkait.",
+    managerNameLabel: "Nama Penanggung Jawab",
+    managerNamePlaceholder: "Contoh: Budi Santoso",
+    shopNameLabel: "Nama Cabang Raapid",
+    shopNamePlaceholder: "Contoh: Raapid Barbershop Kemang",
+    emailLabel: "Email Login",
+    emailPlaceholder: "kemang@raapidbarbershop.id",
+    passwordLabel: "Kata Sandi Awal",
+    passwordPlaceholder: "Minimal 8 karakter",
+    whatsappLabel: "Nomor WhatsApp Cabang",
+    whatsappPlaceholder: "081234567890",
+    cityLabel: "Kota / Wilayah",
+    cityPlaceholder: "Jakarta Selatan",
+    addressLabel: "Alamat Lengkap Cabang",
+    addressPlaceholder: "Jl. Kemang Raya No. 12, Jakarta Selatan",
+    chairCountLabel: "Jumlah Kursi Layanan",
+    submitBtn: "Buat Akun & Cabang",
+    submittingBtn: "Menyimpan...",
+    cancelBtn: "Batal",
+    successMsg: "Akun pengelola dan cabang Raapid Barbershop berhasil dibuat.",
   },
 } as const;
 

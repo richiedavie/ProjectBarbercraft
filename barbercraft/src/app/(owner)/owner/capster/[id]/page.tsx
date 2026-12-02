@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { ArrowLeft, MessageSquare } from "lucide-react";
 import { getCurrentUser } from "@/lib/auth";
+import { resolveOwnerBranchContext } from "@/server/auth";
 import { getCapsterPublicProfile } from "@/server/services/profiles";
 import { DomainError } from "@/server/errors";
 import { StarRatingDisplay } from "@/components/shared/StarRating";
@@ -31,13 +32,14 @@ export default async function OwnerCapsterDetailPage({ params }: PageProps) {
   }
 
   const { id } = await params;
+  const activeBranch = await resolveOwnerBranchContext(user);
 
   let profile;
   try {
     profile = await getCapsterPublicProfile(id, {
       userId: user.id,
       role: user.role,
-      barberProfileId: user.barberProfile?.id ?? null,
+      barberProfileId: activeBranch?.id ?? null,
     });
   } catch (err) {
     if (err instanceof DomainError && (err.code === "NOT_FOUND" || err.code === "FORBIDDEN")) {
@@ -47,13 +49,14 @@ export default async function OwnerCapsterDetailPage({ params }: PageProps) {
   }
 
   const waUrl = profile.whatsapp
-    ? formatWhatsAppLink(profile.whatsapp, `Halo ${profile.name}, saya dari barbershop di BarberCraft.`)
+    ? formatWhatsAppLink(profile.whatsapp, `Halo ${profile.name}, saya dari Raapid Barbershop.`)
     : null;
 
+  const canOfferOrFavorite = Boolean(activeBranch) && profile.isProfileVisible;
   let invitableShifts: InvitableShiftOption[] = [];
-  if (user.role === "OWNER" && user.barberProfile?.id && profile.isProfileVisible) {
+  if (canOfferOrFavorite && activeBranch) {
     invitableShifts = await getInvitableShiftsWithAvailability({
-      barberProfileId: user.barberProfile.id,
+      barberProfileId: activeBranch.id,
       capsterProfileId: profile.id,
     });
   }
@@ -116,7 +119,7 @@ export default async function OwnerCapsterDetailPage({ params }: PageProps) {
         </div>
 
         <div className="flex flex-col sm:items-end gap-2">
-          {user.role === "OWNER" && profile.isProfileVisible && (
+          {canOfferOrFavorite && (
             <div className="flex flex-wrap items-center gap-2 sm:justify-end">
               <FavoriteCapsterButton
                 capsterProfileId={profile.id}

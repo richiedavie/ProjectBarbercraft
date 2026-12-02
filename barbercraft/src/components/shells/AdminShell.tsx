@@ -12,6 +12,7 @@ import {
   ShieldCheck,
   Image as ImageIcon,
   Scissors,
+  Store,
   LogOut,
 } from "lucide-react";
 import { logoutAction } from "@/app/actions/auth";
@@ -118,6 +119,15 @@ export function AdminShell({
               {item.label}
             </Link>
           ))}
+          <div className="pt-2 mt-2 border-t border-neutral-100">
+            <Link
+              href="/owner"
+              className="flex items-center gap-3 px-3 py-2.5 rounded-md text-sm font-bold text-[#F26B21] bg-[#FFF9F0] border border-[#E6DFD3] hover:border-[#F26B21] transition-colors"
+            >
+              <Store className="w-5 h-5" strokeWidth={1.5} />
+              {copy.adminNav.branchDashboard}
+            </Link>
+          </div>
         </nav>
 
         {/* User Info & Logout */}
@@ -159,11 +169,20 @@ export function AdminShell({
               Barber<span className="text-[#F26B21]">Craft</span> Admin
             </span>
           </div>
-          <form action={logoutAction.bind(null, "/login")}>
-            <button type="submit" className="text-xs text-red-600 font-medium">
-              Keluar
-            </button>
-          </form>
+          <div className="flex items-center gap-3">
+            <Link
+              href="/owner"
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-[8px] bg-[#FFF9F0] border border-[#E6DFD3] text-[#F26B21] text-xs font-bold"
+            >
+              <Store className="w-3.5 h-3.5" />
+              <span>{copy.adminNav.branchDashboard}</span>
+            </Link>
+            <form action={logoutAction.bind(null, "/login")}>
+              <button type="submit" className="text-xs text-red-600 font-medium">
+                Keluar
+              </button>
+            </form>
+          </div>
         </header>
 
         {/* Mobile Navigation bar at bottom */}

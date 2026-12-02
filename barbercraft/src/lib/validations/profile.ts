@@ -85,3 +85,20 @@ export const capsterAvailabilitySchema = z.object({
 
 export type CapsterAvailabilityInput = z.infer<typeof capsterAvailabilitySchema>;
 
+// Schema pembuatan akun Pengelola Cabang (OWNER) oleh Admin Raapid Barbershop
+export const createBranchOwnerSchema = z.object({
+  managerName: z.string().trim().min(2, "Nama penanggung jawab minimal 2 karakter").max(80),
+  shopName: z.string().trim().min(2, "Nama cabang minimal 2 karakter").max(100),
+  email: z.string().trim().email("Format email tidak valid"),
+  password: z
+    .string()
+    .min(8, "Kata sandi minimal 8 karakter")
+    .max(128, "Kata sandi maksimal 128 karakter"),
+  whatsapp: whatsAppSchema,
+  city: z.string().trim().min(3, "Kota / Wilayah minimal 3 karakter").max(80),
+  address: z.string().trim().min(5, "Alamat lengkap minimal 5 karakter").max(250),
+  chairCount: z.number().int().min(1, "Minimal 1 kursi").max(50, "Maksimal 50 kursi"),
+});
+
+export type CreateBranchOwnerInput = z.infer<typeof createBranchOwnerSchema>;
+

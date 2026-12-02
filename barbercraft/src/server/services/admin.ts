@@ -7,6 +7,12 @@ import { recordEarning } from "./wallet";
 import { syncShiftStatus } from "./shifts";
 import { recalculateCapsterReliability } from "./reliability";
 import { assertBookingTransition } from "../lifecycle";
+import { auth } from "@/lib/auth/better-auth";
+import {
+  createBranchOwnerSchema,
+  normalizeWhatsApp,
+  type CreateBranchOwnerInput,
+} from "@/lib/validations/profile";
 
 export type PrismaTransaction = Prisma.TransactionClient;
 
@@ -641,5 +647,129 @@ export async function unhideReview(
     return await execute(tx);
   } else {
     return await prisma.$transaction(execute);
+  }
+}
+
+export interface CreateBranchOwnerByAdminParams extends CreateBranchOwnerInput {
+  adminUserId: string;
+}
+
+/**
+ * Admin Action Service: Membuat akun Pengelola / Cabang Raapid Barbershop (role OWNER + BarberProfile)
+ * tanpa menyentuh session Better Auth milik Admin yang sedang login.
+ */
+export async function createBranchOwnerByAdmin(params: CreateBranchOwnerByAdminParams) {
+  const parsed = createBranchOwnerSchema.safeParse({
+    managerName: params.managerName,
+    shopName: params.shopName,
+    email: params.email,
+    password: params.password,
+    whatsapp: params.whatsapp,
+    city: params.city,
+    address: params.address,
+    chairCount: params.chairCount,
+  });
+
+  if (!parsed.success) {
+    throw new DomainError(
+      "VALIDATION_ERROR",
+      parsed.error.issues[0]?.message || "Data pengelola cabang belum valid."
+    );
+  }
+
+  const data = parsed.data;
+  const email = data.email.trim().toLowerCase();
+  const normalizedWA = normalizeWhatsApp(data.whatsapp);
+
+  const adminUser = await prisma.user.findUnique({
+    where: { id: params.adminUserId },
+    select: { id: true, role: true, suspendedAt: true },
+  });
+  if (!adminUser || adminUser.role !== "ADMIN" || adminUser.suspendedAt) {
+    throw new DomainError("FORBIDDEN", "Hanya Admin aktif yang berhak membuat akun pengelola cabang.");
+  }
+
+  const existing = await prisma.user.findUnique({
+    where: { email },
+    select: { id: true },
+  });
+  if (existing) {
+    throw new DomainError("ALREADY_PROCESSED", "Email ini sudah terdaftar di sistem.");
+  }
+
+  let authUser: { id: string; email: string; name: string };
+  try {
+    const res = await auth.api.signUpEmail({
+      body: {
+        email,
+        name: data.managerName,
+        password: data.password,
+      },
+    });
+    authUser = res.user;
+  } catch (err: unknown) {
+    const msg = err instanceof Error ? err.message : String(err);
+    if (msg.toLowerCase().includes("already") || msg.toLowerCase().includes("exist")) {
+      throw new DomainError("ALREADY_PROCESSED", "Email ini sudah terdaftar di sistem.");
+    }
+    throw new DomainError("UNKNOWN", "Gagal membuat akun kredensial pengelola cabang.");
+  }
+
+  try {
+    const branch = await prisma.$transaction(async (tx) => {
+      await tx.user.update({
+        where: { id: authUser.id },
+        data: {
+          role: "OWNER",
+          name: data.managerName,
+          phone: normalizedWA,
+        },
+      });
+
+      const createdBranch = await tx.barberProfile.create({
+        data: {
+          userId: authUser.id,
+          shopName: data.shopName,
+          address: data.address,
+          city: data.city,
+          whatsapp: normalizedWA,
+          chairCount: data.chairCount,
+        },
+      });
+
+      await recordAuditLog(
+        {
+          actorId: params.adminUserId,
+          action: "BRANCH_OWNER_CREATED",
+          entityType: "USER",
+          entityId: authUser.id,
+          metadata: {
+            branchId: createdBranch.id,
+            shopName: data.shopName,
+            city: data.city,
+            chairCount: data.chairCount,
+          },
+        },
+        tx
+      );
+
+      return createdBranch;
+    });
+
+    return {
+      userId: authUser.id,
+      email,
+      branchId: branch.id,
+      shopName: branch.shopName,
+    };
+  } catch (profileError) {
+    try {
+      await prisma.user.delete({ where: { id: authUser.id } });
+    } catch (cleanupErr) {
+      console.error("Gagal membersihkan orphan branch owner account:", cleanupErr);
+    }
+    throw profileError instanceof DomainError
+      ? profileError
+      : new DomainError("UNKNOWN", "Gagal menyelesaikan profil cabang Raapid Barbershop.");
   }
 }

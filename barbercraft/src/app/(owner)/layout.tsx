@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth";
+import { listActiveBranches, resolveOwnerBranchContext } from "@/server/auth";
 import { OwnerShell } from "@/components/shells/OwnerShell";
 import { getInitials } from "@/lib/format";
 
@@ -26,15 +27,23 @@ export default async function OwnerLayout({
     redirect("/capster");
   }
 
-  const shopName = user.barberProfile?.shopName ?? "Barbershop";
-  const city = user.barberProfile?.city ?? "Indonesia";
-  // Avatar shows initials of shopName for owner, or User.name as fallback
-  const userInitials = getInitials(user.barberProfile?.shopName || user.name);
+  const isAdmin = user.role === "ADMIN";
+  const [activeBranch, branches] = await Promise.all([
+    resolveOwnerBranchContext(user),
+    isAdmin ? listActiveBranches() : Promise.resolve([]),
+  ]);
+
+  const shopName = activeBranch?.shopName ?? "Raapid Barbershop";
+  const city = activeBranch?.city ?? "Indonesia";
+  const userInitials = getInitials(activeBranch?.shopName || user.name);
 
   return (
     <OwnerShell
       shopName={shopName}
       city={city}
+      activeBranchId={activeBranch?.id ?? null}
+      branches={branches}
+      isAdmin={isAdmin}
       userInitials={userInitials}
       userName={user.name}
       userEmail={user.email}
@@ -44,4 +53,3 @@ export default async function OwnerLayout({
     </OwnerShell>
   );
 }
-

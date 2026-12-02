@@ -26,6 +26,9 @@ import {
 } from "@/server/services/wallet";
 import { applyShift } from "@/server/services/bookings";
 import { inviteCapsterToShift, respondToShiftOffer } from "@/server/services/offers";
+import { createBranchOwnerByAdmin } from "@/server/services/admin";
+import { sendBookingMessage, getBookingMessages } from "@/server/services/chat";
+import { resolveOwnerBranchContext } from "@/server/auth";
 import { DomainError } from "@/server/errors";
 
 const testStorageDir = path.join(os.tmpdir(), `barbercraft-phase30-${process.pid}`);
@@ -417,5 +420,123 @@ describe("Phase 30 Automated Tests: Raapid Barbershop Single-Company & Direct Pa
         proposedPayAmount: 240000,
       })
     ).rejects.toMatchObject({ code: "FORBIDDEN" });
+  });
+
+  it("6. Admin dapat membuat akun Pengelola Cabang (OWNER) beserta AuditLog BRANCH_OWNER_CREATED, dan non-Admin ditolak", async () => {
+    const admin = await testPrisma.user.create({
+      data: { email: "admin_creator@raapid.id", name: "Super Admin", role: "ADMIN" },
+    });
+    const capster = await createTestCapster({ name: "Bukan Admin" });
+
+    // Non-admin ditolak FORBIDDEN
+    await expect(
+      createBranchOwnerByAdmin({
+        adminUserId: capster.user.id,
+        managerName: "Budi Cabang",
+        shopName: "Raapid Barbershop Kemang",
+        email: "kemang@raapid.id",
+        password: "PasswordAman123",
+        whatsapp: "081234567890",
+        city: "Jakarta Selatan",
+        address: "Jl. Kemang Raya No. 12",
+        chairCount: 4,
+      })
+    ).rejects.toMatchObject({ code: "FORBIDDEN" });
+
+    // Admin berhasil membuat akun OWNER + BarberProfile
+    const created = await createBranchOwnerByAdmin({
+      adminUserId: admin.id,
+      managerName: "Budi Cabang",
+      shopName: "Raapid Barbershop Kemang",
+      email: "Kemang@Raapid.id",
+      password: "PasswordAman123",
+      whatsapp: "081234567890",
+      city: "Jakarta Selatan",
+      address: "Jl. Kemang Raya No. 12",
+      chairCount: 4,
+    });
+
+    expect(created.shopName).toBe("Raapid Barbershop Kemang");
+
+    const ownerUser = await testPrisma.user.findUniqueOrThrow({
+      where: { id: created.userId },
+      include: { barberProfile: true },
+    });
+    expect(ownerUser.email).toBe("kemang@raapid.id");
+    expect(ownerUser.role).toBe("OWNER");
+    expect(ownerUser.phone).toBe("6281234567890");
+    expect(ownerUser.barberProfile?.chairCount).toBe(4);
+    expect(ownerUser.barberProfile?.city).toBe("Jakarta Selatan");
+
+    // AuditLog tercatat
+    const audit = await testPrisma.auditLog.findFirst({
+      where: {
+        actorId: admin.id,
+        action: "BRANCH_OWNER_CREATED",
+        entityId: created.userId,
+      },
+    });
+    expect(audit).not.toBeNull();
+
+    // Email duplikat ditolak ALREADY_PROCESSED
+    await expect(
+      createBranchOwnerByAdmin({
+        adminUserId: admin.id,
+        managerName: "Duplikat",
+        shopName: "Raapid Cabang 2",
+        email: "kemang@raapid.id",
+        password: "PasswordAman123",
+        whatsapp: "081299998888",
+        city: "Jakarta Selatan",
+        address: "Jl. Antasari No. 9",
+        chairCount: 2,
+      })
+    ).rejects.toMatchObject({ code: "ALREADY_PROCESSED" });
+  });
+
+  it("7. Admin dapat mengelola cabang aktif (/owner/*) dan berdiskusi di booking chat tanpa membuat akun OWNER terpisah", async () => {
+    const admin = await testPrisma.user.create({
+      data: { email: "admin_branch@raapid.id", name: "Admin Pusat", role: "ADMIN" },
+    });
+    const owner = await createTestOwner({ shopName: "Raapid Barbershop Pusat" });
+    const capster = await createTestCapster({ name: "Capster Chat" });
+
+    // Admin tanpa barberProfile sendiri tetap me-resolve cabang aktif Raapid Barbershop
+    const resolvedBranch = await resolveOwnerBranchContext({
+      id: admin.id,
+      role: "ADMIN",
+      barberProfile: null,
+    });
+    expect(resolvedBranch?.id).toBe(owner.profile.id);
+    expect(resolvedBranch?.userId).toBe(owner.user.id);
+
+    // Capster tidak boleh resolveOwnerBranchContext
+    const resolvedForCapster = await resolveOwnerBranchContext({
+      id: capster.user.id,
+      role: "CAPSTER",
+      barberProfile: null,
+    });
+    expect(resolvedForCapster).toBeNull();
+
+    // Admin dapat membaca dan membalas chat booking cabang
+    const shift = await createTestShift({ shopId: owner.profile.id, payAmount: 200000 });
+    const booking = await createTestBooking({
+      shiftId: shift.id,
+      capsterId: capster.profile.id,
+      status: "ACCEPTED",
+    });
+
+    const msg = await sendBookingMessage({
+      bookingId: booking.id,
+      senderId: admin.id,
+      rawBody: "Halo, silakan langsung ke meja resepsionis ya.",
+    });
+    expect(msg.body).toContain("meja resepsionis");
+
+    const thread = await getBookingMessages({
+      bookingId: booking.id,
+      userId: admin.id,
+    });
+    expect(thread.messages).toHaveLength(1);
   });
 });

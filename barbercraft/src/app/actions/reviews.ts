@@ -16,11 +16,11 @@ export async function submitOwnerReviewAction(
   params: SubmitReviewActionParams
 ): Promise<ActionResult> {
   return runAction(async () => {
-    const { user } = await requireOwner();
+    const { ownerUserId } = await requireOwner();
 
     await createReview({
       bookingId: params.bookingId,
-      reviewerUserId: user.id,
+      reviewerUserId: ownerUserId,
       rating: params.rating,
       comment: params.comment,
     });

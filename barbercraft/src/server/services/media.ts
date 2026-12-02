@@ -230,8 +230,8 @@ export async function uploadUserMedia(params: UploadMediaParams) {
       throw new MediaError("FORBIDDEN", "Hanya capster yang dapat mengunggah media ini.", 403);
     }
   } else if (params.kind === "SHOP_PHOTO") {
-    if (params.userRole !== "OWNER") {
-      throw new MediaError("FORBIDDEN", "Hanya pemilik barbershop yang dapat mengunggah foto toko.", 403);
+    if (params.userRole !== "OWNER" && params.userRole !== "ADMIN") {
+      throw new MediaError("FORBIDDEN", "Hanya pengelola barbershop atau admin yang dapat mengunggah foto toko.", 403);
     }
   } else if (params.kind === "PAYMENT_PROOF") {
     if (params.userRole !== "OWNER" && params.userRole !== "ADMIN") {

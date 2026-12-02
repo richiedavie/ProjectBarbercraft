@@ -1,16 +1,35 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { Download } from "lucide-react";
-import { requireOwner } from "@/server/auth";
+import { getCurrentUser } from "@/lib/auth";
+import { resolveOwnerBranchContext } from "@/server/auth";
 import { getOwnerAnalytics } from "@/lib/queries/analytics";
 import { SimpleBarChart } from "@/components/shared/SimpleBarChart";
+import { OwnerNoBranchNotice } from "@/components/owner/OwnerNoBranchNotice";
 import { formatRupiah } from "@/lib/format";
 import { copy } from "@/lib/copy";
 
 export const dynamic = "force-dynamic";
 
 export default async function OwnerAnalyticsPage() {
-  const { user } = await requireOwner();
-  const data = await getOwnerAnalytics(user.id);
+  const user = await getCurrentUser();
+  if (!user) redirect("/login");
+  if (user.suspendedAt) redirect("/ditangguhkan");
+  if (user.role !== "OWNER" && user.role !== "ADMIN") {
+    redirect("/capster");
+  }
+
+  const activeBranch = await resolveOwnerBranchContext(user);
+  if (!activeBranch) {
+    return (
+      <div className="space-y-6">
+        <h1 className="text-2xl font-bold text-[#1B1B1B]">{copy.analytics.ownerTitle}</h1>
+        <OwnerNoBranchNotice isAdmin={user.role === "ADMIN"} />
+      </div>
+    );
+  }
+
+  const data = await getOwnerAnalytics(activeBranch.userId);
 
   return (
     <div className="space-y-6">

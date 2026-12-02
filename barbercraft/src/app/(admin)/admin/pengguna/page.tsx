@@ -1,5 +1,6 @@
 import { getAdminUsers } from "@/lib/queries/admin";
 import { AdminUsersList } from "./UsersList";
+import { CreateBranchOwnerModal } from "./CreateBranchOwnerModal";
 import type { Role } from "@prisma/client";
 
 interface PageProps {
@@ -28,9 +29,10 @@ export default async function AdminUsersPage({ searchParams }: PageProps) {
             Kelola Pengguna
           </h1>
           <p className="text-sm text-neutral-500 mt-1">
-            Pantau status akun, jumlah sengketa pembayaran owner, serta lakukan penangguhan akun.
+            Pantau status akun, tambahkan pengelola cabang Raapid Barbershop, serta lakukan penangguhan akun.
           </p>
         </div>
+        <CreateBranchOwnerModal />
       </div>
 
       <AdminUsersList users={data.users} />

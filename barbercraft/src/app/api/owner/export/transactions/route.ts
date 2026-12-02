@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
+import { resolveOwnerBranchContext } from "@/server/auth";
 import { prisma } from "@/lib/prisma";
 import { buildCsv } from "@/lib/csv";
 import { checkExportRateLimit } from "@/lib/security/export-rate-limit";
@@ -11,7 +12,11 @@ export async function GET() {
   if (!user || user.suspendedAt) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
-  if (user.role !== "OWNER" || !user.barberProfile) {
+  const activeBranch =
+    user.role === "OWNER" || user.role === "ADMIN"
+      ? await resolveOwnerBranchContext(user)
+      : null;
+  if (!activeBranch) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
   if (!checkExportRateLimit(user.id)) {
@@ -24,7 +29,7 @@ export async function GET() {
   const rows = await prisma.transaction.findMany({
     where: {
       type: "EARNING",
-      booking: { shift: { shopId: user.barberProfile.id } },
+      booking: { shift: { shopId: activeBranch.id } },
     },
     orderBy: { createdAt: "desc" },
     take: 5000,

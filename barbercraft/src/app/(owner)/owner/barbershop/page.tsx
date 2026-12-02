@@ -1,4 +1,5 @@
 import { getCurrentUser } from "@/lib/auth";
+import { resolveOwnerBranchContext } from "@/server/auth";
 import { BarberProfileForm } from "@/components/forms/BarberProfileForm";
 import { MediaUploader } from "@/components/shared/MediaUploader";
 import { PushNotificationToggle } from "@/components/shared/PushNotificationToggle";
@@ -10,23 +11,25 @@ import { copy } from "@/lib/copy";
 
 export default async function OwnerBarbershopPage() {
   const user = await getCurrentUser();
+  const activeBranch = await resolveOwnerBranchContext(user);
+  const targetOwnerUserId = activeBranch?.userId ?? user?.id;
 
-  const [receivedReviews, mediaItems] = user
+  const [receivedReviews, mediaItems] = targetOwnerUserId
     ? await Promise.all([
-        getReceivedReviewsWithReportStatus(user.id, "OWNER"),
-        listUserActiveMedia(user.id),
+        getReceivedReviewsWithReportStatus(targetOwnerUserId, "OWNER"),
+        listUserActiveMedia(user?.id ?? targetOwnerUserId),
       ])
     : [[], []];
 
   const avatarMedia = mediaItems.filter((m) => m.kind === "AVATAR");
   const shopPhotos = mediaItems.filter((m) => m.kind === "SHOP_PHOTO");
 
-  const initialData = user?.barberProfile ?? {
-    shopName: "",
+  const initialData = activeBranch ?? {
+    shopName: "Raapid Barbershop",
     address: "",
     city: "",
     whatsapp: "",
-    chairCount: 1,
+    chairCount: 2,
     openTime: "09.00",
     closeTime: "21.00",
     openDays: [1, 2, 3, 4, 5, 6, 7],

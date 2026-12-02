@@ -55,11 +55,11 @@ export async function cancelBookingOwnerAction(params: {
   reason: string;
 }): Promise<ActionResult> {
   return runAction(async () => {
-    const { user } = await requireOwner();
+    const { ownerUserId } = await requireOwner();
 
     await cancelBookingByOwner({
       bookingId: params.bookingId,
-      ownerUserId: user.id,
+      ownerUserId,
       reason: params.reason,
     });
 
@@ -74,11 +74,11 @@ export async function cancelBookingOwnerAction(params: {
 
 export async function completeBookingAction(bookingId: string): Promise<ActionResult> {
   return runAction(async () => {
-    const { user } = await requireOwner();
+    const { ownerUserId } = await requireOwner();
 
     await completeBooking({
       bookingId,
-      ownerUserId: user.id,
+      ownerUserId,
     });
 
     revalidatePath("/owner");
@@ -94,11 +94,11 @@ export async function markBookingNoShowAction(params: {
   reason: string;
 }): Promise<ActionResult> {
   return runAction(async () => {
-    const { user } = await requireOwner();
+    const { ownerUserId } = await requireOwner();
 
     await markBookingNoShow({
       bookingId: params.bookingId,
-      ownerUserId: user.id,
+      ownerUserId,
       reason: params.reason,
     });
 
@@ -114,11 +114,11 @@ export async function markEarningPaidAction(params: {
   transactionId: string;
 }): Promise<ActionResult> {
   return runAction(async () => {
-    const { user } = await requireOwner();
+    const { ownerUserId } = await requireOwner();
 
     await markEarningPaid({
       transactionId: params.transactionId,
-      ownerUserId: user.id,
+      ownerUserId,
     });
 
     revalidatePath("/owner");

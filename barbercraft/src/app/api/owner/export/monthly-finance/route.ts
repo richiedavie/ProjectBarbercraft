@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
+import { resolveOwnerBranchContext } from "@/server/auth";
 import { checkExportRateLimit } from "@/lib/security/export-rate-limit";
 import {
   buildOwnerMonthlyFinanceCsv,
@@ -14,7 +15,11 @@ export async function GET(request: Request) {
   if (!user || user.suspendedAt) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
-  if (user.role !== "OWNER" || !user.barberProfile) {
+  const activeBranch =
+    user.role === "OWNER" || user.role === "ADMIN"
+      ? await resolveOwnerBranchContext(user)
+      : null;
+  if (!activeBranch) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
   if (!checkExportRateLimit(user.id)) {
@@ -30,7 +35,7 @@ export async function GET(request: Request) {
   const month = parseInt(url.searchParams.get("month") ?? String(current.month), 10) || current.month;
 
   const report = await getOwnerMonthlyFinancialReport(
-    user.barberProfile.id,
+    activeBranch.id,
     year,
     month
   );
