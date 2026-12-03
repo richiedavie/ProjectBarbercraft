@@ -42,6 +42,7 @@ export const copy = {
 
   adminNav: {
     dashboard: "Dashboard",
+    payments: "Verifikasi Pembayaran",
     reports: "Laporan & Sengketa",
     reviews: "Moderasi Ulasan",
     users: "Kelola Pengguna",
@@ -843,16 +844,62 @@ export const copy = {
     notifDisputedTitle: "Sanggahan Pembayaran Capster",
     notifDisputedMsg: (actorName: string, shiftTitle: string, amountFormatted: string, reason: string) =>
       `${actorName} menyanggah pembayaran ${amountFormatted} untuk shift ${shiftTitle}: ${reason}`,
+    openSlipAndSubmitBtn: "Buka Slip & Kirim Bukti",
+    statusProofRejected: "Bukti Ditolak — Upload Ulang",
+    adminRejectionReasonLabel: "Alasan Penolakan Admin",
+    invoicePanelTitle: "Kirimkan Bukti Transfer / Pembayaran",
+    invoicePanelSubtitle:
+      "Unggah bukti transfer atau catat penyerahan tunai langsung dari halaman invoice. Admin dan capster akan menerima pembaruan secara real-time.",
+    invoiceSubmitBtn: "Kirim Bukti Pembayaran",
+    invoiceAwaitingTitle: "Menunggu Verifikasi Pembayaran",
+    invoiceAwaitingSubtitle:
+      "Bukti pembayaran telah dikirim dan sedang menunggu verifikasi Admin atau konfirmasi penerimaan dari Capster.",
+    invoiceCompletedTitle: "Pembayaran Lunas & Terverifikasi",
+    invoiceCompletedSubtitle: "Transaksi pembayaran untuk shift ini telah disahkan lunas.",
+    adminVerifyBtn: "Konfirmasi & Sahkan Lunas",
+    adminVerifyingBtn: "Mengesahkan...",
+    adminRejectBtn: "Tolak Bukti / Minta Upload Ulang",
+    adminRejectReasonLabel: "Alasan Penolakan Bukti Pembayaran (Wajib)",
+    adminRejectReasonPlaceholder:
+      "Contoh: Nominal transfer tidak sesuai tagihan atau foto bukti transfer buram.",
+    adminRejectSubmitBtn: "Kirim Penolakan & Minta Upload Ulang",
+    adminRejectingBtn: "Menolak Bukti...",
+    capsterConfirmBtn: "Konfirmasi Dana Diterima",
+    capsterDisputeBtn: "Sanggah / Belum Masuk",
+    notifAdminMarkedTitle: "Bukti Pembayaran Baru Masuk",
+    notifAdminMarkedMsg: (shopName: string, shiftTitle: string, amountFormatted: string, methodLabel: string) =>
+      `${shopName} mengirim bukti pembayaran ${amountFormatted} untuk shift ${shiftTitle} via ${methodLabel}. Mohon verifikasi bukti pembayaran.`,
+    notifAdminVerifiedTitle: "Pembayaran Disahkan Lunas oleh Admin",
+    notifAdminVerifiedMsg: (shiftTitle: string, amountFormatted: string) =>
+      `Pembayaran ${amountFormatted} untuk shift ${shiftTitle} telah diverifikasi dan disahkan lunas oleh Admin.`,
+    notifProofRejectedOwnerTitle: "Bukti Pembayaran Ditolak Admin",
+    notifProofRejectedOwnerMsg: (shiftTitle: string, reason: string) =>
+      `Bukti pembayaran untuk shift ${shiftTitle} ditolak Admin: ${reason}. Silakan unggah ulang bukti yang benar.`,
+    notifProofRejectedCapsterTitle: "Bukti Pembayaran Dikembalikan Admin",
+    notifProofRejectedCapsterMsg: (shiftTitle: string, reason: string) =>
+      `Bukti pembayaran untuk shift ${shiftTitle} dikembalikan Admin ke pengelola: ${reason}.`,
   },
   directSlip: {
     title: "SLIP PEMBAYARAN MITRA — RAAPID BARBERSHOP",
     slipNumberLabel: "Nomor Slip",
     statusAwaiting: "MENUNGGU KONFIRMASI CAPSTER",
     statusConfirmedCapster: "Dikonfirmasi Diterima Capster",
+    statusVerifiedAdmin: "Diverifikasi Lunas oleh Admin",
     statusAutoConfirmed: "Otomatis Lunas (48 Jam)",
     statusDisputed: "Dalam Sanggahan",
+    statusRejectedProof: "Bukti Ditolak — Upload Ulang",
     proofLinkLabel: "Lihat Bukti Transfer",
     zeroFeeLabel: "Potongan Platform (0%)",
+  },
+  adminPayments: {
+    pageTitle: "Verifikasi Bukti Pembayaran",
+    pageSubtitle:
+      "Pantau dan verifikasi bukti transfer pembayaran shift yang dikirim pengelola cabang secara real-time.",
+    emptyAwaiting: "Tidak ada bukti pembayaran yang menunggu verifikasi saat ini.",
+    emptyAll: "Belum ada data pembayaran payroll.",
+    openInvoiceBtn: "Buka Invoice",
+    dashboardCardTitle: "Verifikasi Pembayaran",
+    dashboardCardDesc: "Bukti bayar menunggu verifikasi",
   },
   security: {
     sectionTitle: "Keamanan Akun & Perangkat",

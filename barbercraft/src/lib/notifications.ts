@@ -40,7 +40,7 @@ export function formatRelativeTimeId(dateInput: Date | string): string {
 export function renderNotificationContent(
   type: NotificationType,
   data: NotificationData,
-  userRole?: "OWNER" | "CAPSTER"
+  userRole?: "OWNER" | "CAPSTER" | "ADMIN"
 ): { title: string; message: string; link: string } {
   switch (type) {
     case "APPLICANT_NEW":
@@ -289,6 +289,26 @@ export function renderNotificationContent(
         link: "/capster/dompet",
       };
     case "PAYOUT_FAILED":
+      if (userRole === "OWNER") {
+        return {
+          title: copy.payroll.notifProofRejectedOwnerTitle,
+          message: copy.payroll.notifProofRejectedOwnerMsg(
+            data.shiftTitle ?? "",
+            data.reason ?? "Bukti pembayaran perlu diunggah ulang"
+          ),
+          link: data.bookingId ? `/invoice/${data.bookingId}` : "/owner/pembayaran",
+        };
+      }
+      if (userRole === "CAPSTER" && data.transactionId) {
+        return {
+          title: copy.payroll.notifProofRejectedCapsterTitle,
+          message: copy.payroll.notifProofRejectedCapsterMsg(
+            data.shiftTitle ?? "",
+            data.reason ?? "Bukti pembayaran dikembalikan Admin"
+          ),
+          link: data.bookingId ? `/invoice/${data.bookingId}` : "/capster/dompet",
+        };
+      }
       return {
         title: copy.escrow.notifPayoutFailedTitle,
         message: copy.escrow.notifPayoutFailedMsg(
@@ -398,6 +418,18 @@ export function renderNotificationContent(
         link: "/capster/dompet",
       };
     case "PAYOUT_MARKED_PAID":
+      if (userRole === "ADMIN") {
+        return {
+          title: copy.payroll.notifAdminMarkedTitle,
+          message: copy.payroll.notifAdminMarkedMsg(
+            data.shopName ?? copy.brand,
+            data.shiftTitle ?? "",
+            data.amount ? formatRupiah(data.amount) : "",
+            data.payoutMethod === "CASH" ? copy.payroll.methodCash : copy.payroll.methodTransfer
+          ),
+          link: data.bookingId ? `/invoice/${data.bookingId}` : "/admin/pembayaran",
+        };
+      }
       return {
         title: copy.payroll.notifMarkedTitle,
         message: copy.payroll.notifMarkedMsg(
@@ -406,9 +438,19 @@ export function renderNotificationContent(
           data.amount ? formatRupiah(data.amount) : "",
           data.payoutMethod === "CASH" ? copy.payroll.methodCash : copy.payroll.methodTransfer
         ),
-        link: "/capster/dompet",
+        link: data.bookingId ? `/invoice/${data.bookingId}` : "/capster/dompet",
       };
     case "PAYOUT_CONFIRMED_BY_CAPSTER":
+      if (data.actorName === "Admin") {
+        return {
+          title: copy.payroll.notifAdminVerifiedTitle,
+          message: copy.payroll.notifAdminVerifiedMsg(
+            data.shiftTitle ?? "",
+            data.amount ? formatRupiah(data.amount) : ""
+          ),
+          link: data.bookingId ? `/invoice/${data.bookingId}` : "/owner/pembayaran",
+        };
+      }
       return {
         title: copy.payroll.notifConfirmedTitle,
         message: copy.payroll.notifConfirmedMsg(
@@ -416,7 +458,7 @@ export function renderNotificationContent(
           data.shiftTitle ?? "",
           data.amount ? formatRupiah(data.amount) : ""
         ),
-        link: "/owner/pembayaran",
+        link: data.bookingId ? `/invoice/${data.bookingId}` : "/owner/pembayaran",
       };
     case "PAYOUT_DISPUTED":
       return {

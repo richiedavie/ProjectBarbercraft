@@ -20,6 +20,7 @@ export interface InvoiceDTO {
   markedPaidAt: string | null;
   confirmedByCapsterAt: string | null;
   disputeReason: string | null;
+  transactionId: string | null;
   transactionStatus: string | null;
   employer: {
     shopName: string;
@@ -180,6 +181,7 @@ export async function getAuthorizedInvoiceData(
     markedPaidAt: booking.transaction?.markedPaidAt?.toISOString() ?? null,
     confirmedByCapsterAt: booking.transaction?.confirmedByCapsterAt?.toISOString() ?? null,
     disputeReason: booking.transaction?.disputeReason ?? null,
+    transactionId: booking.transaction?.id ?? null,
     transactionStatus: booking.transaction?.status ?? null,
     employer: {
       shopName: booking.shift.shop.shopName,

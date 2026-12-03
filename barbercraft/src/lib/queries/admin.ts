@@ -11,12 +11,16 @@ export async function getAdminDashboardStats() {
     suspendedUsersCount,
     hiddenReviewsCount,
     pendingKycCount,
+    awaitingPaymentProofsCount,
   ] = await Promise.all([
     prisma.report.count({ where: { status: "OPEN" } }),
     prisma.user.count(),
     prisma.user.count({ where: { suspendedAt: { not: null } } }),
     prisma.review.count({ where: { hiddenAt: { not: null } } }),
     prisma.capsterProfile.count({ where: { kycStatus: "PENDING" } }),
+    prisma.transaction.count({
+      where: { type: "EARNING", status: "AWAITING_CONFIRMATION" },
+    }),
   ]);
 
   return {
@@ -25,6 +29,7 @@ export async function getAdminDashboardStats() {
     suspendedUsersCount,
     hiddenReviewsCount,
     pendingKycCount,
+    awaitingPaymentProofsCount,
   };
 }
 
@@ -372,4 +377,108 @@ export async function getAdminPendingKycList() {
     },
     orderBy: { kycSubmittedAt: "asc" },
   });
+}
+
+export interface AdminPaymentVerificationItem {
+  id: string;
+  bookingId: string | null;
+  amount: number;
+  status: string;
+  payoutMethod: string | null;
+  payoutNote: string | null;
+  proofMediaId: string | null;
+  markedPaidAt: string | null;
+  paidAt: string | null;
+  confirmedByCapsterAt: string | null;
+  disputeReason: string | null;
+  receiptNumber: string | null;
+  createdAt: string;
+  shopName: string;
+  capsterName: string;
+  shiftTitle: string;
+  shiftDate: string | null;
+}
+
+export interface AdminPaymentVerificationsData {
+  items: AdminPaymentVerificationItem[];
+  awaitingCount: number;
+  completedCount: number;
+  pendingCount: number;
+  disputedCount: number;
+}
+
+/**
+ * Mengambil daftar transaksi payroll untuk antrian verifikasi bukti pembayaran Admin.
+ */
+export async function getAdminPaymentVerifications(): Promise<AdminPaymentVerificationsData> {
+  const rows = await prisma.transaction.findMany({
+    where: {
+      type: "EARNING",
+      bookingId: { not: null },
+    },
+    include: {
+      booking: {
+        select: {
+          id: true,
+          capster: {
+            select: {
+              user: { select: { name: true } },
+            },
+          },
+          shift: {
+            select: {
+              title: true,
+              date: true,
+              shop: { select: { shopName: true } },
+            },
+          },
+        },
+      },
+    },
+    orderBy: [{ markedPaidAt: "desc" }, { createdAt: "desc" }],
+    take: 100,
+  });
+
+  let awaitingCount = 0;
+  let completedCount = 0;
+  let pendingCount = 0;
+  let disputedCount = 0;
+
+  const items: AdminPaymentVerificationItem[] = rows.map((row) => {
+    if (row.status === "AWAITING_CONFIRMATION") awaitingCount++;
+    else if (row.status === "COMPLETED") completedCount++;
+    else if (row.status === "PENDING") pendingCount++;
+
+    if (row.disputeReason) disputedCount++;
+
+    return {
+      id: row.id,
+      bookingId: row.bookingId,
+      amount: row.amount,
+      status: row.status,
+      payoutMethod: row.payoutMethod,
+      payoutNote: row.payoutNote,
+      proofMediaId: row.proofMediaId,
+      markedPaidAt: row.markedPaidAt ? row.markedPaidAt.toISOString() : null,
+      paidAt: row.paidAt ? row.paidAt.toISOString() : null,
+      confirmedByCapsterAt: row.confirmedByCapsterAt
+        ? row.confirmedByCapsterAt.toISOString()
+        : null,
+      disputeReason: row.disputeReason,
+      receiptNumber: row.receiptNumber,
+      createdAt: row.createdAt.toISOString(),
+      shopName: row.booking?.shift.shop.shopName ?? "-",
+      capsterName: row.booking?.capster.user.name ?? "Capster",
+      shiftTitle: row.booking?.shift.title ?? "Shift",
+      shiftDate: row.booking?.shift.date ? row.booking.shift.date.toISOString() : null,
+    };
+  });
+
+  return {
+    items,
+    awaitingCount,
+    completedCount,
+    pendingCount,
+    disputedCount,
+  };
 }

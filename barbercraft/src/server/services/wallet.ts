@@ -219,6 +219,8 @@ export type DirectPayoutMethod = "TRANSFER" | "CASH";
 export interface MarkTransactionPaidParams {
   transactionId: string;
   ownerUserId: string;
+  actorUserId?: string;
+  isAdmin?: boolean;
   payoutMethod: DirectPayoutMethod;
   proofMediaId?: string | null;
   payoutNote?: string | null;
@@ -261,6 +263,7 @@ export async function markTransactionPaid(
   }
 
   let realtimeContext: {
+    ownerUserId: string;
     capsterUserId: string;
     bookingId: string;
     shiftId: string;
@@ -295,7 +298,7 @@ export async function markTransactionPaid(
     if (!transaction.bookingId || !transaction.booking) {
       throw new DomainError("VALIDATION_ERROR", "Transaksi tidak terkait dengan booking.");
     }
-    if (transaction.booking.shift.shop.userId !== ownerUserId) {
+    if (!params.isAdmin && transaction.booking.shift.shop.userId !== ownerUserId) {
       throw new DomainError(
         "NOT_OWNER",
         "Anda tidak berhak mengonfirmasi pembayaran untuk shift ini."
@@ -315,6 +318,7 @@ export async function markTransactionPaid(
     }
 
     if (proofMediaId) {
+      const uploaderId = params.actorUserId ?? ownerUserId;
       const proofMedia = await client.media.findUnique({
         where: { id: proofMediaId },
         select: {
@@ -330,7 +334,8 @@ export async function markTransactionPaid(
         proofMedia.removedAt !== null ||
         proofMedia.kind !== "PAYMENT_PROOF" ||
         proofMedia.visibility !== "PRIVATE" ||
-        proofMedia.ownerUserId !== ownerUserId
+        (proofMedia.ownerUserId !== uploaderId &&
+          proofMedia.ownerUserId !== transaction.booking.shift.shop.userId)
       ) {
         throw new DomainError(
           "FORBIDDEN",
@@ -352,21 +357,34 @@ export async function markTransactionPaid(
       },
     });
 
-    await createNotification(client, {
-      userId: transaction.userId,
-      type: "PAYOUT_MARKED_PAID",
-      data: {
-        shiftTitle: transaction.booking.shift.title,
-        shopName: transaction.booking.shift.shop.shopName,
-        amount: transaction.amount,
-        shiftId: transaction.booking.shift.id,
-        bookingId: transaction.booking.id,
-        transactionId: transaction.id,
-        payoutMethod,
-      },
+    const admins = await client.user.findMany({
+      where: { role: "ADMIN", suspendedAt: null },
+      select: { id: true },
     });
+    const recipientIds = new Set<string>([
+      transaction.userId,
+      ...admins.map((a) => a.id),
+    ]);
+
+    await createManyNotifications(
+      client,
+      Array.from(recipientIds).map((uid) => ({
+        userId: uid,
+        type: "PAYOUT_MARKED_PAID" as const,
+        data: {
+          shiftTitle: transaction.booking!.shift.title,
+          shopName: transaction.booking!.shift.shop.shopName,
+          amount: transaction.amount,
+          shiftId: transaction.booking!.shift.id,
+          bookingId: transaction.booking!.id,
+          transactionId: transaction.id,
+          payoutMethod,
+        },
+      }))
+    );
 
     realtimeContext = {
+      ownerUserId: transaction.booking.shift.shop.userId,
       capsterUserId: transaction.userId,
       bookingId: transaction.booking.id,
       shiftId: transaction.booking.shift.id,
@@ -380,12 +398,13 @@ export async function markTransactionPaid(
   }
   const result = await prisma.$transaction(execute);
   const ctx = realtimeContext as {
+    ownerUserId: string;
     capsterUserId: string;
     bookingId: string;
     shiftId: string;
   } | null;
   if (ctx) {
-    const userIds = [params.ownerUserId, ctx.capsterUserId];
+    const userIds = [ctx.ownerUserId, ctx.capsterUserId];
     emitRealtimeEvent({
       topic: "PAYOUT_UPDATED",
       userIds,
@@ -848,4 +867,324 @@ export async function autoConfirmOverduePayouts(params?: {
   }
 
   return { autoConfirmedCount };
+}
+
+/**
+ * Admin memverifikasi & mengesahkan pembayaran menjadi lunas (AWAITING_CONFIRMATION -> COMPLETED):
+ * - Menerbitkan/mengunci nomor slip persisten SLP/RPD/YYYYMM/XXXXXX
+ * - Menutup otomatis laporan PAYMENT_NOT_RECEIVED yang masih OPEN untuk transaksi ini
+ * - Mengirim notifikasi ke Capster & Owner serta memancarkan event SSE real-time
+ */
+export async function adminVerifyPayout(
+  params: {
+    transactionId: string;
+    adminUserId: string;
+    verificationNote?: string | null;
+  },
+  tx?: PrismaTransaction
+) {
+  const { transactionId, adminUserId } = params;
+  const cleanVerificationNote = params.verificationNote?.trim() || null;
+
+  let realtimeContext: {
+    ownerUserId?: string;
+    capsterUserId: string;
+    bookingId?: string;
+    shiftId?: string;
+  } | null = null;
+
+  const execute = async (client: PrismaTransaction) => {
+    const lockedTransactions = await client.$queryRaw<{ id: string }[]>`
+      SELECT id FROM "Transaction" WHERE id = ${transactionId} FOR UPDATE
+    `;
+    if (!lockedTransactions || lockedTransactions.length === 0) {
+      throw new DomainError("NOT_FOUND", "Data transaksi tidak ditemukan.");
+    }
+
+    const transaction = await client.transaction.findUnique({
+      where: { id: transactionId },
+      include: {
+        booking: {
+          include: {
+            capster: { select: { user: { select: { name: true } } } },
+            shift: {
+              include: {
+                shop: { select: { userId: true, shopName: true } },
+              },
+            },
+          },
+        },
+      },
+    });
+
+    if (!transaction) {
+      throw new DomainError("NOT_FOUND", "Data transaksi tidak ditemukan.");
+    }
+    if (transaction.type !== "EARNING") {
+      throw new DomainError("INVALID_STATUS", "Hanya transaksi pendapatan yang dapat diverifikasi.");
+    }
+    if (transaction.status === "COMPLETED") {
+      return transaction;
+    }
+    if (transaction.status !== "AWAITING_CONFIRMATION") {
+      throw new DomainError(
+        "INVALID_STATUS",
+        "Hanya pembayaran berstatus menunggu verifikasi yang dapat disahkan lunas."
+      );
+    }
+
+    const now = new Date();
+    const slipNumber =
+      transaction.receiptNumber?.startsWith("SLP/")
+        ? transaction.receiptNumber
+        : generatePersistentSlipNumber(transaction.id, now);
+
+    const adminSuffix = cleanVerificationNote
+      ? `Diverifikasi Admin: ${cleanVerificationNote}`
+      : "Diverifikasi Admin";
+    const existingNote = transaction.payoutNote?.trim() || "";
+    const verifiedNote = existingNote.includes("Diverifikasi Admin")
+      ? existingNote
+      : existingNote
+      ? `${existingNote} • ${adminSuffix}`
+      : adminSuffix;
+
+    const updated = await client.transaction.update({
+      where: { id: transaction.id },
+      data: {
+        status: "COMPLETED",
+        paidAt: now,
+        receiptNumber: slipNumber,
+        disputeReason: null,
+        payoutNote: verifiedNote,
+      },
+    });
+
+    await client.report.updateMany({
+      where: {
+        transactionId: transaction.id,
+        type: "PAYMENT_NOT_RECEIVED",
+        status: "OPEN",
+      },
+      data: {
+        status: "RESOLVED",
+        resolvedById: adminUserId,
+        resolvedAt: now,
+        resolutionNote: "Bukti pembayaran telah diverifikasi lunas oleh Admin.",
+      },
+    });
+
+    const shiftTitle = transaction.booking?.shift.title ?? "Shift";
+    await createNotification(client, {
+      userId: transaction.userId,
+      type: "EARNING_PAID",
+      data: {
+        shiftTitle,
+        amount: transaction.amount,
+        ...(transaction.booking
+          ? { shiftId: transaction.booking.shift.id, bookingId: transaction.booking.id }
+          : {}),
+        transactionId: transaction.id,
+      },
+    });
+
+    if (transaction.booking) {
+      await createNotification(client, {
+        userId: transaction.booking.shift.shop.userId,
+        type: "PAYOUT_CONFIRMED_BY_CAPSTER",
+        data: {
+          actorName: "Admin",
+          shiftTitle,
+          amount: transaction.amount,
+          shiftId: transaction.booking.shift.id,
+          bookingId: transaction.booking.id,
+          transactionId: transaction.id,
+        },
+      });
+    }
+
+    realtimeContext = {
+      ownerUserId: transaction.booking?.shift.shop.userId,
+      capsterUserId: transaction.userId,
+      bookingId: transaction.booking?.id,
+      shiftId: transaction.booking?.shift.id,
+    };
+
+    return updated;
+  };
+
+  if (tx) {
+    return await execute(tx);
+  }
+  const result = await prisma.$transaction(execute);
+  const ctx = realtimeContext as {
+    ownerUserId?: string;
+    capsterUserId: string;
+    bookingId?: string;
+    shiftId?: string;
+  } | null;
+  if (ctx) {
+    const userIds = [ctx.ownerUserId, ctx.capsterUserId].filter(
+      (id): id is string => Boolean(id)
+    );
+    emitRealtimeEvent({
+      topic: "PAYOUT_UPDATED",
+      userIds,
+      roles: ["ADMIN"],
+      bookingId: ctx.bookingId,
+      shiftId: ctx.shiftId,
+    });
+    emitRealtimeEvent({
+      topic: "NOTIFICATION_UPDATED",
+      userIds,
+      roles: ["ADMIN"],
+      bookingId: ctx.bookingId,
+      shiftId: ctx.shiftId,
+    });
+  }
+  return result;
+}
+
+/**
+ * Admin menolak bukti pembayaran dan meminta pengelola mengunggah ulang (AWAITING_CONFIRMATION -> PENDING):
+ * - Wajib mengisi alasan penolakan (5..500 karakter)
+ * - Mengembalikan status menjadi PENDING dengan disputeReason berisi alasan penolakan
+ * - Mengosongkan proofMediaId dan markedPaidAt agar Owner dapat upload ulang bukti baru
+ * - Mengirim notifikasi ke Owner & Capster serta memancarkan event SSE real-time
+ */
+export async function adminRejectPayoutProof(
+  params: {
+    transactionId: string;
+    adminUserId: string;
+    reason: string;
+  },
+  tx?: PrismaTransaction
+) {
+  const { transactionId } = params;
+  const cleanReason = params.reason?.trim() || "";
+
+  if (cleanReason.length < 5 || cleanReason.length > 500) {
+    throw new DomainError(
+      "VALIDATION_ERROR",
+      "Alasan penolakan wajib diisi minimal 5 hingga 500 karakter."
+    );
+  }
+
+  let realtimeContext: {
+    ownerUserId?: string;
+    capsterUserId: string;
+    bookingId?: string;
+    shiftId?: string;
+  } | null = null;
+
+  const execute = async (client: PrismaTransaction) => {
+    const lockedTransactions = await client.$queryRaw<{ id: string }[]>`
+      SELECT id FROM "Transaction" WHERE id = ${transactionId} FOR UPDATE
+    `;
+    if (!lockedTransactions || lockedTransactions.length === 0) {
+      throw new DomainError("NOT_FOUND", "Data transaksi tidak ditemukan.");
+    }
+
+    const transaction = await client.transaction.findUnique({
+      where: { id: transactionId },
+      include: {
+        booking: {
+          include: {
+            shift: {
+              include: {
+                shop: { select: { userId: true, shopName: true } },
+              },
+            },
+          },
+        },
+      },
+    });
+
+    if (!transaction) {
+      throw new DomainError("NOT_FOUND", "Data transaksi tidak ditemukan.");
+    }
+    if (transaction.type !== "EARNING") {
+      throw new DomainError("INVALID_STATUS", "Hanya transaksi pendapatan yang dapat ditolak buktinya.");
+    }
+    if (transaction.status !== "AWAITING_CONFIRMATION") {
+      throw new DomainError(
+        "INVALID_STATUS",
+        "Penolakan bukti hanya dapat dilakukan saat status pembayaran menunggu verifikasi."
+      );
+    }
+
+    const updated = await client.transaction.update({
+      where: { id: transaction.id },
+      data: {
+        status: "PENDING",
+        disputeReason: cleanReason,
+        proofMediaId: null,
+        markedPaidAt: null,
+      },
+    });
+
+    const safeReason = sanitizeBookingMessage(cleanReason, "PENDING").body;
+    const shiftTitle = transaction.booking?.shift.title ?? "Shift";
+    const recipientIds = new Set<string>([transaction.userId]);
+    if (transaction.booking) {
+      recipientIds.add(transaction.booking.shift.shop.userId);
+    }
+
+    await createManyNotifications(
+      client,
+      Array.from(recipientIds).map((uid) => ({
+        userId: uid,
+        type: "PAYOUT_FAILED" as const,
+        data: {
+          shiftTitle,
+          amount: transaction.amount,
+          reason: safeReason,
+          ...(transaction.booking
+            ? { shiftId: transaction.booking.shift.id, bookingId: transaction.booking.id }
+            : {}),
+          transactionId: transaction.id,
+        },
+      }))
+    );
+
+    realtimeContext = {
+      ownerUserId: transaction.booking?.shift.shop.userId,
+      capsterUserId: transaction.userId,
+      bookingId: transaction.booking?.id,
+      shiftId: transaction.booking?.shift.id,
+    };
+
+    return updated;
+  };
+
+  if (tx) {
+    return await execute(tx);
+  }
+  const result = await prisma.$transaction(execute);
+  const ctx = realtimeContext as {
+    ownerUserId?: string;
+    capsterUserId: string;
+    bookingId?: string;
+    shiftId?: string;
+  } | null;
+  if (ctx) {
+    const userIds = [ctx.ownerUserId, ctx.capsterUserId].filter(
+      (id): id is string => Boolean(id)
+    );
+    emitRealtimeEvent({
+      topic: "PAYOUT_UPDATED",
+      userIds,
+      roles: ["ADMIN"],
+      bookingId: ctx.bookingId,
+      shiftId: ctx.shiftId,
+    });
+    emitRealtimeEvent({
+      topic: "NOTIFICATION_UPDATED",
+      userIds,
+      roles: ["ADMIN"],
+      bookingId: ctx.bookingId,
+      shiftId: ctx.shiftId,
+    });
+  }
+  return result;
 }

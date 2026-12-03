@@ -15,6 +15,7 @@ import {
   Store,
   LogOut,
   Info,
+  Receipt,
 } from "lucide-react";
 import { logoutAction } from "@/app/actions/auth";
 import { RealtimeStatusBadge } from "@/components/realtime/RealtimeSyncProvider";
@@ -41,6 +42,12 @@ export function AdminShell({
       label: copy.adminNav.dashboard,
       icon: <LayoutDashboard className="w-5 h-5" strokeWidth={1.5} />,
       isActive: pathname === "/admin",
+    },
+    {
+      href: "/admin/pembayaran",
+      label: copy.adminNav.payments,
+      icon: <Receipt className="w-5 h-5" strokeWidth={1.5} />,
+      isActive: pathname.startsWith("/admin/pembayaran"),
     },
     {
       href: "/admin/laporan",

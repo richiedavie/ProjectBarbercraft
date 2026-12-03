@@ -15,6 +15,7 @@ import type { CreateBranchOwnerInput } from "@/lib/validations/profile";
 import { updateReportStatus } from "@/server/services/reports";
 import { adminRemoveMedia } from "@/server/services/media";
 import { approveCapsterKyc, rejectCapsterKyc } from "@/server/services/kyc";
+import { adminVerifyPayout, adminRejectPayoutProof } from "@/server/services/wallet";
 import type { ActionResult } from "@/server/types";
 
 /**
@@ -240,6 +241,73 @@ export async function createBranchOwnerAction(
       userId: created.userId,
       branchId: created.branchId,
       shopName: created.shopName,
+    };
+  });
+}
+
+/**
+ * Admin Action: Mengonfirmasi dan mengesahkan bukti pembayaran menjadi lunas
+ */
+export async function adminVerifyPayoutAction(params: {
+  transactionId: string;
+  verificationNote?: string | null;
+}): Promise<ActionResult<{ id: string; status: string; receiptNumber: string | null }>> {
+  return runAction(async () => {
+    const admin = await requireAdmin();
+
+    const updated = await adminVerifyPayout({
+      transactionId: params.transactionId,
+      adminUserId: admin.id,
+      verificationNote: params.verificationNote,
+    });
+
+    revalidatePath("/admin/pembayaran");
+    revalidatePath("/admin/laporan");
+    revalidatePath("/admin");
+    revalidatePath("/owner/pembayaran");
+    revalidatePath("/owner/laporan-keuangan");
+    revalidatePath("/capster/dompet");
+    revalidatePath("/capster/laporan-keuangan");
+    if (updated.bookingId) {
+      revalidatePath(`/invoice/${updated.bookingId}`);
+    }
+
+    return {
+      id: updated.id,
+      status: updated.status,
+      receiptNumber: updated.receiptNumber ?? null,
+    };
+  });
+}
+
+/**
+ * Admin Action: Menolak bukti pembayaran dan meminta pengelola mengunggah ulang
+ */
+export async function adminRejectPayoutProofAction(params: {
+  transactionId: string;
+  reason: string;
+}): Promise<ActionResult<{ id: string; status: string }>> {
+  return runAction(async () => {
+    const admin = await requireAdmin();
+
+    const updated = await adminRejectPayoutProof({
+      transactionId: params.transactionId,
+      adminUserId: admin.id,
+      reason: params.reason,
+    });
+
+    revalidatePath("/admin/pembayaran");
+    revalidatePath("/admin/laporan");
+    revalidatePath("/admin");
+    revalidatePath("/owner/pembayaran");
+    revalidatePath("/capster/dompet");
+    if (updated.bookingId) {
+      revalidatePath(`/invoice/${updated.bookingId}`);
+    }
+
+    return {
+      id: updated.id,
+      status: updated.status,
     };
   });
 }

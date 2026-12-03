@@ -1,12 +1,21 @@
 import { getAdminDashboardStats } from "@/lib/queries/admin";
 import Link from "next/link";
-import { AlertCircle, MessageSquare, Users, ShieldAlert, ShieldCheck } from "lucide-react";
+import { AlertCircle, MessageSquare, Users, ShieldAlert, ShieldCheck, Receipt } from "lucide-react";
 import { RevokeAllSessionsCard } from "@/components/shared/RevokeAllSessionsCard";
+import { copy } from "@/lib/copy";
 
 export default async function AdminDashboardPage() {
   const stats = await getAdminDashboardStats();
 
   const cards = [
+    {
+      title: copy.adminPayments.dashboardCardTitle,
+      value: stats.awaitingPaymentProofsCount,
+      desc: copy.adminPayments.dashboardCardDesc,
+      href: "/admin/pembayaran",
+      icon: <Receipt className="w-5 h-5 text-[#F26B21]" />,
+      bg: "bg-[#FFF9F0]",
+    },
     {
       title: "Laporan Terbuka",
       value: stats.openReportsCount,

@@ -116,7 +116,11 @@ export function OwnerPayrollView({ data }: OwnerPayrollViewProps) {
                 <div className="flex items-center gap-2 flex-wrap">
                   <span className="text-sm font-bold text-[#1B1B1B]">{tx.capsterName}</span>
                   <span className="text-xs text-[#5C5C5C]">• {tx.shiftTitle}</span>
-                  {tx.disputeReason ? (
+                  {tx.status === "PENDING" && tx.disputeReason ? (
+                    <span className="px-2 py-0.5 rounded-[6px] border border-[#C0392B] bg-[#FFF9F0] text-[#C0392B] text-[11px] font-bold">
+                      {copy.payroll.statusProofRejected}
+                    </span>
+                  ) : tx.disputeReason ? (
                     <span className="px-2 py-0.5 rounded-[6px] border border-[#C0392B] bg-[#FFF9F0] text-[#C0392B] text-[11px] font-bold">
                       {copy.payroll.statusDisputed}
                     </span>
@@ -155,7 +159,9 @@ export function OwnerPayrollView({ data }: OwnerPayrollViewProps) {
                 )}
                 {tx.disputeReason && (
                   <p className="text-xs text-[#C0392B] font-semibold">
-                    Alasan Sanggahan Capster: {tx.disputeReason}
+                    {tx.status === "PENDING"
+                      ? `${copy.payroll.adminRejectionReasonLabel}: ${tx.disputeReason}`
+                      : `Alasan Sanggahan Capster: ${tx.disputeReason}`}
                   </p>
                 )}
               </div>
@@ -196,7 +202,9 @@ export function OwnerPayrollView({ data }: OwnerPayrollViewProps) {
                     href={`/invoice/${tx.bookingId}`}
                     className="px-3 py-1.5 rounded-[8px] border border-[#E6DFD3] bg-white text-xs font-bold text-[#1B1B1B] hover:border-[#1B1B1B]"
                   >
-                    {copy.invoice.viewBtn}
+                    {tx.status === "PENDING"
+                      ? copy.payroll.openSlipAndSubmitBtn
+                      : copy.invoice.viewBtn}
                   </Link>
                 </div>
               </div>

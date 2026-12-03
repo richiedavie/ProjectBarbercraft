@@ -5,6 +5,11 @@ import { getCurrentUser } from "@/lib/auth";
 import { DomainError } from "@/server/errors";
 import { getAuthorizedInvoiceData } from "@/server/services/invoice";
 import { PrintInvoiceButton } from "@/components/shared/PrintInvoiceButton";
+import {
+  RealtimeStatusBadge,
+  RealtimeSyncProvider,
+} from "@/components/realtime/RealtimeSyncProvider";
+import { InvoicePaymentActionPanel } from "@/components/invoice/InvoicePaymentActionPanel";
 import { formatDateId, formatDateTimeWib, formatRupiah, formatTimeRange } from "@/lib/format";
 import { copy } from "@/lib/copy";
 
@@ -55,18 +60,22 @@ export default async function OfficialInvoicePage({ params }: PageProps) {
     copy.tiers[invoice.partner.tier as keyof typeof copy.tiers] ?? invoice.partner.tier;
 
   return (
-    <div className="min-h-screen bg-[#FFF9F0] py-8 px-4">
-      <div className="max-w-3xl mx-auto space-y-4">
-        <div className="no-print flex items-center justify-between gap-3 flex-wrap">
-          <Link
-            href={backHref}
-            className="inline-flex items-center gap-1.5 text-xs font-bold text-[#1B1B1B] hover:underline"
-          >
-            <ArrowLeft className="w-3.5 h-3.5" />
-            <span>{copy.invoice.backBtn}</span>
-          </Link>
-          <PrintInvoiceButton label={copy.invoice.printBtn} />
-        </div>
+    <RealtimeSyncProvider>
+      <div className="min-h-screen bg-[#FFF9F0] py-8 px-4">
+        <div className="max-w-3xl mx-auto space-y-4">
+          <div className="no-print print:hidden flex items-center justify-between gap-3 flex-wrap">
+            <Link
+              href={backHref}
+              className="inline-flex items-center gap-1.5 text-xs font-bold text-[#1B1B1B] hover:underline"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+              <span>{copy.invoice.backBtn}</span>
+            </Link>
+            <div className="flex items-center gap-2">
+              <RealtimeStatusBadge compact />
+              <PrintInvoiceButton label={copy.invoice.printBtn} />
+            </div>
+          </div>
 
         <div className="bg-white border border-[#E6DFD3] rounded-[12px] p-6 sm:p-8 space-y-6">
           {/* Header */}
@@ -201,12 +210,17 @@ export default async function OfficialInvoicePage({ params }: PageProps) {
                 <span>
                   Status Konfirmasi:{" "}
                   <strong className="text-[#1B1B1B]">
-                    {invoice.disputeReason
+                    {invoice.transactionStatus === "PENDING" && invoice.disputeReason
+                      ? copy.directSlip.statusRejectedProof
+                      : invoice.disputeReason
                       ? copy.directSlip.statusDisputed
                       : invoice.confirmedByCapsterAt
                       ? `${copy.directSlip.statusConfirmedCapster} (${formatDateTimeWib(
                           invoice.confirmedByCapsterAt
                         )})`
+                      : invoice.paymentStatus === "PAID" &&
+                        invoice.payoutNote?.includes("Diverifikasi Admin")
+                      ? copy.directSlip.statusVerifiedAdmin
                       : invoice.paymentStatus === "PAID"
                       ? copy.directSlip.statusAutoConfirmed
                       : invoice.paymentStatus === "AWAITING_CONFIRMATION"
@@ -231,7 +245,7 @@ export default async function OfficialInvoicePage({ params }: PageProps) {
             )}
 
             {invoice.proofMediaId && (
-              <div className="no-print pt-1">
+              <div className="no-print print:hidden pt-1">
                 <a
                   href={`/api/media/${invoice.proofMediaId}`}
                   target="_blank"
@@ -244,7 +258,28 @@ export default async function OfficialInvoicePage({ params }: PageProps) {
             )}
           </div>
         </div>
+
+        {invoice.isDirectPayroll &&
+          invoice.transactionId &&
+          invoice.paymentStatus !== "CANCELLED" && (
+            <InvoicePaymentActionPanel
+              transactionId={invoice.transactionId}
+              bookingId={invoice.bookingId}
+              viewMode={invoice.viewMode}
+              transactionStatus={invoice.transactionStatus}
+              paymentStatus={invoice.paymentStatus}
+              payoutMethod={invoice.payoutMethod}
+              payoutNote={invoice.payoutNote}
+              proofMediaId={invoice.proofMediaId}
+              markedPaidAt={invoice.markedPaidAt}
+              paidAt={invoice.paidAt}
+              confirmedByCapsterAt={invoice.confirmedByCapsterAt}
+              disputeReason={invoice.disputeReason}
+              amount={invoice.ownerTotalAmount}
+            />
+          )}
       </div>
     </div>
+    </RealtimeSyncProvider>
   );
 }
