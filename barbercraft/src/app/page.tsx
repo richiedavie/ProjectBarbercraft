@@ -135,19 +135,6 @@ export default async function Home() {
                   className="w-full h-full object-cover"
                   src="https://images.unsplash.com/photo-1593702295094-aea22597af65?auto=format&fit=crop&w=1000&q=85"
                 />
-                <div className="absolute bottom-3 left-3 right-3 sm:bottom-4 sm:left-4 sm:right-4 bg-white border border-[#E6DFD3] p-3 rounded-[10px] flex items-center justify-between gap-2">
-                  <div>
-                    <span className="text-xs font-bold text-[#1B1B1B] block">
-                      {copy.landing.heroCardTitle}
-                    </span>
-                    <span className="text-[10px] sm:text-[11px] text-[#5C5C5C]">
-                      {copy.landing.heroCardSubtitle}
-                    </span>
-                  </div>
-                  <span className="border border-[#0F5C3A] bg-[#FFF9F0] text-[#0F5C3A] text-[11px] sm:text-xs font-bold px-2 sm:px-2.5 py-1 rounded-[6px] shrink-0">
-                    {copy.landing.heroCardBadge}
-                  </span>
-                </div>
               </div>
             </div>
           </div>
@@ -175,9 +162,6 @@ export default async function Home() {
                     <div className="w-11 h-11 rounded-[10px] bg-[#FFF9F0] border border-[#E6DFD3] flex items-center justify-center text-[#F26B21] shrink-0">
                       <span className="material-symbols-outlined text-2xl">{service.icon}</span>
                     </div>
-                    <span className="border border-[#E6DFD3] bg-[#FFF9F0] text-[#1B1B1B] text-[11px] font-bold px-2.5 py-1 rounded-[6px] shrink-0">
-                      {service.duration}
-                    </span>
                   </div>
                   <h3 className="text-lg sm:text-xl font-bold text-[#1B1B1B] mb-2">
                     {service.title}
